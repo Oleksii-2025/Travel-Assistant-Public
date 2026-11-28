@@ -1,0 +1,67 @@
+[build-system]
+# hatchling: a single pure-Python build backend with native editable installs
+# (PEP 660). No "wheel" package and no distutils shim are needed.
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "travel-assistant-backend"
+description = "Travel Assistant backend: FastAPI API for the Telegram Bot and Mini App"
+readme = "README.md"
+requires-python = ">=3.12"
+dynamic = ["version"]
+# Lower bounds are chosen so that every allowed version supports Python 3.12-3.14
+# (pydantic-core ships Python 3.14 wheels starting with pydantic 2.12).
+dependencies = [
+    "fastapi>=0.119,<1.0",
+    "uvicorn>=0.32,<1.0",
+    "pydantic>=2.12,<3.0",
+    "pydantic-settings>=2.6,<3.0",
+    # Database: SQLAlchemy 2.x with psycopg 3 in synchronous mode, for both the app
+    # and Alembic. Sync psycopg works with any event loop, including Uvicorn's
+    # ProactorEventLoop on Windows (async psycopg does not); see app/db/session.py.
+    "sqlalchemy>=2.0.36,<3.0",
+    # Worker threads for blocking DB calls (already required by Starlette; pinned
+    # explicitly because app/db uses to_thread.run_sync(abandon_on_cancel=...)).
+    "anyio>=4.1,<5.0",
+    "psycopg[binary]>=3.2.10,<4.0",
+    "alembic>=1.14,<2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.4,<10",
+    "httpx>=0.28,<1.0",
+    "ruff>=0.8,<1.0",
+]
+
+[tool.hatch.version]
+# Single source of truth for the version: app/__init__.py (read as text, not imported)
+path = "app/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+# Only the application package is installed; tests and .venv are never packaged.
+packages = ["app"]
+
+[tool.hatch.build.targets.sdist]
+include = ["app", "migrations", "alembic.ini", "tests", "README.md", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "live: manual tests against real external APIs (never run by default)",
+    "integration: tests against a real PostgreSQL (skipped unless TEST_DATABASE_URL is set)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ANN"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "ANN"]

@@ -1,0 +1,61 @@
+# Local development stack. Not for public hosting.
+#
+#   docker compose up --build
+#
+# Requires a local .env (copy .env.example) with at least POSTGRES_PASSWORD set. Ports are
+# bound to 127.0.0.1 only.
+
+name: travel-assistant
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-travel_assistant}
+      POSTGRES_USER: ${POSTGRES_USER:-travel_assistant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot: applies Alembic migrations, then exits.
+  migrate:
+    build:
+      context: ./backend
+    image: travel-assistant-backend:local
+    command: ["alembic", "upgrade", "head"]
+    env_file:
+      - path: .env
+        required: false
+    environment: &backend-db-env
+      # Overrides any DATABASE_URL from .env: inside compose the host is "db".
+      DATABASE_URL: postgresql://${POSTGRES_USER:-travel_assistant}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-travel_assistant}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: travel-assistant-backend:local
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment: *backend-db-env
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

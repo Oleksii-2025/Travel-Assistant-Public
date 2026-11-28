@@ -1,0 +1,190 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from app.core.config import (
+    ENV_FILE,
+    FEATURE_REQUIREMENTS,
+    ConfigurationError,
+    Environment,
+    Feature,
+    Settings,
+    get_settings,
+    load_settings,
+)
+from tests.fakes import FAKE_DB_PASSWORD, FAKE_MARKER, FAKE_SECRETS
+
+ALL_VALUES = {**FAKE_SECRETS, "travelpayouts_marker": FAKE_MARKER}
+
+
+# --- Isolation from the real .env -----------------------------------------------------
+
+
+def test_default_env_file_points_to_project_root() -> None:
+    assert ENV_FILE.name == ".env"
+    assert (ENV_FILE.parent / "backend").is_dir()
+
+
+def test_tests_never_read_the_real_env_file() -> None:
+    assert Settings.model_config["env_file"] is None
+    settings = get_settings()
+    assert settings.app_env is Environment.DEVELOPMENT
+    assert settings.telegram_bot_token is None
+    assert settings.travelpayouts_api_token is None
+
+
+def test_reads_values_from_an_explicit_env_file(tmp_path: Path) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "APP_ENV=test\n"
+        "DEFAULT_LANGUAGE=fr\n"
+        "TELEGRAM_BOT_TOKEN=fake-from-file\n"
+        "POSTGRES_DB=ignored-extra-variable\n",
+        encoding="utf-8",
+    )
+
+    settings = load_settings(_env_file=env_file)
+
+    assert settings.app_env is Environment.TEST
+    assert settings.default_language == "fr"
+    assert settings.telegram_bot_token is not None
+    assert settings.telegram_bot_token.get_secret_value() == "fake-from-file"
+
+
+# --- Defaults and types -----------------------------------------------------------------
+
+
+def test_development_defaults_need_no_secrets() -> None:
+    settings = load_settings(_env_file=None)
+
+    assert settings.app_env is Environment.DEVELOPMENT
+    assert settings.default_currency == "CHF"
+    assert settings.default_language == "en"
+    for name in FAKE_SECRETS:
+        assert getattr(settings, name) is None
+
+
+def test_empty_env_value_means_not_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
+
+    assert load_settings(_env_file=None).telegram_bot_token is None
+
+
+def test_currency_is_restricted_to_chf() -> None:
+    with pytest.raises(ConfigurationError):
+        load_settings(_env_file=None, default_currency="EUR")
+
+
+def test_invalid_value_error_does_not_echo_input() -> None:
+    bad_value = "not-a-number-but-maybe-a-secret"
+
+    with pytest.raises(ConfigurationError) as excinfo:
+        load_settings(_env_file=None, session_ttl=bad_value)
+
+    assert "SESSION_TTL" in str(excinfo.value)
+    assert bad_value not in str(excinfo.value)
+    assert excinfo.value.__cause__ is None
+    assert excinfo.value.__suppress_context__ is True
+
+
+def test_secrets_are_masked_in_repr() -> None:
+    settings = load_settings(_env_file=None, **FAKE_SECRETS)
+
+    text = repr(settings) + str(settings)
+    for secret in FAKE_SECRETS.values():
+        assert secret not in text
+
+
+# --- Production -------------------------------------------------------------------------
+
+
+def test_production_skeleton_starts_without_feature_secrets() -> None:
+    settings = load_settings(_env_file=None, app_env="production")
+
+    assert settings.is_production
+
+
+def test_production_rejects_weak_signing_key_without_echoing_it() -> None:
+    weak_key = "short-key-123"
+
+    with pytest.raises(ConfigurationError) as excinfo:
+        load_settings(_env_file=None, app_env="production", session_signing_key=weak_key)
+
+    assert "SESSION_SIGNING_KEY" in str(excinfo.value)
+    assert weak_key not in str(excinfo.value)
+
+
+def test_weak_signing_key_is_allowed_to_load_in_development() -> None:
+    settings = load_settings(_env_file=None, session_signing_key="short-dev-key")
+
+    assert settings.session_signing_key is not None
+
+
+# --- Feature requirements ---------------------------------------------------------------
+
+
+def test_every_feature_declares_requirements() -> None:
+    assert set(FEATURE_REQUIREMENTS) == set(Feature)
+    for names in FEATURE_REQUIREMENTS.values():
+        for name in names:
+            assert name in Settings.model_fields
+
+
+@pytest.mark.parametrize("feature", list(Feature))
+def test_feature_without_secrets_is_refused(feature: Feature) -> None:
+    settings = load_settings(_env_file=None, app_env="production")
+
+    with pytest.raises(ConfigurationError) as excinfo:
+        settings.require(feature)
+
+    for name in FEATURE_REQUIREMENTS[feature]:
+        assert name.upper() in str(excinfo.value)
+
+
+@pytest.mark.parametrize("feature", list(Feature))
+def test_feature_with_all_secrets_is_allowed(feature: Feature) -> None:
+    settings = load_settings(_env_file=None, app_env="production", **ALL_VALUES)
+
+    settings.require(feature)
+
+
+def test_feature_error_names_only_missing_variables_and_no_values() -> None:
+    token = FAKE_SECRETS["telegram_bot_token"]
+    settings = load_settings(_env_file=None, telegram_bot_token=token)
+
+    with pytest.raises(ConfigurationError) as excinfo:
+        settings.require(Feature.MINIAPP_AUTH)
+
+    message = str(excinfo.value)
+    assert "SESSION_SIGNING_KEY" in message
+    assert "TELEGRAM_BOT_TOKEN" not in message
+    assert token not in message
+
+
+def test_feature_refuses_weak_signing_key_in_any_environment() -> None:
+    weak_key = "short-dev-key"
+    settings = load_settings(
+        _env_file=None,
+        travelpayouts_marker=FAKE_MARKER,
+        outbound_signing_key=weak_key,
+    )
+
+    with pytest.raises(ConfigurationError) as excinfo:
+        settings.require(Feature.OUTBOUND_LINKS)
+
+    assert "OUTBOUND_SIGNING_KEY" in str(excinfo.value)
+    assert weak_key not in str(excinfo.value)
+
+
+# --- Masking support --------------------------------------------------------------------
+
+
+def test_secret_values_include_secrets_marker_and_db_password() -> None:
+    values = load_settings(_env_file=None, **ALL_VALUES).secret_values()
+
+    for secret in FAKE_SECRETS.values():
+        assert secret in values
+    assert FAKE_MARKER in values
+    assert FAKE_DB_PASSWORD in values
