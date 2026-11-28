@@ -73,12 +73,17 @@ repos:
         args: [--check]
         files: ^backend/
 
+  # --- Tests ---------------------------------------------------------------
+  # Runs the backend venv's interpreter explicitly (not "python" from PATH, which
+  # may be the system Python without pytest). Requires backend/.venv created as in
+  # backend/README.md (pip install -e ".[dev]"). Path is for Windows venvs; the
+  # leading "./" is required: Windows does not resolve "backend/..." without it.
   - repo: local
     hooks:
       - id: pytest
         name: backend tests (pytest)
         language: unsupported
-        entry: python -m pytest -q -c backend/pyproject.toml backend/tests
+        entry: ./backend/.venv/Scripts/python.exe -m pytest -q -c backend/pyproject.toml backend/tests
         pass_filenames: false
         always_run: true
         stages: [pre-push, manual]
