@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, ValidationError, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/core/config.py -> project root is three levels above "core".
@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     # --- Telegram ---
     telegram_bot_token: SecretStr | None = None
     telegram_webhook_secret: SecretStr | None = None
+    # Public HTTPS address of the Mini App (not a secret). Unset -> the bot shows
+    # no Mini App button. Telegram accepts only https:// Web App URLs.
+    miniapp_url: str | None = None
 
     # --- Travelpayouts ---
     travelpayouts_api_token: SecretStr | None = None
@@ -106,6 +109,26 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env is Environment.PRODUCTION
+
+    @field_validator("miniapp_url")
+    @classmethod
+    def _validate_miniapp_url(cls, value: str | None) -> str | None:
+        # Messages never echo the value.
+        if value is None:
+            return None
+        value = value.strip()
+        try:
+            parts = urlsplit(value)
+            parts.port  # noqa: B018 - raises ValueError for an invalid port
+        except ValueError:
+            raise ValueError("must be a valid https:// URL") from None
+        if parts.scheme != "https" or not parts.hostname:
+            raise ValueError("must be an https:// URL with a host")
+        if parts.username or parts.password:
+            raise ValueError("must not contain credentials")
+        if parts.query or parts.fragment:
+            raise ValueError("must not contain a query string or fragment")
+        return value
 
     @model_validator(mode="after")
     def _validate_signing_keys_in_production(self) -> Settings:

@@ -188,3 +188,39 @@ def test_secret_values_include_secrets_marker_and_db_password() -> None:
         assert secret in values
     assert FAKE_MARKER in values
     assert FAKE_DB_PASSWORD in values
+
+
+# --- Mini App URL -----------------------------------------------------------------------
+
+
+def test_miniapp_url_is_optional() -> None:
+    assert load_settings(_env_file=None).miniapp_url is None
+
+
+def test_miniapp_url_accepts_https() -> None:
+    settings = load_settings(_env_file=None, miniapp_url=" https://app.example.test/miniapp ")
+    assert settings.miniapp_url == "https://app.example.test/miniapp"
+    assert settings.miniapp_url not in settings.secret_values()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://app.example.test/",
+        "https://",
+        "ftp://app.example.test/",
+        "app.example.test",
+        "https://user:fake-pw-0008@app.example.test/",
+        "https://app.example.test/?token=fake-0009",
+        "https://app.example.test/#fake-0010",
+        "https://app.example.test:99999/",
+    ],
+)
+def test_miniapp_url_rejects_unsafe_values_without_echoing_them(url: str) -> None:
+    with pytest.raises(ConfigurationError) as excinfo:
+        load_settings(_env_file=None, miniapp_url=url)
+
+    message = str(excinfo.value)
+    assert "MINIAPP_URL" in message
+    for fragment in ("app.example.test", "fake-pw-0008", "fake-0009", "fake-0010", "99999"):
+        assert fragment not in message
