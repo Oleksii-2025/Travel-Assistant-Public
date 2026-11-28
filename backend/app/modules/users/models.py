@@ -15,8 +15,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
-SUPPORTED_LANGUAGES: tuple[str, ...] = ("fr", "de", "it", "en", "ru")
-DEFAULT_LANGUAGE = "en"
+# Single source of the language list: the i18n module (re-exported here for the model).
+from app.modules.i18n.languages import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES
+
+__all__ = ["DEFAULT_LANGUAGE", "SUPPORTED_LANGUAGES", "User"]
+
 _LANGUAGE_SQL_LIST = ", ".join(f"'{code}'" for code in SUPPORTED_LANGUAGES)
 
 
