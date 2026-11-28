@@ -1,0 +1,84 @@
+# Git hooks for Travel Assistant.
+#
+# One-time setup (from the project root, with the backend venv active):
+#   pre-commit install                       # runs on every "git commit"
+#   pre-commit install --hook-type pre-push  # also runs the test-suite before "git push"
+# Manual run:
+#   pre-commit run --all-files
+#   pre-commit run pytest --hook-stage manual
+#
+# The hooks only CHECK; none of them rewrites files.
+
+default_install_hook_types: [pre-commit]
+default_stages: [pre-commit]
+fail_fast: false
+
+repos:
+  # --- Secrets -------------------------------------------------------------
+  - repo: local
+    hooks:
+      # Uses the INSTALLED gitleaks binary (v8.30+ on PATH), e.g.
+      #   winget install Gitleaks.Gitleaks   /   brew install gitleaks
+      # No Go toolchain is downloaded or built. Scans staged changes only.
+      - id: gitleaks
+        name: gitleaks (staged changes)
+        language: unsupported
+        entry: gitleaks git --pre-commit --staged --redact --no-banner --verbose --config .gitleaks.toml
+        pass_filenames: false
+        always_run: true
+      # Before push: the whole history of the pushed branch.
+      - id: gitleaks-history
+        name: gitleaks (git history)
+        language: unsupported
+        entry: gitleaks git --redact --no-banner --config .gitleaks.toml
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push, manual]
+
+      - id: forbid-env-files
+        name: forbid .env files (use .env.example)
+        language: fail
+        entry: ".env files must never be committed; put names only in .env.example"
+        files: '(^|/)(\.env(\.[^/]*)?|[^/]*\.env)$'
+        exclude: '(^|/)\.env\.example$'
+      - id: forbid-local-artifacts
+        name: forbid keys, databases, dumps and logs
+        language: fail
+        entry: "local artifacts (keys, databases, dumps, logs) must not be committed"
+        files: '\.(pem|key|p12|pfx|db|sqlite|sqlite3|dump|backup|log)$'
+      - id: forbid-venv-and-caches
+        name: forbid virtualenvs and caches
+        language: fail
+        entry: "virtualenvs, caches and build metadata must not be committed"
+        files: '(^|/)(\.venv|venv|__pycache__|\.pytest_cache|\.ruff_cache|node_modules|[^/]+\.egg-info)/'
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-yaml
+      - id: check-toml
+
+  # --- Python (backend/pyproject.toml holds the Ruff settings) --------------
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6  # keep in line with the ruff version used in backend/.venv
+    hooks:
+      - id: ruff-check
+        files: ^backend/
+      - id: ruff-format
+        args: [--check]
+        files: ^backend/
+
+  - repo: local
+    hooks:
+      - id: pytest
+        name: backend tests (pytest)
+        language: unsupported
+        entry: python -m pytest -q -c backend/pyproject.toml backend/tests
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push, manual]

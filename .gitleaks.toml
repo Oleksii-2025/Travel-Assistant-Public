@@ -1,0 +1,90 @@
+# gitleaks configuration (gitleaks v8.30+). Used by the pre-commit hooks and by
+#   gitleaks git --config .gitleaks.toml        (full history)
+#   gitleaks dir --config .gitleaks.toml .      (working tree)
+#
+# The default ruleset (Telegram bot tokens, private keys, generic API keys, ...) is
+# kept; project-specific rules are added below. Allowlists cover ONLY clearly fake
+# test values, templates and never-committed local directories. Never allowlist a
+# real secret: rotate it instead.
+
+title = "Travel Assistant"
+
+[extend]
+useDefault = true
+
+# DATABASE_URL / TEST_DATABASE_URL with an inline password.
+[[rules]]
+id = "postgres-url-password"
+description = "PostgreSQL connection URL with an inline password"
+regex = '''postgres(?:ql)?(?:\+psycopg)?://[^:/@\s"'`]+:([^@\s"'`]{4,})@'''
+secretGroup = 1
+keywords = ["postgres"]
+
+  [[rules.allowlists]]
+  description = "Placeholders, compose interpolation and Python f-string fields"
+  regexTarget = "secret"
+  regexes = ['''^<[^>]+>$''', '''^\$\{[^}]+\}''', '''^\{[A-Za-z_][A-Za-z0-9_]*\}$''']
+
+# Project secrets in .env-style files: NAME=value on one line (empty value = not set).
+[[rules]]
+id = "travel-assistant-env-secret"
+description = "Project secret variable with a value in an env-style assignment"
+regex = '''(?m)^[ \t]*(?:export[ \t]+)?(?:SESSION_SIGNING_KEY|OUTBOUND_SIGNING_KEY|TELEGRAM_BOT_TOKEN|TELEGRAM_WEBHOOK_SECRET|TRAVELPAYOUTS_API_TOKEN|POSTGRES_PASSWORD)[ \t]*=[ \t]*["']?([^\s"'#]{8,})'''
+secretGroup = 1
+keywords = [
+  "signing_key",
+  "bot_token",
+  "webhook_secret",
+  "api_token",
+  "postgres_password",
+]
+
+  [[rules.allowlists]]
+  description = "Interpolation instead of a literal value"
+  regexTarget = "secret"
+  regexes = ['''^\$\{''']
+
+# Project secrets as string literals in code / YAML / JSON: key = "value", key: 'value'.
+[[rules]]
+id = "travel-assistant-literal-secret"
+description = "Project secret variable assigned a quoted string literal"
+regex = '''(?i)\b(?:session_signing_key|outbound_signing_key|telegram_bot_token|telegram_webhook_secret|travelpayouts_api_token|postgres_password)["']?[ \t]*[:=][ \t]*["']([^"'\s]{8,})["']'''
+secretGroup = 1
+keywords = [
+  "signing_key",
+  "bot_token",
+  "webhook_secret",
+  "api_token",
+  "postgres_password",
+]
+
+# Clearly fake values used by the test-suite (backend/tests/fakes.py and tests).
+[[allowlists]]
+description = "Fake test values"
+regexTarget = "secret"
+regexes = [
+  '''^fake-[a-z0-9-]+$''',
+  # Deliberately weak dummy keys of the weak-key tests in backend/tests/test_config.py.
+  '''^short-key-123$''',
+  '''^short-dev-key$''',
+]
+
+# An empty "NAME=" line in .env.example makes generic rules capture the NEXT
+# variable's name as the "secret". Upper-case env variable names are not secrets.
+[[allowlists]]
+description = "Environment variable names captured as values"
+regexTarget = "secret"
+regexes = ['''^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+=?$''']
+
+# Local directories that are git-ignored and blocked by the forbid-venv-and-caches hook.
+# Only relevant for "gitleaks dir"; they never appear in git history.
+[[allowlists]]
+description = "Never-committed local directories"
+paths = [
+  '''(^|[\\/])\.venv[\\/]''',
+  '''(^|[\\/])venv[\\/]''',
+  '''(^|[\\/])node_modules[\\/]''',
+  '''(^|[\\/])\.(?:pytest|ruff|mypy)_cache[\\/]''',
+  '''(^|[\\/])__pycache__[\\/]''',
+  '''\.egg-info[\\/]''',
+]
