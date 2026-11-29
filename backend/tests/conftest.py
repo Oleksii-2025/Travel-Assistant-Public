@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings, get_settings, load_settings
+from app.core.logging import _HANDLER_NAME as APP_LOG_HANDLER
 from app.main import create_app
 from tests.fakes import FAKE_MARKER, FAKE_SECRETS
 
@@ -22,6 +24,17 @@ def _isolated_configuration(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+    _remove_app_log_handler()
+
+
+def _remove_app_log_handler() -> None:
+    """configure_logging() binds its handler to the current sys.stderr, which pytest
+    closes after the test; later records would then fail with 'I/O operation on
+    closed file'. Each test that needs the handler creates it again."""
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if handler.get_name() == APP_LOG_HANDLER:
+            root.removeHandler(handler)
 
 
 @pytest.fixture
