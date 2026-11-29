@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from telegram.request import HTTPXRequest
 
 from app.core.config import Settings, get_settings, load_settings
 from app.core.logging import _HANDLER_NAME as APP_LOG_HANDLER
@@ -35,6 +37,14 @@ def _remove_app_log_handler() -> None:
     for handler in list(root.handlers):
         if handler.get_name() == APP_LOG_HANDLER:
             root.removeHandler(handler)
+
+
+@pytest.fixture(autouse=True)
+def _no_telegram_network() -> Iterator[None]:
+    """Safety net: no test may ever send a real request to the Telegram Bot API."""
+    blocked = AsyncMock(side_effect=AssertionError("network access to Telegram in tests"))
+    with patch.object(HTTPXRequest, "do_request", blocked):
+        yield
 
 
 @pytest.fixture

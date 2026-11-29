@@ -16,8 +16,9 @@
   "menu.settings": "Paramètres",
   "menu.open_miniapp": "Ouvrir l'application",
   "menu.help": "Aide",
+  "menu.back": "Retour au menu",
 
-  "help.text": "Utilisez le menu pour rechercher un voyage ou modifier vos paramètres. Commandes : /start, /help, /settings, /cancel.",
+  "help.text": "Utilisez le menu pour modifier vos paramètres. Commandes : /start, /help, /settings.",
 
   "settings.title": "Paramètres",
   "settings.language": "Langue : {language_name}",
@@ -51,6 +52,7 @@
 
   "errors.generic": "Une erreur s'est produite. Veuillez réessayer plus tard.",
   "errors.unknown_command": "Commande inconnue. Utilisez /help pour voir les commandes disponibles.",
+  "errors.unknown_action": "Cette action n'est plus disponible.",
   "errors.invalid_date": "Date non valide. Utilisez le format JJ.MM.AAAA.",
   "errors.date_in_past": "Cette date est déjà passée. Indiquez une date future.",
   "errors.return_before_departure": "La date de retour ne peut pas être antérieure à la date d'aller.",

@@ -16,8 +16,9 @@
   "menu.settings": "Einstellungen",
   "menu.open_miniapp": "App öffnen",
   "menu.help": "Hilfe",
+  "menu.back": "Zurück zum Menü",
 
-  "help.text": "Über das Menü können Sie eine Reise suchen oder Ihre Einstellungen ändern. Befehle: /start, /help, /settings, /cancel.",
+  "help.text": "Über das Menü können Sie Ihre Einstellungen ändern. Befehle: /start, /help, /settings.",
 
   "settings.title": "Einstellungen",
   "settings.language": "Sprache: {language_name}",
@@ -51,6 +52,7 @@
 
   "errors.generic": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.",
   "errors.unknown_command": "Unbekannter Befehl. Mit /help sehen Sie die verfügbaren Befehle.",
+  "errors.unknown_action": "Diese Aktion ist nicht mehr verfügbar.",
   "errors.invalid_date": "Ungültiges Datum. Bitte verwenden Sie das Format TT.MM.JJJJ.",
   "errors.date_in_past": "Dieses Datum liegt in der Vergangenheit. Bitte geben Sie ein zukünftiges Datum ein.",
   "errors.return_before_departure": "Das Datum der Rückreise darf nicht vor dem Datum der Hinreise liegen.",

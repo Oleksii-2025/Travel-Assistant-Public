@@ -16,8 +16,9 @@
   "menu.settings": "Impostazioni",
   "menu.open_miniapp": "Apri l'app",
   "menu.help": "Aiuto",
+  "menu.back": "Torna al menu",
 
-  "help.text": "Usi il menu per cercare un viaggio o modificare le impostazioni. Comandi: /start, /help, /settings, /cancel.",
+  "help.text": "Usi il menu per modificare le impostazioni. Comandi: /start, /help, /settings.",
 
   "settings.title": "Impostazioni",
   "settings.language": "Lingua: {language_name}",
@@ -51,6 +52,7 @@
 
   "errors.generic": "Si è verificato un errore. Riprovi più tardi.",
   "errors.unknown_command": "Comando sconosciuto. Usi /help per vedere i comandi disponibili.",
+  "errors.unknown_action": "Questa azione non è più disponibile.",
   "errors.invalid_date": "Data non valida. Usi il formato GG.MM.AAAA.",
   "errors.date_in_past": "Questa data è già passata. Indichi una data futura.",
   "errors.return_before_departure": "La data di ritorno non può essere precedente alla data di andata.",

@@ -12,6 +12,15 @@ import re
 from typing import Final, NamedTuple
 
 MAX_CALLBACK_DATA_BYTES: Final = 64
+
+# Namespaces and values used by the handlers.
+LANGUAGE: Final = "lang"  # lang:<language code>
+MENU: Final = "menu"  # menu:<item>
+MENU_MAIN: Final = "main"
+MENU_SETTINGS: Final = "settings"
+MENU_HELP: Final = "help"
+MENU_LANGUAGE: Final = "language"
+MENU_ITEMS: Final = frozenset({MENU_MAIN, MENU_SETTINGS, MENU_HELP, MENU_LANGUAGE})
 _PART: Final = re.compile(r"^[a-z][a-z0-9_]{0,15}$")
 _VALUE: Final = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
 

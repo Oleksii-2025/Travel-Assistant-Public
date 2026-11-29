@@ -16,8 +16,9 @@
   "menu.settings": "Settings",
   "menu.open_miniapp": "Open the app",
   "menu.help": "Help",
+  "menu.back": "Back to menu",
 
-  "help.text": "Use the menu to search for a trip or change your settings. Commands: /start, /help, /settings, /cancel.",
+  "help.text": "Use the menu to change your settings. Commands: /start, /help, /settings.",
 
   "settings.title": "Settings",
   "settings.language": "Language: {language_name}",
@@ -51,6 +52,7 @@
 
   "errors.generic": "Something went wrong. Please try again later.",
   "errors.unknown_command": "Unknown command. Use /help to see the available commands.",
+  "errors.unknown_action": "This action is no longer available.",
   "errors.invalid_date": "Invalid date. Please use the format DD.MM.YYYY.",
   "errors.date_in_past": "This date is in the past. Please enter a future date.",
   "errors.return_before_departure": "The return date cannot be earlier than the outbound date.",

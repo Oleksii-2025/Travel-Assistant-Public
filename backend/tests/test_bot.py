@@ -91,6 +91,9 @@ def telegram_offline() -> Iterator[dict[str, AsyncMock]]:
         "bot_shutdown": AsyncMock(),
         "start_polling": AsyncMock(),
         "updater_stop": AsyncMock(),
+        "send_message": AsyncMock(),
+        "edit_message_text": AsyncMock(),
+        "answer_callback_query": AsyncMock(),
     }
 
     async def get_me(self: ExtBot, *args: object, **kwargs: object) -> User:  # type: ignore[type-arg]
@@ -109,6 +112,8 @@ def telegram_offline() -> Iterator[dict[str, AsyncMock]]:
         stack.enter_context(patch.object(ExtBot, "shutdown", shutdown_spy))
         stack.enter_context(patch.object(Updater, "start_polling", mocks["start_polling"]))
         stack.enter_context(patch.object(Updater, "stop", mocks["updater_stop"]))
+        for name in ("send_message", "edit_message_text", "answer_callback_query"):
+            stack.enter_context(patch.object(ExtBot, name, mocks[name]))
         yield mocks
 
 
@@ -193,10 +198,12 @@ def test_application_is_built_with_services_and_without_persistence(
     assert application.updater is not None
 
 
-def test_only_the_guard_and_error_handler_are_registered(
+def test_guard_runs_first_and_error_handler_is_registered(
     application: Application,  # type: ignore[type-arg]
 ) -> None:
-    assert list(application.handlers) == [GUARD_GROUP]
+    # Feature handlers live in group 0; their order is checked in
+    # tests/test_bot_menu.py. The guard must be alone in the earliest group.
+    assert min(application.handlers) == GUARD_GROUP
     [guard] = application.handlers[GUARD_GROUP]
     assert isinstance(guard, TypeHandler)
     assert guard.callback is ignore_non_private_chats
@@ -256,7 +263,8 @@ def test_group_updates_never_reach_feature_handlers(
     async def record(update: Update, context: object) -> None:
         seen.append(update.update_id)
 
-    application.add_handler(MessageHandler(filters.ALL, record))
+    # First in group 0, ahead of the feature handlers (first match wins in a group).
+    application.handlers[0].insert(0, MessageHandler(filters.ALL, record))
 
     async def scenario() -> None:
         async with application:
@@ -475,7 +483,7 @@ def test_full_logging_pipeline_never_contains_private_data(
         # test must prove that runtime values never appear in the log.
         raise RuntimeError(" ".join(private_values))
 
-    application.add_handler(MessageHandler(filters.ALL, explode))
+    application.handlers[0].insert(0, MessageHandler(filters.ALL, explode))
     root.addHandler(handler)
     root.setLevel(logging.DEBUG)
     logging.getLogger("telegram").setLevel(logging.DEBUG)

@@ -16,8 +16,9 @@
   "menu.settings": "Настройки",
   "menu.open_miniapp": "Открыть приложение",
   "menu.help": "Помощь",
+  "menu.back": "Назад в меню",
 
-  "help.text": "Через меню можно найти поездку или изменить настройки. Команды: /start, /help, /settings, /cancel.",
+  "help.text": "Через меню можно изменить настройки. Команды: /start, /help, /settings.",
 
   "settings.title": "Настройки",
   "settings.language": "Язык: {language_name}",
@@ -51,6 +52,7 @@
 
   "errors.generic": "Произошла ошибка. Попробуйте позже.",
   "errors.unknown_command": "Неизвестная команда. Список команд — /help.",
+  "errors.unknown_action": "Это действие больше недоступно.",
   "errors.invalid_date": "Неверная дата. Используйте формат ДД.ММ.ГГГГ.",
   "errors.date_in_past": "Эта дата уже прошла. Укажите дату в будущем.",
   "errors.return_before_departure": "Дата обратной поездки не может быть раньше даты поездки туда.",
