@@ -1,0 +1,6 @@
+# Line endings: LF in the repository and in every working copy (Windows and Linux).
+# "text=auto" lets Git detect binary files and leave them untouched; text files get
+# LF on checkout regardless of core.autocrlf. The data files in data/places depend on
+# this: the snapshot records the SHA-256 of wikidata_candidates.json, which must not
+# change when Git writes the file with other line endings.
+* text=auto eol=lf

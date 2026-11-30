@@ -57,6 +57,15 @@ temp/
 *.bak
 *.swp
 
+# ---- Places extraction: local artefacts (scripts/places/extract.py) ----
+# Resumable progress, safety copies and run logs stay local; the current
+# selection.json, wikidata_candidates.json, wikidata_snapshot.json, places.json and
+# extract_report.md are committed.
+data/places/*.checkpoint.json
+data/places/wikidata_snapshot.v3-*.json
+data/places/wikidata_snapshot.replaced-*.json
+data/places/fetch_diagnostics*.json
+
 # ---- OS / editors ----
 .DS_Store
 Thumbs.db

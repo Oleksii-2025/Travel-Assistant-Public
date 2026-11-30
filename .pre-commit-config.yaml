@@ -58,6 +58,9 @@ repos:
       - id: detect-private-key
       - id: check-added-large-files
         args: [--maxkb=500]
+        # The only exception: the Wikidata snapshot the
+        # places catalog is built from (~560 KiB). Every other file keeps the limit.
+        exclude: ^data/places/wikidata_snapshot\.json$
       - id: check-merge-conflict
       - id: check-case-conflict
       - id: check-yaml
