@@ -1,12 +1,13 @@
 """Keyboard builders. Texts come from the Translator; callback data from ``callbacks``.
-Language picker, main menu, settings and "back" keyboards.
+Language picker, main menu, settings and "back" keyboards. The Mini App button in the main
+menu (only with ``MINIAPP_URL``).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from app.bot import callbacks
 from app.bot.services import TranslatorPort
@@ -51,13 +52,32 @@ def language_keyboard(translator: TranslatorPort, current: str | None) -> Inline
     return inline_keyboard(rows)
 
 
-def main_menu_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboardMarkup:
-    return inline_keyboard(
+def main_menu_keyboard(
+    translator: TranslatorPort, language: str, miniapp_url: str | None = None
+) -> InlineKeyboardMarkup:
+    """The Mini App button (``web_app``, which passes ``initData`` to the app) is shown only
+    when ``miniapp_url`` is set — ``Settings.miniapp_url``, already validated at start-up
+    (https, host, no credentials, query or fragment)."""
+    settings, help_ = inline_keyboard(
         [
             [(translator.t("menu.settings", language), callbacks.MENU, callbacks.MENU_SETTINGS)],
             [(translator.t("menu.help", language), callbacks.MENU, callbacks.MENU_HELP)],
         ]
+    ).inline_keyboard
+    if not miniapp_url:
+        return InlineKeyboardMarkup([settings, help_])
+    miniapp = InlineKeyboardButton(
+        translator.t("menu.open_miniapp", language), web_app=WebAppInfo(miniapp_url)
     )
+    return InlineKeyboardMarkup([settings, [miniapp], help_])
+
+
+def without_web_app(markup: InlineKeyboardMarkup) -> InlineKeyboardMarkup | None:
+    """The same keyboard without its Web App buttons, or ``None`` if it has none."""
+    if not any(button.web_app for row in markup.inline_keyboard for button in row):
+        return None
+    rows = [[b for b in row if b.web_app is None] for row in markup.inline_keyboard]
+    return InlineKeyboardMarkup([row for row in rows if row])
 
 
 def settings_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboardMarkup:

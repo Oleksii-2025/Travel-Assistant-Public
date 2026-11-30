@@ -1,6 +1,7 @@
 """Callback data is parsed with ``callbacks.decode``; anything unexpected (forged data,
 buttons of an older bot version) gets a short "no longer available" notice and changes
-nothing. Repeated presses are harmless (see ``common.edit_or_reply``).
+nothing. Repeated presses are harmless (see ``common.edit_or_reply``). Every main menu is
+built by ``main_menu_markup``: it carries the Mini App button when ``MINIAPP_URL`` is set.
 """
 
 from __future__ import annotations
@@ -11,22 +12,30 @@ from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
 from app.bot import callbacks, keyboards
-from app.bot.handlers.common import answer_callback, current_user, edit_or_reply
-from app.bot.services import TranslatorPort, get_services, run_sync
+from app.bot.handlers.common import answer_callback, current_user, edit_or_reply, reply
+from app.bot.services import BotServices, get_services, run_sync
 from app.modules.i18n.languages import is_supported, normalize_language_code
+
+View = Callable[[BotServices, str], tuple[str, InlineKeyboardMarkup]]
 
 # --- views (text + keyboard) -----------------------------------------------------------
 
 
-def main_menu_view(t: TranslatorPort, lang: str) -> tuple[str, InlineKeyboardMarkup]:
-    return t.t("menu.title", lang), keyboards.main_menu_keyboard(t, lang)
+def main_menu_markup(services: BotServices, lang: str) -> InlineKeyboardMarkup:
+    return keyboards.main_menu_keyboard(services.translator, lang, services.settings.miniapp_url)
 
 
-def help_view(t: TranslatorPort, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+def main_menu_view(services: BotServices, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+    return services.translator.t("menu.title", lang), main_menu_markup(services, lang)
+
+
+def help_view(services: BotServices, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+    t = services.translator
     return t.t("help.text", lang), keyboards.back_to_menu_keyboard(t, lang)
 
 
-def settings_view(t: TranslatorPort, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+def settings_view(services: BotServices, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+    t = services.translator
     language_name = t.t(f"language.name.{lang}", lang)
     text = "\n".join(
         [t.t("settings.title", lang), t.t("settings.language", lang, language_name=language_name)]
@@ -34,11 +43,10 @@ def settings_view(t: TranslatorPort, lang: str) -> tuple[str, InlineKeyboardMark
     return text, keyboards.settings_keyboard(t, lang)
 
 
-def language_view(t: TranslatorPort, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+def language_view(services: BotServices, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+    t = services.translator
     return t.t("language.prompt", lang), keyboards.language_keyboard(t, lang)
 
-
-View = Callable[[TranslatorPort, str], tuple[str, InlineKeyboardMarkup]]
 
 _MENU_VIEWS: dict[str, View] = {
     callbacks.MENU_MAIN: main_menu_view,
@@ -63,11 +71,10 @@ async def unknown_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     message = update.effective_message
     if profile is None or message is None:
         return
-    t = get_services(context).translator
-    await message.reply_text(
-        t.t("errors.unknown_command", profile.language),
-        reply_markup=keyboards.main_menu_keyboard(t, profile.language),
-    )
+    services = get_services(context)
+    lang = profile.language
+    text = services.translator.t("errors.unknown_command", lang)
+    await reply(message, text, main_menu_markup(services, lang))
 
 
 async def text_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -90,7 +97,7 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await answer_callback(query)
     if profile is None:
         return
-    text, markup = _MENU_VIEWS[data.value](get_services(context).translator, profile.language)
+    text, markup = _MENU_VIEWS[data.value](get_services(context), profile.language)
     await edit_or_reply(update, text, markup)
 
 
@@ -114,7 +121,7 @@ async def language_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     text = "\n\n".join(
         [t.t("language.changed", lang, language_name=language_name), t.t("menu.title", lang)]
     )
-    await edit_or_reply(update, text, keyboards.main_menu_keyboard(t, lang))
+    await edit_or_reply(update, text, main_menu_markup(services, lang))
 
 
 async def unknown_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -148,5 +155,5 @@ async def _send_view(update: Update, context: ContextTypes.DEFAULT_TYPE, view: V
     message = update.effective_message
     if profile is None or message is None:
         return
-    text, markup = view(get_services(context).translator, profile.language)
-    await message.reply_text(text, reply_markup=markup)
+    text, markup = view(get_services(context), profile.language)
+    await reply(message, text, markup)

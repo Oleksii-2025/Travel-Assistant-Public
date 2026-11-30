@@ -11,7 +11,7 @@ import asyncio
 import io
 import logging
 from collections.abc import Iterator
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -125,11 +125,20 @@ class Bot:
 
 @pytest.fixture
 def bot() -> Iterator[Bot]:
+    with make_bot() as built:
+        yield built
+
+
+@contextmanager
+def make_bot(miniapp_url: str | None = None) -> Iterator[Bot]:
+    """Application with the real handlers, real UsersService and a mocked Bot API."""
     clock = Clock()
     db = FakeDatabase(clock)
     users = UsersService(db.unit_of_work, clock=clock)
     t = Translator(load_catalog(), strict=True)
-    settings = load_settings(_env_file=None, app_env="test", **FAKE_SECRETS)
+    settings = load_settings(
+        _env_file=None, app_env="test", miniapp_url=miniapp_url, **FAKE_SECRETS
+    )
     application = build_application(BotServices(settings=settings, users=users, translator=t))
     telegram = Telegram(AsyncMock(), AsyncMock(), AsyncMock())
 

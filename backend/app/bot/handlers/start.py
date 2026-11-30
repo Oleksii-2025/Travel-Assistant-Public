@@ -9,7 +9,8 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from app.bot import keyboards
-from app.bot.handlers.common import register_user
+from app.bot.handlers.common import register_user, reply
+from app.bot.handlers.menu import main_menu_markup
 from app.bot.services import get_services
 
 
@@ -34,4 +35,4 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
 
     text = "\n\n".join([t.t("welcome.greeting", lang), t.t("menu.title", lang)])
-    await message.reply_text(text, reply_markup=keyboards.main_menu_keyboard(t, lang))
+    await reply(message, text, main_menu_markup(get_services(context), lang))
