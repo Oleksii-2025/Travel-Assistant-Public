@@ -1,0 +1,17 @@
+{
+  "claims": {
+    "P297": [
+      {
+        "mainsnak": {
+          "datavalue": {
+            "type": "string",
+            "value": "CH"
+          },
+          "snaktype": "value"
+        },
+        "rank": "normal",
+        "type": "statement"
+      }
+    ]
+  }
+}

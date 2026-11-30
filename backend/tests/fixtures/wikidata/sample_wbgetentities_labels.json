@@ -1,0 +1,36 @@
+{
+  "entities": {
+    "Q9002": {
+      "aliases": {
+        "de": [
+          {
+            "language": "de",
+            "value": "Flughafen A-Stadt"
+          }
+        ]
+      },
+      "id": "Q9002",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Airport A"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Aéroport A"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Test A"
+        }
+      },
+      "lastrevid": 1002,
+      "modified": "2026-11-01T00:00:00Z",
+      "ns": 0,
+      "pageid": 102,
+      "title": "Q9002",
+      "type": "item"
+    }
+  },
+  "success": 1
+}

@@ -1,0 +1,55 @@
+{
+  "entities": {
+    "Q9100": {
+      "aliases": {},
+      "claims": {
+        "P297": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "CH"
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "synthetic test item"
+        }
+      },
+      "id": "Q9100",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Testland"
+        },
+        "en": {
+          "language": "en",
+          "value": "Testland"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Testlande"
+        },
+        "it": {
+          "language": "it",
+          "value": "Testlandia"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Тестландия"
+        }
+      },
+      "lastrevid": 1100,
+      "modified": "2026-11-01T00:00:00Z",
+      "sitelinks": {},
+      "type": "item"
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "Q9008": {
+      "aliases": {},
+      "claims": {
+        "P17": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q9101"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P238": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "CLS"
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q99999"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "synthetic test item"
+        }
+      },
+      "id": "Q9008",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Heliport de"
+        },
+        "en": {
+          "language": "en",
+          "value": "Heliport en"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Heliport fr"
+        },
+        "it": {
+          "language": "it",
+          "value": "Heliport it"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Heliport ru"
+        }
+      },
+      "lastrevid": 1000,
+      "modified": "2026-11-01T00:00:00Z",
+      "sitelinks": {},
+      "type": "item"
+    }
+  }
+}

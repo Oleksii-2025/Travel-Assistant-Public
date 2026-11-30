@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "Q9006": {
+      "aliases": {},
+      "claims": {
+        "P17": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q9101"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P238": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "AMB"
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q1248784"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "synthetic test item"
+        }
+      },
+      "id": "Q9006",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Amb two de"
+        },
+        "en": {
+          "language": "en",
+          "value": "Amb two en"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Amb two fr"
+        },
+        "it": {
+          "language": "it",
+          "value": "Amb two it"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Amb two ru"
+        }
+      },
+      "lastrevid": 1000,
+      "modified": "2026-11-01T00:00:00Z",
+      "sitelinks": {},
+      "type": "item"
+    }
+  }
+}

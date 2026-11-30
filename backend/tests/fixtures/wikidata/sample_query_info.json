@@ -1,0 +1,28 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "contentmodel": "wikibase-item",
+        "lastrevid": 1001,
+        "length": 4321,
+        "ns": 0,
+        "pageid": 101,
+        "pagelanguage": "en",
+        "title": "Q9001",
+        "touched": "2026-11-01T00:00:00Z"
+      },
+      {
+        "missing": true,
+        "ns": 0,
+        "title": "Q9031"
+      }
+    ],
+    "redirects": [
+      {
+        "from": "Q9030",
+        "to": "Q9001"
+      }
+    ]
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "Q9007": {
+      "aliases": {},
+      "claims": {
+        "P17": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q9100"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P238": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "WCT"
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q1248784"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "synthetic test item"
+        }
+      },
+      "id": "Q9007",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Wrong country de"
+        },
+        "en": {
+          "language": "en",
+          "value": "Wrong country en"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Wrong country fr"
+        },
+        "it": {
+          "language": "it",
+          "value": "Wrong country it"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Wrong country ru"
+        }
+      },
+      "lastrevid": 1000,
+      "modified": "2026-11-01T00:00:00Z",
+      "sitelinks": {},
+      "type": "item"
+    }
+  }
+}

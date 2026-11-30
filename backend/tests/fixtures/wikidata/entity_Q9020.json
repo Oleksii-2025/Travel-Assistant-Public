@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "Q9020": {
+      "aliases": {
+        "de": [
+          {
+            "language": "de",
+            "value": "Flughafen Basel"
+          }
+        ]
+      },
+      "claims": {
+        "P17": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q9101"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P238": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "BSL"
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          },
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "MLH"
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          },
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "EAP"
+              },
+              "snaktype": "value"
+            },
+            "rank": "preferred",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q644371"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "synthetic test item"
+        }
+      },
+      "id": "Q9020",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "EuroAirport Basel-Mulhouse"
+        },
+        "en": {
+          "language": "en",
+          "value": "EuroAirport Basel Mulhouse"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "EuroAirport Bâle-Mulhouse"
+        },
+        "it": {
+          "language": "it",
+          "value": "Aeroporto di Basilea-Mulhouse"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Евроаэропорт Базель-Мюлуз"
+        }
+      },
+      "lastrevid": 1020,
+      "modified": "2026-11-01T00:00:00Z",
+      "sitelinks": {},
+      "type": "item"
+    }
+  }
+}

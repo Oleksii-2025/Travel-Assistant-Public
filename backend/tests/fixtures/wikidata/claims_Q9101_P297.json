@@ -1,0 +1,28 @@
+{
+  "claims": {
+    "P297": [
+      {
+        "mainsnak": {
+          "datavalue": {
+            "type": "string",
+            "value": "FR"
+          },
+          "snaktype": "value"
+        },
+        "rank": "normal",
+        "type": "statement"
+      },
+      {
+        "mainsnak": {
+          "datavalue": {
+            "type": "string",
+            "value": "FX"
+          },
+          "snaktype": "value"
+        },
+        "rank": "deprecated",
+        "type": "statement"
+      }
+    ]
+  }
+}

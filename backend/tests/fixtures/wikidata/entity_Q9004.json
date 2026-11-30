@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "Q9004": {
+      "aliases": {},
+      "claims": {
+        "P17": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q9101"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P238": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "CLO"
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q1248784"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P3999": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "time",
+                "value": {
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727",
+                  "precision": 11,
+                  "time": "+2020-01-01T00:00:00Z"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "synthetic test item"
+        }
+      },
+      "id": "Q9004",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Closed de"
+        },
+        "en": {
+          "language": "en",
+          "value": "Closed en"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Closed fr"
+        },
+        "it": {
+          "language": "it",
+          "value": "Closed it"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Closed ru"
+        }
+      },
+      "lastrevid": 1000,
+      "modified": "2026-11-01T00:00:00Z",
+      "sitelinks": {},
+      "type": "item"
+    }
+  }
+}

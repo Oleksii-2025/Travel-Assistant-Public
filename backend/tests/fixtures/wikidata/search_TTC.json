@@ -1,0 +1,15 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "search": [
+      {
+        "ns": 0,
+        "pageid": 100,
+        "title": "Q9010"
+      }
+    ],
+    "searchinfo": {
+      "totalhits": 1
+    }
+  }
+}

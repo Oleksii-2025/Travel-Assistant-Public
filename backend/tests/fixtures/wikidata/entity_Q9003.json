@@ -1,0 +1,114 @@
+{
+  "entities": {
+    "Q9003": {
+      "aliases": {},
+      "claims": {
+        "P17": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q9101"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P238": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "TTB"
+              },
+              "snaktype": "value"
+            },
+            "rank": "preferred",
+            "type": "statement"
+          },
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "XXB"
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q62447"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P931": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q9999"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "synthetic test item"
+        }
+      },
+      "id": "Q9003",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Airport B de"
+        },
+        "en": {
+          "language": "en",
+          "value": "Airport B en"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Airport B fr"
+        },
+        "it": {
+          "language": "it",
+          "value": "Airport B it"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Airport B ru"
+        }
+      },
+      "lastrevid": 1003,
+      "modified": "2026-11-01T00:00:00Z",
+      "sitelinks": {},
+      "type": "item"
+    }
+  }
+}

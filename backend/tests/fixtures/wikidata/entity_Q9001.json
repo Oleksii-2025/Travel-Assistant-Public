@@ -1,0 +1,123 @@
+{
+  "entities": {
+    "Q9001": {
+      "aliases": {
+        "de": [
+          {
+            "language": "de",
+            "value": "Teststadt"
+          },
+          {
+            "language": "de",
+            "value": "Teststadt"
+          },
+          {
+            "language": "de",
+            "value": " Testflughafen​ "
+          }
+        ],
+        "es": [
+          {
+            "language": "es",
+            "value": "Prueba"
+          }
+        ]
+      },
+      "claims": {
+        "P17": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q9100"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ],
+        "P238": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "SSA"
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          },
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "string",
+                "value": "OLD"
+              },
+              "snaktype": "value"
+            },
+            "rank": "deprecated",
+            "type": "statement"
+          }
+        ],
+        "P31": [
+          {
+            "mainsnak": {
+              "datavalue": {
+                "type": "wikibase-entityid",
+                "value": {
+                  "entity-type": "item",
+                  "id": "Q1248784"
+                }
+              },
+              "snaktype": "value"
+            },
+            "rank": "normal",
+            "type": "statement"
+          }
+        ]
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "synthetic test item"
+        }
+      },
+      "id": "Q9001",
+      "labels": {
+        "de": {
+          "language": "de",
+          "value": "Flughafen  Teststadt"
+        },
+        "en": {
+          "language": "en",
+          "value": "Testtown Airport"
+        },
+        "es": {
+          "language": "es",
+          "value": "Aeropuerto de Prueba"
+        },
+        "fr": {
+          "language": "fr",
+          "value": "Aéroport de Testbourg"
+        },
+        "it": {
+          "language": "it",
+          "value": "Aeroporto di Testo"
+        },
+        "ru": {
+          "language": "ru",
+          "value": "Аэропорт Тестоград"
+        }
+      },
+      "lastrevid": 1001,
+      "modified": "2026-11-01T00:00:00Z",
+      "sitelinks": {},
+      "type": "item"
+    }
+  }
+}
