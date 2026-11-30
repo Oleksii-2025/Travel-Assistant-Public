@@ -1,6 +1,9 @@
 """Keyboard builders. Texts come from the Translator; callback data from ``callbacks``.
-Language picker, main menu, settings and "back" keyboards. The Mini App button in the main
-menu (only with ``MINIAPP_URL``).
+
+Language picker, main menu, settings and "back" keyboards. The
+Mini App button in the main menu (only with ``MINIAPP_URL``). Privacy and
+data deletion in settings, deletion confirmation. The search button in
+the main menu (only when the search dialog can work) and the dialog's keyboards.
 """
 
 from __future__ import annotations
@@ -10,7 +13,7 @@ from collections.abc import Sequence
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from app.bot import callbacks
-from app.bot.services import TranslatorPort
+from app.bot.services import PlaceOption, TranslatorPort
 from app.modules.i18n.languages import SUPPORTED_LANGUAGES
 
 ButtonSpec = tuple[str, str, str]  # (label, callback namespace, callback value)
@@ -53,23 +56,31 @@ def language_keyboard(translator: TranslatorPort, current: str | None) -> Inline
 
 
 def main_menu_keyboard(
-    translator: TranslatorPort, language: str, miniapp_url: str | None = None
+    translator: TranslatorPort,
+    language: str,
+    miniapp_url: str | None = None,
+    *,
+    search: bool = False,
 ) -> InlineKeyboardMarkup:
     """The Mini App button (``web_app``, which passes ``initData`` to the app) is shown only
     when ``miniapp_url`` is set — ``Settings.miniapp_url``, already validated at start-up
     (https, host, no credentials, query or fragment)."""
-    settings, help_ = inline_keyboard(
+    search_, settings, help_ = inline_keyboard(
         [
+            [(translator.t("menu.search", language), callbacks.SEARCH, callbacks.SEARCH_START)],
             [(translator.t("menu.settings", language), callbacks.MENU, callbacks.MENU_SETTINGS)],
             [(translator.t("menu.help", language), callbacks.MENU, callbacks.MENU_HELP)],
         ]
     ).inline_keyboard
-    if not miniapp_url:
-        return InlineKeyboardMarkup([settings, help_])
-    miniapp = InlineKeyboardButton(
-        translator.t("menu.open_miniapp", language), web_app=WebAppInfo(miniapp_url)
-    )
-    return InlineKeyboardMarkup([settings, [miniapp], help_])
+    rows = [search_] if search else []
+    rows.append(settings)
+    if miniapp_url:
+        miniapp = InlineKeyboardButton(
+            translator.t("menu.open_miniapp", language), web_app=WebAppInfo(miniapp_url)
+        )
+        rows.append([miniapp])
+    rows.append(help_)
+    return InlineKeyboardMarkup(rows)
 
 
 def without_web_app(markup: InlineKeyboardMarkup) -> InlineKeyboardMarkup | None:
@@ -81,16 +92,27 @@ def without_web_app(markup: InlineKeyboardMarkup) -> InlineKeyboardMarkup | None
 
 
 def settings_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboardMarkup:
+    t = translator.t
     return inline_keyboard(
         [
-            [
-                (
-                    translator.t("settings.change_language", language),
-                    callbacks.MENU,
-                    callbacks.MENU_LANGUAGE,
-                )
-            ],
-            [(translator.t("menu.back", language), callbacks.MENU, callbacks.MENU_MAIN)],
+            [(t("settings.change_language", language), callbacks.MENU, callbacks.MENU_LANGUAGE)],
+            [(t("privacy.button", language), callbacks.MENU, callbacks.MENU_PRIVACY)],
+            [(t("deletedata.button", language), callbacks.DELETE, callbacks.DELETE_ASK)],
+            [(t("menu.back", language), callbacks.MENU, callbacks.MENU_MAIN)],
+        ]
+    )
+
+
+def delete_confirm_keyboard(
+    translator: TranslatorPort, language: str, nonce: str
+) -> InlineKeyboardMarkup:
+    """Confirm (carries only a one-time random nonce, see ``deletion_requests``) and Cancel."""
+    t = translator.t
+    confirm = f"{callbacks.DELETE_CONFIRM}.{nonce}"
+    return inline_keyboard(
+        [
+            [(t("deletedata.confirm", language), callbacks.DELETE, confirm)],
+            [(t("deletedata.cancel", language), callbacks.DELETE, callbacks.DELETE_CANCEL)],
         ]
     )
 
@@ -98,4 +120,81 @@ def settings_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboa
 def back_to_menu_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboardMarkup:
     return inline_keyboard(
         [[(translator.t("menu.back", language), callbacks.MENU, callbacks.MENU_MAIN)]]
+    )
+
+
+
+
+def place_label(place: PlaceOption) -> str:
+    """``Name (CODE)``: the name as localized by ``places``; same format in every language."""
+    return f"{place.name} ({place.code})"
+
+
+def _search_cancel_row(translator: TranslatorPort, language: str) -> list[ButtonSpec]:
+    return [(translator.t("search.cancel", language), callbacks.SEARCH, callbacks.SEARCH_CANCEL)]
+
+
+def search_cancel_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboardMarkup:
+    return inline_keyboard([_search_cancel_row(translator, language)])
+
+
+def search_direction_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboardMarkup:
+    t = translator.t
+    return inline_keyboard(
+        [
+            [
+                (
+                    t("search.direction_from_switzerland", language),
+                    callbacks.SEARCH,
+                    callbacks.SEARCH_FROM_CH,
+                ),
+                (
+                    t("search.direction_to_switzerland", language),
+                    callbacks.SEARCH,
+                    callbacks.SEARCH_TO_CH,
+                ),
+            ],
+            _search_cancel_row(translator, language),
+        ]
+    )
+
+
+def search_places_keyboard(
+    translator: TranslatorPort, language: str, namespace_value: str, places: Sequence[PlaceOption]
+) -> InlineKeyboardMarkup:
+    rows: list[list[ButtonSpec]] = [
+        [
+            (
+                place_label(place),
+                callbacks.SEARCH,
+                f"{namespace_value}.{place.code}",
+            )
+        ]
+        for place in places
+    ]
+    rows.append(_search_cancel_row(translator, language))
+    return inline_keyboard(rows)
+
+
+def search_trip_type_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboardMarkup:
+    t = translator.t
+    return inline_keyboard(
+        [
+            [
+                (t("search.one_way", language), callbacks.SEARCH, callbacks.SEARCH_ONE_WAY),
+                (t("search.round_trip", language), callbacks.SEARCH, callbacks.SEARCH_RETURN),
+            ],
+            _search_cancel_row(translator, language),
+        ]
+    )
+
+
+def search_summary_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboardMarkup:
+    t = translator.t
+    return inline_keyboard(
+        [
+            [(t("search.confirm", language), callbacks.SEARCH, callbacks.SEARCH_CONFIRM)],
+            [(t("search.edit", language), callbacks.SEARCH, callbacks.SEARCH_EDIT)],
+            _search_cancel_row(translator, language),
+        ]
     )

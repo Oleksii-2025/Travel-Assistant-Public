@@ -1,7 +1,8 @@
-"""Callback data is parsed with ``callbacks.decode``; anything unexpected (forged data,
-buttons of an older bot version) gets a short "no longer available" notice and changes
-nothing. Repeated presses are harmless (see ``common.edit_or_reply``). Every main menu is
-built by ``main_menu_markup``: it carries the Mini App button when ``MINIAPP_URL`` is set.
+"""Main menu, help, settings, privacy notice and the language picker. Callback data is
+parsed with ``callbacks.decode``; anything unexpected (forged data, buttons of an older bot
+version) gets a short "no longer available" notice and changes nothing. Repeated presses are
+harmless (see ``common.edit_or_reply``). Every main menu is built by ``main_menu_markup``:
+it carries the Mini App button when ``MINIAPP_URL`` is set.
 """
 
 from __future__ import annotations
@@ -12,40 +13,80 @@ from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
 from app.bot import callbacks, keyboards
-from app.bot.handlers.common import answer_callback, current_user, edit_or_reply, reply
+from app.bot.handlers.common import (
+    answer_callback,
+    current_user,
+    display_language,
+    edit_or_reply,
+    reply,
+    start_again_text,
+    stored_user,
+)
 from app.bot.services import BotServices, get_services, run_sync
-from app.modules.i18n.languages import is_supported, normalize_language_code
+from app.modules.i18n.languages import is_supported
+from app.modules.users.schemas import UserProfile
 
-View = Callable[[BotServices, str], tuple[str, InlineKeyboardMarkup]]
+View = Callable[[BotServices, UserProfile], tuple[str, InlineKeyboardMarkup]]
 
 # --- views (text + keyboard) -----------------------------------------------------------
 
 
 def main_menu_markup(services: BotServices, lang: str) -> InlineKeyboardMarkup:
-    return keyboards.main_menu_keyboard(services.translator, lang, services.settings.miniapp_url)
+    return keyboards.main_menu_keyboard(
+        services.translator,
+        lang,
+        services.settings.miniapp_url,
+        search=services.places is not None,
+    )
 
 
-def main_menu_view(services: BotServices, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+def main_menu_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineKeyboardMarkup]:
+    lang = profile.language
     return services.translator.t("menu.title", lang), main_menu_markup(services, lang)
 
 
-def help_view(services: BotServices, lang: str) -> tuple[str, InlineKeyboardMarkup]:
-    t = services.translator
+def help_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineKeyboardMarkup]:
+    t, lang = services.translator, profile.language
     return t.t("help.text", lang), keyboards.back_to_menu_keyboard(t, lang)
 
 
-def settings_view(services: BotServices, lang: str) -> tuple[str, InlineKeyboardMarkup]:
-    t = services.translator
+def settings_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineKeyboardMarkup]:
+    """Current settings. The home airport is shown as stored (an IATA code); choosing it needs
+    the ``places`` service."""
+    t, lang, stored = services.translator, profile.language, profile.settings
     language_name = t.t(f"language.name.{lang}", lang)
+    airport = (
+        t.t("settings.home_airport", lang, airport=stored.home_airport)
+        if stored.home_airport
+        else t.t("settings.home_airport_not_set", lang)
+    )
+    notifications_key = (
+        "settings.notifications_on" if stored.notifications_opt_in else "settings.notifications_off"
+    )
+    notifications = t.t(notifications_key, lang)
     text = "\n".join(
-        [t.t("settings.title", lang), t.t("settings.language", lang, language_name=language_name)]
+        [
+            t.t("settings.title", lang),
+            t.t("settings.language", lang, language_name=language_name),
+            airport,
+            notifications,
+        ]
     )
     return text, keyboards.settings_keyboard(t, lang)
 
 
-def language_view(services: BotServices, lang: str) -> tuple[str, InlineKeyboardMarkup]:
-    t = services.translator
+def language_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineKeyboardMarkup]:
+    t, lang = services.translator, profile.language
     return t.t("language.prompt", lang), keyboards.language_keyboard(t, lang)
+
+
+def privacy_text(services: BotServices, lang: str) -> str:
+    return services.translator.t("privacy.text", lang)
+
+
+def privacy_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineKeyboardMarkup]:
+    t, lang = services.translator, profile.language
+    return privacy_text(services, lang), keyboards.back_to_menu_keyboard(t, lang)
 
 
 _MENU_VIEWS: dict[str, View] = {
@@ -53,6 +94,7 @@ _MENU_VIEWS: dict[str, View] = {
     callbacks.MENU_HELP: help_view,
     callbacks.MENU_SETTINGS: settings_view,
     callbacks.MENU_LANGUAGE: language_view,
+    callbacks.MENU_PRIVACY: privacy_view,
 }
 
 # --- commands --------------------------------------------------------------------------
@@ -66,10 +108,32 @@ async def settings_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     await _send_view(update, context, settings_view)
 
 
+async def privacy_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """The privacy notice. Read-only: reading it does not register the user.
+
+    A user without a record gets the notice in Telegram's language and no menu button
+    (the button would register them).
+    """
+    message = update.effective_message
+    user = update.effective_user
+    if message is None or user is None or user.is_bot:
+        return
+    profile = await stored_user(update, context)
+    services = get_services(context)
+    if profile is None:
+        await reply(message, privacy_text(services, display_language(update, context, None)))
+        return
+    text, markup = privacy_view(services, profile)
+    await reply(message, text, markup)
+
+
 async def unknown_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     profile = await current_user(update, context)
     message = update.effective_message
-    if profile is None or message is None:
+    if message is None:
+        return
+    if profile is None:
+        await _reply_start_again(update, context)
         return
     services = get_services(context)
     lang = profile.language
@@ -94,10 +158,11 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         await unknown_callback(update, context)
         return
     profile = await current_user(update, context)
-    await answer_callback(query)
     if profile is None:
+        await no_record_callback(update, context)
         return
-    text, markup = _MENU_VIEWS[data.value](get_services(context), profile.language)
+    await answer_callback(query)
+    text, markup = _MENU_VIEWS[data.value](get_services(context), profile)
     await edit_or_reply(update, text, markup)
 
 
@@ -111,7 +176,7 @@ async def language_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         await unknown_callback(update, context)
         return
     if await current_user(update, context) is None:
-        await answer_callback(query)
+        await no_record_callback(update, context)
         return
     services = get_services(context)
     profile = await run_sync(services.users.set_language, user.id, data.value)
@@ -133,27 +198,43 @@ async def unknown_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     stored one, else the one from Telegram, else the default (as for a new user).
     """
     query = update.callback_query
-    user = update.effective_user
     if query is None:
         return
-    services = get_services(context)
-    lang: str = services.settings.default_language
-    if user is not None and not user.is_bot:
-        profile = await run_sync(services.users.get, user.id)
-        if profile is not None:
-            lang = profile.language
-        else:
-            lang = normalize_language_code(user.language_code) or lang
-    await answer_callback(query, services.translator.t("errors.unknown_action", lang))
+    profile = await stored_user(update, context)
+    lang = display_language(update, context, profile)
+    await answer_callback(query, get_services(context).translator.t("errors.unknown_action", lang))
+
+
+async def no_record_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """A button pressed by someone without a record (e.g. after ``/deletedata``).
+
+    Nothing is created: a short "send /start" notice, and the old message is replaced
+    by the same text without buttons, so its dead buttons disappear.
+    """
+    query = update.callback_query
+    if query is None:
+        return
+    text = start_again_text(update, context)
+    await answer_callback(query, text)
+    await edit_or_reply(update, text)
 
 
 # --- helpers ---------------------------------------------------------------------------
 
 
+async def _reply_start_again(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    if message is not None:
+        await reply(message, start_again_text(update, context))
+
+
 async def _send_view(update: Update, context: ContextTypes.DEFAULT_TYPE, view: View) -> None:
     profile = await current_user(update, context)
     message = update.effective_message
-    if profile is None or message is None:
+    if message is None:
         return
-    text, markup = view(get_services(context), profile.language)
+    if profile is None:
+        await _reply_start_again(update, context)
+        return
+    text, markup = view(get_services(context), profile)
     await reply(message, text, markup)

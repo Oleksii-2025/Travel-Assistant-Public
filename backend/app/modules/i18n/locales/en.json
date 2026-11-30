@@ -18,7 +18,7 @@
   "menu.help": "Help",
   "menu.back": "Back to menu",
 
-  "help.text": "Use the menu to change your settings. Commands: /start, /help, /settings.",
+  "help.text": "Use the menu to change your settings. Commands: /start, /search, /help, /settings, /privacy, /deletedata, /cancel.",
 
   "settings.title": "Settings",
   "settings.language": "Language: {language_name}",
@@ -28,6 +28,19 @@
   "settings.notifications_on": "Notifications: on",
   "settings.notifications_off": "Notifications: off",
   "settings.saved": "Settings saved.",
+
+  "privacy.button": "Privacy",
+  "privacy.text": "Privacy\n\nWhat the bot stores: your Telegram user ID, the interface language, your settings (usual departure airport, if set; consent to notifications, if set — off by default), when you started using the bot and when you were last active. This record is created when you send /start.\n\nWhat it does not store: your name, username or phone number, or the text of your messages. Technical logs contain neither your messages, your name, your username nor your Telegram ID.\n\nDeleting your data: after you confirm, /deletedata deletes your record from the bot's active database. The confirmation request is valid for 10 minutes; after that it can no longer be used. While the request is open, your Telegram ID is kept in the bot's memory; it is removed from there when you use or cancel the request, when you make a new request, or when the bot restarts. The command does not delete anything stored by Telegram.\n\nTelegram: all messages between you and the bot pass through Telegram and are processed under Telegram's own privacy policy. Your chat history stays in Telegram; you can delete the chat there yourself.",
+
+  "deletedata.button": "Delete my data",
+  "deletedata.prompt": "Delete your data?\n\nThis deletes your record from the bot's active database: Telegram ID, language, settings and dates. It cannot be undone. Your chat history in Telegram is not deleted.",
+  "deletedata.confirm": "Yes, delete my data",
+  "deletedata.cancel": "Cancel",
+  "deletedata.cancelled": "Deletion cancelled. Nothing was deleted.",
+  "deletedata.done": "Your record has been deleted from the bot's active database. Your chat history in Telegram was not deleted; you can delete the chat yourself. To use the bot again, send /start.",
+  "deletedata.nothing": "There is no record about you in the bot's active database.",
+  "deletedata.expired": "This confirmation is no longer valid. Nothing was deleted. Send /deletedata to try again.",
+  "deletedata.failed": "Your data could not be deleted because of a technical error. Please try again later with /deletedata.",
 
   "search.direction_prompt": "Do you want to travel from Switzerland or to Switzerland?",
   "search.direction_from_switzerland": "From Switzerland",
@@ -49,10 +62,18 @@
   "search.cancelled": "Search cancelled.",
   "search.results_unavailable": "Search results are not available in the bot yet. No prices are shown for now.",
   "search.open_miniapp_hint": "You can open the app to continue.",
+  "search.destination_prompt": "Where do you want to fly to? Enter the city or airport (name or IATA code):",
+  "search.origin_prompt": "Where do you want to fly from? Enter the city or airport (name or IATA code):",
+  "search.choose_place": "Several places match. Choose one, or type the name again:",
+  "search.summary_trip_type": "Trip: {trip_type}",
+  "search.timed_out": "The search was closed because there was no reply for {minutes} minutes. The data you entered has been discarded. Send /search to start again.",
+  "search.not_available": "Search in the bot is not available yet.",
+  "search.nothing_to_cancel": "There is nothing to cancel.",
 
   "errors.generic": "Something went wrong. Please try again later.",
   "errors.unknown_command": "Unknown command. Use /help to see the available commands.",
   "errors.unknown_action": "This action is no longer available.",
+  "errors.start_again": "No profile is stored for you. Send /start to begin.",
   "errors.invalid_date": "Invalid date. Please use the format DD.MM.YYYY.",
   "errors.date_in_past": "This date is in the past. Please enter a future date.",
   "errors.return_before_departure": "The return date cannot be earlier than the outbound date.",

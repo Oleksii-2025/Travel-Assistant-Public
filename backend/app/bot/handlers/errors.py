@@ -48,6 +48,12 @@ async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     if not isinstance(update, Update):
         return
+    if update.callback_query is not None:
+        # Stop the button's loading indicator (it may already be answered: harmless).
+        try:
+            await update.callback_query.answer()
+        except Exception as exc:  # noqa: BLE001 - the error handler must never raise
+            logger.info("Could not answer the callback query: %s", type(exc).__name__)
     chat = update.effective_chat
     message = update.effective_message
     if chat is None or chat.type != Chat.PRIVATE or message is None:

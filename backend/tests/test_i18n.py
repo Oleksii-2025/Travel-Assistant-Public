@@ -47,6 +47,13 @@ REQUIRED_KEYS = {
     "search.confirm",
     "search.cancelled",
     "search.results_unavailable",
+    "search.destination_prompt",  # 6.6
+    "search.origin_prompt",
+    "search.choose_place",
+    "search.summary_trip_type",
+    "search.timed_out",
+    "search.not_available",
+    "search.nothing_to_cancel",
     "errors.generic",
     "errors.unknown_command",
     "errors.invalid_date",
@@ -187,6 +194,8 @@ def test_translate_every_key_in_every_language(translator: Translator, language:
         "origin": "A",
         "destination": "B",
         "date": "D",
+        "trip_type": "T",  # 6.6
+        "minutes": 10,
     }
     for key in translator.keys:
         text = translator.t(key, language, **params)

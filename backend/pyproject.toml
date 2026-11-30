@@ -27,11 +27,18 @@ dependencies = [
     "psycopg[binary]>=3.2.10,<4.0",
     "alembic>=1.14,<2.0",
     # Telegram bot (python -m app.bot). Pinned: handlers rely on the 22.x API.
-    "python-telegram-bot==22.8",
+    # Extra "job-queue" (APScheduler) is required by ConversationHandler's
+    # conversation_timeout in the search dialog.
+    "python-telegram-bot[job-queue]==22.8",
     # python-telegram-bot 22.8 requires httpx>=0.27,<0.29; 0.28 also satisfies
     # fastapi.testclient. Re-check on every PTB/FastAPI/Starlette upgrade
     # (question 18b).
     "httpx>=0.28,<0.29",
+    # IANA time zone database for zoneinfo ("Europe/Zurich", CET/CEST: dates in the bot's
+    # search dialog). Windows has no system database, and python:*-slim
+    # images ship no /usr/share/zoneinfo; other packages require tzdata on Windows only.
+    # No upper bound: new releases carry time zone rule changes.
+    "tzdata>=2026.1",
 ]
 
 [project.optional-dependencies]

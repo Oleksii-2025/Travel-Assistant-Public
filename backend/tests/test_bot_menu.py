@@ -20,11 +20,18 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from telegram import InlineKeyboardMarkup, Update, User
 from telegram.error import BadRequest
-from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ExtBot, MessageHandler
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    ConversationHandler,
+    ExtBot,
+    MessageHandler,
+)
 
 from app.bot import callbacks
 from app.bot.application import build_application, quiet_library_loggers
-from app.bot.handlers import COMMANDS, GUARD_GROUP
+from app.bot.handlers import COMMANDS, GUARD_GROUP, SEARCH_GROUP
 from app.bot.services import BotServices
 from app.core.config import load_settings
 from app.core.logging import SecretMaskingFilter
@@ -167,19 +174,21 @@ def _last_markup(mock: AsyncMock) -> object:
 
 def test_handlers_are_registered_in_order(bot: Bot) -> None:
     handlers = bot.application.handlers
-    assert list(handlers) == [GUARD_GROUP, 0]
+    # Guard, then the search dialog (6.6, its own group), then the feature handlers.
+    assert list(handlers) == [GUARD_GROUP, SEARCH_GROUP, 0]
+    [search] = handlers[SEARCH_GROUP]
+    assert isinstance(search, ConversationHandler)
     commands = [h for h in handlers[0] if isinstance(h, CommandHandler)]
     assert [sorted(h.commands)[0] for h in commands] == list(COMMANDS)
     kinds = [type(h) for h in handlers[0]]
     # Commands first, then the unknown-command catch-all, callbacks, then plain text.
     assert kinds == [
-        CommandHandler,
-        CommandHandler,
-        CommandHandler,
+        *[CommandHandler] * len(COMMANDS),
         MessageHandler,
-        CallbackQueryHandler,
-        CallbackQueryHandler,
-        CallbackQueryHandler,
+        CallbackQueryHandler,  # lang:
+        CallbackQueryHandler,  # menu:
+        CallbackQueryHandler,  # deletedata:
+        CallbackQueryHandler,  # anything else
         MessageHandler,
     ]
 
@@ -269,10 +278,11 @@ def test_expired_callback_is_harmless(bot: Bot) -> None:
     assert len(bot.telegram.sent_texts()) == 1  # no error reply
 
 
-def test_language_press_from_unknown_user_creates_record(bot: Bot) -> None:
+def test_language_press_from_unknown_user_creates_no_record(bot: Bot) -> None:
+    # 6.5: only /start registers (an old picker after /deletedata must not).
     bot.run(bot.press("lang:it", language_code="de"))
-    assert bot.users.get(USER_ID).language == "it"  # type: ignore[union-attr]
-    assert len(bot.db.users) == 1
+    assert bot.db.users == {}
+    assert bot.telegram.answers() == [bot.t.t("errors.start_again", "de")]
 
 
 # --- menu ------------------------------------------------------------------------------
@@ -286,6 +296,8 @@ def test_menu_settings_shows_current_language(bot: Bot) -> None:
     assert bot.t.t("settings.language", "de", language_name="Deutsch") in edited
     assert [d for _, d in _buttons(_last_markup(bot.telegram.edit_message_text))] == [
         "menu:language",
+        "menu:privacy",
+        "deletedata:ask",
         "menu:main",
     ]
 

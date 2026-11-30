@@ -18,7 +18,7 @@
   "menu.help": "Hilfe",
   "menu.back": "Zurück zum Menü",
 
-  "help.text": "Über das Menü können Sie Ihre Einstellungen ändern. Befehle: /start, /help, /settings.",
+  "help.text": "Über das Menü können Sie Ihre Einstellungen ändern. Befehle: /start, /search, /help, /settings, /privacy, /deletedata, /cancel.",
 
   "settings.title": "Einstellungen",
   "settings.language": "Sprache: {language_name}",
@@ -28,6 +28,19 @@
   "settings.notifications_on": "Benachrichtigungen: aktiviert",
   "settings.notifications_off": "Benachrichtigungen: deaktiviert",
   "settings.saved": "Einstellungen gespeichert.",
+
+  "privacy.button": "Datenschutz",
+  "privacy.text": "Datenschutz\n\nWas der Bot speichert: Ihre Telegram-Benutzer-ID, die Sprache der Oberfläche, Ihre Einstellungen (bevorzugter Abflughafen, falls festgelegt; Einwilligung in Benachrichtigungen, falls festgelegt – standardmässig deaktiviert), wann Sie den Bot zum ersten Mal genutzt haben und wann Sie zuletzt aktiv waren. Dieser Eintrag wird angelegt, wenn Sie /start senden.\n\nWas er nicht speichert: Ihren Namen, Benutzernamen oder Ihre Telefonnummer sowie den Text Ihrer Nachrichten. Technische Protokolle enthalten weder Ihre Nachrichten noch Ihren Namen, Ihren Benutzernamen oder Ihre Telegram-ID.\n\nLöschen Ihrer Daten: Nach Ihrer Bestätigung löscht /deletedata Ihren Eintrag aus der aktiven Datenbank des Bots. Die Bestätigungsanfrage ist 10 Minuten gültig; danach kann sie nicht mehr verwendet werden. Solange die Anfrage offen ist, wird Ihre Telegram-ID im Arbeitsspeicher des Bots gehalten; sie wird daraus entfernt, wenn Sie die Anfrage verwenden oder abbrechen, eine neue Anfrage stellen oder der Bot neu startet. Der Befehl löscht nichts, was Telegram speichert.\n\nTelegram: Alle Nachrichten zwischen Ihnen und dem Bot laufen über Telegram und werden gemäss der Datenschutzerklärung von Telegram verarbeitet. Der Chatverlauf bleibt in Telegram; Sie können den Chat dort selbst löschen.",
+
+  "deletedata.button": "Meine Daten löschen",
+  "deletedata.prompt": "Ihre Daten löschen?\n\nDamit wird Ihr Eintrag aus der aktiven Datenbank des Bots gelöscht: Telegram-ID, Sprache, Einstellungen und Zeitangaben. Dies kann nicht rückgängig gemacht werden. Der Chatverlauf in Telegram wird nicht gelöscht.",
+  "deletedata.confirm": "Ja, meine Daten löschen",
+  "deletedata.cancel": "Abbrechen",
+  "deletedata.cancelled": "Löschen abgebrochen. Es wurde nichts gelöscht.",
+  "deletedata.done": "Ihr Eintrag wurde aus der aktiven Datenbank des Bots gelöscht. Der Chatverlauf in Telegram wurde nicht gelöscht; Sie können den Chat selbst löschen. Um den Bot wieder zu nutzen, senden Sie /start.",
+  "deletedata.nothing": "In der aktiven Datenbank des Bots ist kein Eintrag über Sie gespeichert.",
+  "deletedata.expired": "Diese Bestätigung ist nicht mehr gültig. Es wurde nichts gelöscht. Senden Sie /deletedata, um es erneut zu versuchen.",
+  "deletedata.failed": "Ihre Daten konnten wegen eines technischen Fehlers nicht gelöscht werden. Bitte versuchen Sie es später erneut mit /deletedata.",
 
   "search.direction_prompt": "Möchten Sie aus der Schweiz abreisen oder in die Schweiz reisen?",
   "search.direction_from_switzerland": "Ab der Schweiz",
@@ -49,10 +62,18 @@
   "search.cancelled": "Suche abgebrochen.",
   "search.results_unavailable": "Suchergebnisse sind im Bot noch nicht verfügbar. Derzeit werden keine Preise angezeigt.",
   "search.open_miniapp_hint": "Sie können die App öffnen, um fortzufahren.",
+  "search.destination_prompt": "Wohin möchten Sie fliegen? Geben Sie die Stadt oder den Flughafen ein (Name oder IATA-Code):",
+  "search.origin_prompt": "Von wo möchten Sie fliegen? Geben Sie die Stadt oder den Flughafen ein (Name oder IATA-Code):",
+  "search.choose_place": "Mehrere Orte passen. Wählen Sie einen aus oder geben Sie den Namen erneut ein:",
+  "search.summary_trip_type": "Reiseart: {trip_type}",
+  "search.timed_out": "Die Suche wurde beendet, weil {minutes} Minuten lang keine Antwort kam. Die eingegebenen Daten wurden verworfen. Senden Sie /search, um neu zu beginnen.",
+  "search.not_available": "Die Suche ist im Bot noch nicht verfügbar.",
+  "search.nothing_to_cancel": "Es gibt nichts abzubrechen.",
 
   "errors.generic": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.",
   "errors.unknown_command": "Unbekannter Befehl. Mit /help sehen Sie die verfügbaren Befehle.",
   "errors.unknown_action": "Diese Aktion ist nicht mehr verfügbar.",
+  "errors.start_again": "Für Sie ist kein Profil gespeichert. Senden Sie /start, um zu beginnen.",
   "errors.invalid_date": "Ungültiges Datum. Bitte verwenden Sie das Format TT.MM.JJJJ.",
   "errors.date_in_past": "Dieses Datum liegt in der Vergangenheit. Bitte geben Sie ein zukünftiges Datum ein.",
   "errors.return_before_departure": "Das Datum der Rückreise darf nicht vor dem Datum der Hinreise liegen.",

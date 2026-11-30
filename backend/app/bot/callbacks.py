@@ -20,7 +20,25 @@ MENU_MAIN: Final = "main"
 MENU_SETTINGS: Final = "settings"
 MENU_HELP: Final = "help"
 MENU_LANGUAGE: Final = "language"
-MENU_ITEMS: Final = frozenset({MENU_MAIN, MENU_SETTINGS, MENU_HELP, MENU_LANGUAGE})
+MENU_PRIVACY: Final = "privacy"
+MENU_ITEMS: Final = frozenset({MENU_MAIN, MENU_SETTINGS, MENU_HELP, MENU_LANGUAGE, MENU_PRIVACY})
+DELETE: Final = "deletedata"
+DELETE_ASK: Final = "ask"
+DELETE_CANCEL: Final = "cancel"
+DELETE_CONFIRM: Final = "confirm"
+# Place codes in buttons are only offers made by the ``places`` service in this dialog; the
+# handler checks them again before use.
+SEARCH: Final = "search"
+SEARCH_START: Final = "start"
+SEARCH_FROM_CH: Final = "from"
+SEARCH_TO_CH: Final = "to"
+SEARCH_AIRPORT: Final = "ap"  # search:ap.<IATA>
+SEARCH_PLACE: Final = "pl"  # search:pl.<IATA>
+SEARCH_ONE_WAY: Final = "oneway"
+SEARCH_RETURN: Final = "return"
+SEARCH_CONFIRM: Final = "confirm"
+SEARCH_EDIT: Final = "edit"
+SEARCH_CANCEL: Final = "cancel"
 _PART: Final = re.compile(r"^[a-z][a-z0-9_]{0,15}$")
 _VALUE: Final = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
 

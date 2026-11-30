@@ -18,7 +18,7 @@
   "menu.help": "Aide",
   "menu.back": "Retour au menu",
 
-  "help.text": "Utilisez le menu pour modifier vos paramètres. Commandes : /start, /help, /settings.",
+  "help.text": "Utilisez le menu pour modifier vos paramètres. Commandes : /start, /search, /help, /settings, /privacy, /deletedata, /cancel.",
 
   "settings.title": "Paramètres",
   "settings.language": "Langue : {language_name}",
@@ -28,6 +28,19 @@
   "settings.notifications_on": "Notifications : activées",
   "settings.notifications_off": "Notifications : désactivées",
   "settings.saved": "Paramètres enregistrés.",
+
+  "privacy.button": "Confidentialité",
+  "privacy.text": "Confidentialité\n\nCe que le bot enregistre : votre identifiant Telegram, la langue de l'interface, vos paramètres (aéroport de départ habituel, s'il est défini ; consentement aux notifications, s'il est défini — désactivé par défaut), la date de votre première utilisation et celle de votre dernière activité. Cet enregistrement est créé lorsque vous envoyez /start.\n\nCe qu'il n'enregistre pas : votre nom, nom d'utilisateur ou numéro de téléphone, ni le texte de vos messages. Les journaux techniques ne contiennent ni vos messages, ni votre nom, ni votre nom d'utilisateur, ni votre identifiant Telegram.\n\nSuppression de vos données : après votre confirmation, /deletedata supprime votre enregistrement de la base de données active du bot. La demande de confirmation est valable 10 minutes ; passé ce délai, elle ne peut plus être utilisée. Tant que la demande est ouverte, votre identifiant Telegram est conservé dans la mémoire du bot ; il en est supprimé lorsque vous utilisez ou annulez la demande, lorsque vous en faites une nouvelle ou lorsque le bot redémarre. La commande ne supprime rien de ce que Telegram conserve.\n\nTelegram : tous les messages entre vous et le bot passent par Telegram et sont traités selon la politique de confidentialité de Telegram. L'historique de la conversation reste dans Telegram ; vous pouvez y supprimer la conversation vous-même.",
+
+  "deletedata.button": "Supprimer mes données",
+  "deletedata.prompt": "Supprimer vos données ?\n\nCela supprime votre enregistrement de la base de données active du bot : identifiant Telegram, langue, paramètres et dates. Cette action est irréversible. L'historique de la conversation dans Telegram n'est pas supprimé.",
+  "deletedata.confirm": "Oui, supprimer mes données",
+  "deletedata.cancel": "Annuler",
+  "deletedata.cancelled": "Suppression annulée. Rien n'a été supprimé.",
+  "deletedata.done": "Votre enregistrement a été supprimé de la base de données active du bot. L'historique de la conversation dans Telegram n'a pas été supprimé ; vous pouvez supprimer la conversation vous-même. Pour utiliser à nouveau le bot, envoyez /start.",
+  "deletedata.nothing": "La base de données active du bot ne contient aucun enregistrement à votre sujet.",
+  "deletedata.expired": "Cette confirmation n'est plus valable. Rien n'a été supprimé. Envoyez /deletedata pour réessayer.",
+  "deletedata.failed": "Vos données n'ont pas pu être supprimées en raison d'une erreur technique. Veuillez réessayer plus tard avec /deletedata.",
 
   "search.direction_prompt": "Souhaitez-vous partir de Suisse ou vous rendre en Suisse ?",
   "search.direction_from_switzerland": "Depuis la Suisse",
@@ -49,10 +62,18 @@
   "search.cancelled": "Recherche annulée.",
   "search.results_unavailable": "Les résultats de recherche ne sont pas encore disponibles dans le bot. Aucun prix n'est affiché pour le moment.",
   "search.open_miniapp_hint": "Vous pouvez ouvrir l'application pour continuer.",
+  "search.destination_prompt": "Où souhaitez-vous aller ? Indiquez la ville ou l'aéroport (nom ou code IATA) :",
+  "search.origin_prompt": "D'où souhaitez-vous partir ? Indiquez la ville ou l'aéroport (nom ou code IATA) :",
+  "search.choose_place": "Plusieurs lieux correspondent. Choisissez-en un ou saisissez à nouveau le nom :",
+  "search.summary_trip_type": "Type de voyage : {trip_type}",
+  "search.timed_out": "La recherche a été fermée faute de réponse pendant {minutes} minutes. Les données saisies ont été supprimées. Envoyez /search pour recommencer.",
+  "search.not_available": "La recherche n'est pas encore disponible dans le bot.",
+  "search.nothing_to_cancel": "Il n'y a rien à annuler.",
 
   "errors.generic": "Une erreur s'est produite. Veuillez réessayer plus tard.",
   "errors.unknown_command": "Commande inconnue. Utilisez /help pour voir les commandes disponibles.",
   "errors.unknown_action": "Cette action n'est plus disponible.",
+  "errors.start_again": "Aucun profil n'est enregistré pour vous. Envoyez /start pour commencer.",
   "errors.invalid_date": "Date non valide. Utilisez le format JJ.MM.AAAA.",
   "errors.date_in_past": "Cette date est déjà passée. Indiquez une date future.",
   "errors.return_before_departure": "La date de retour ne peut pas être antérieure à la date d'aller.",

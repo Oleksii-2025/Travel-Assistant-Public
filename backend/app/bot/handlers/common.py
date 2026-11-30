@@ -1,8 +1,9 @@
-"""Helpers shared by the feature handlers. ``answer_callback`` / ``edit_or_reply`` /
-``reply`` — Telegram calls that must not turn harmless situations (a repeated button press,
-an expired callback) into errors, and that keep the menu working if Telegram rejects the
-Mini App button. Nothing here logs ids, names, texts or exception messages — only exception
-classes.
+"""Helpers shared by the feature handlers. Without a record the handler answers "send
+/start" (``start_again_text``). Service calls run in a worker thread (the service is
+synchronous). ``answer_callback`` / ``edit_or_reply`` / ``reply`` — Telegram calls that must
+not turn harmless situations (a repeated button press, an expired callback) into errors, and
+that keep the menu working if Telegram rejects the Mini App button. Nothing here logs ids,
+names, texts or exception messages — only exception classes.
 """
 
 from __future__ import annotations
@@ -11,11 +12,12 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from telegram import CallbackQuery, InlineKeyboardMarkup, Message, Update
-from telegram.error import BadRequest
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import ContextTypes
 
 from app.bot import keyboards
 from app.bot.services import get_services, run_sync
+from app.modules.i18n.languages import normalize_language_code
 from app.modules.users.schemas import UserProfile
 
 logger = logging.getLogger(__name__)
@@ -39,17 +41,65 @@ async def register_user(
 
 
 async def current_user(update: Update, context: ContextTypes.DEFAULT_TYPE) -> UserProfile | None:
-    registered = await register_user(update, context)
-    return registered[0] if registered else None
+    """The sender's existing profile (activity recorded), or ``None`` without a record.
+
+    Never creates a record: only ``/start`` registers (``register_user``). Otherwise an
+    old menu button or a message sent after ``/deletedata`` would silently register the
+    user again. Callers answer ``None`` with ``start_again_text``.
+    """
+    profile = await stored_user(update, context)
+    if profile is None:
+        return None
+    user = update.effective_user
+    if user is not None:
+        await run_sync(get_services(context).users.touch, user.id)
+    return profile
+
+
+def start_again_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> str:
+    """The "no profile stored, send /start" notice, in Telegram's language."""
+    lang = display_language(update, context, None)
+    return get_services(context).translator.t("errors.start_again", lang)
+
+
+async def stored_user(update: Update, context: ContextTypes.DEFAULT_TYPE) -> UserProfile | None:
+    """The sender's stored profile, read-only: never creates a record, records no activity.
+
+    For actions that are not a request to use the bot (an outdated button, reading the
+    privacy notice, deleting data): they must not register the user (again).
+    """
+    user = update.effective_user
+    if user is None or user.is_bot:
+        return None
+    return await run_sync(get_services(context).users.get, user.id)
+
+
+def display_language(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, profile: UserProfile | None
+) -> str:
+    """The stored language, else the one from Telegram, else the default (as for a new user)."""
+    if profile is not None:
+        return profile.language
+    user = update.effective_user
+    default: str = get_services(context).settings.default_language  # same as UsersService
+    if user is None or user.is_bot:
+        return default
+    return normalize_language_code(user.language_code) or default
 
 
 async def answer_callback(query: CallbackQuery, text: str | None = None) -> None:
-    """Stop the button's loading indicator; never fails the handler."""
+    """Stop the button's loading indicator; never fails the handler.
+
+    Any Telegram error (an expired query, a time-out, a network error) is only logged:
+    the answer is cosmetic, the handler's real work must still run.
+    """
     try:
         await query.answer(text)
     except BadRequest as exc:
         if _QUERY_TOO_OLD not in str(exc).lower():
             logger.info("Callback answer failed: %s", type(exc).__name__)
+    except TelegramError as exc:
+        logger.info("Callback answer failed: %s", type(exc).__name__)
 
 
 async def edit_or_reply(

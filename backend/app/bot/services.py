@@ -7,7 +7,7 @@ never blocked.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -49,10 +49,39 @@ class TranslatorPort(Protocol):
 
 
 @dataclass(frozen=True)
+class PlaceOption:
+    """A place as the ``places`` service resolved it: IATA code and localized name."""
+
+    code: str
+    name: str
+
+
+class PlacesPort(Protocol):
+    """The bot has no list of airports or cities of its own: which places exist, which of them
+    are Swiss airports and what they are called comes only from here. Synchronous like the
+    other services (call it through ``run_sync``)."""
+
+    def swiss_airports(self, language: str) -> Sequence[PlaceOption]:
+        """Airports in Switzerland offered as the Swiss end of a trip."""
+        ...
+
+    def find(self, query: str, language: str) -> Sequence[PlaceOption]:
+        """Places matching the user's text (name in any language or IATA code)."""
+        ...
+
+    def get(self, code: str, language: str) -> PlaceOption | None:
+        """The place with this IATA code, or ``None`` if the code is unknown."""
+        ...
+
+
+@dataclass(frozen=True)
 class BotServices:
     settings: Settings
     users: UsersPort
     translator: TranslatorPort
+    # ``None`` until the places service exists: the bot then offers no search
+    # and says so honestly instead of guessing places.
+    places: PlacesPort | None = None
 
 
 def get_services(context: ContextTypes.DEFAULT_TYPE) -> BotServices:

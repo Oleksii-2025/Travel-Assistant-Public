@@ -18,7 +18,7 @@
   "menu.help": "Aiuto",
   "menu.back": "Torna al menu",
 
-  "help.text": "Usi il menu per modificare le impostazioni. Comandi: /start, /help, /settings.",
+  "help.text": "Usi il menu per modificare le impostazioni. Comandi: /start, /search, /help, /settings, /privacy, /deletedata, /cancel.",
 
   "settings.title": "Impostazioni",
   "settings.language": "Lingua: {language_name}",
@@ -28,6 +28,19 @@
   "settings.notifications_on": "Notifiche: attivate",
   "settings.notifications_off": "Notifiche: disattivate",
   "settings.saved": "Impostazioni salvate.",
+
+  "privacy.button": "Protezione dei dati",
+  "privacy.text": "Protezione dei dati\n\nChe cosa salva il bot: il Suo ID utente Telegram, la lingua dell'interfaccia, le Sue impostazioni (aeroporto di partenza abituale, se impostato; consenso alle notifiche, se impostato – disattivato per impostazione predefinita), quando ha iniziato a usare il bot e quando è stato attivo l'ultima volta. Questo record viene creato quando invia /start.\n\nChe cosa non salva: il Suo nome, nome utente o numero di telefono, né il testo dei Suoi messaggi. I log tecnici non contengono né i Suoi messaggi, né il Suo nome, né il Suo nome utente, né il Suo ID Telegram.\n\nCancellazione dei dati: dopo la Sua conferma, /deletedata elimina il Suo record dal database attivo del bot. La richiesta di conferma è valida 10 minuti; dopo non può più essere usata. Finché la richiesta è aperta, il Suo ID Telegram viene conservato nella memoria del bot; viene rimosso quando usa o annulla la richiesta, quando ne fa una nuova o quando il bot viene riavviato. Il comando non elimina nulla di ciò che conserva Telegram.\n\nTelegram: tutti i messaggi tra Lei e il bot passano attraverso Telegram e sono trattati secondo l'informativa sulla privacy di Telegram. La cronologia della chat resta in Telegram; può eliminare la chat lì da sé.",
+
+  "deletedata.button": "Elimina i miei dati",
+  "deletedata.prompt": "Eliminare i Suoi dati?\n\nVerrà eliminato il Suo record dal database attivo del bot: ID Telegram, lingua, impostazioni e date. L'operazione non può essere annullata. La cronologia della chat in Telegram non viene eliminata.",
+  "deletedata.confirm": "Sì, elimina i miei dati",
+  "deletedata.cancel": "Annulla",
+  "deletedata.cancelled": "Eliminazione annullata. Non è stato eliminato nulla.",
+  "deletedata.done": "Il Suo record è stato eliminato dal database attivo del bot. La cronologia della chat in Telegram non è stata eliminata; può eliminare la chat da sé. Per usare di nuovo il bot, invii /start.",
+  "deletedata.nothing": "Nel database attivo del bot non c'è alcun record su di Lei.",
+  "deletedata.expired": "Questa conferma non è più valida. Non è stato eliminato nulla. Invii /deletedata per riprovare.",
+  "deletedata.failed": "Non è stato possibile eliminare i Suoi dati a causa di un errore tecnico. Riprovi più tardi con /deletedata.",
 
   "search.direction_prompt": "Desidera partire dalla Svizzera o recarsi in Svizzera?",
   "search.direction_from_switzerland": "Dalla Svizzera",
@@ -49,10 +62,18 @@
   "search.cancelled": "Ricerca annullata.",
   "search.results_unavailable": "I risultati della ricerca non sono ancora disponibili nel bot. Al momento non vengono mostrati prezzi.",
   "search.open_miniapp_hint": "Può aprire l'app per continuare.",
+  "search.destination_prompt": "Dove desidera volare? Indichi la città o l'aeroporto (nome o codice IATA):",
+  "search.origin_prompt": "Da dove desidera partire? Indichi la città o l'aeroporto (nome o codice IATA):",
+  "search.choose_place": "Corrispondono più luoghi. Ne scelga uno o scriva di nuovo il nome:",
+  "search.summary_trip_type": "Tipo di viaggio: {trip_type}",
+  "search.timed_out": "La ricerca è stata chiusa perché non è arrivata alcuna risposta per {minutes} minuti. I dati inseriti sono stati eliminati. Invii /search per ricominciare.",
+  "search.not_available": "La ricerca non è ancora disponibile nel bot.",
+  "search.nothing_to_cancel": "Non c'è nulla da annullare.",
 
   "errors.generic": "Si è verificato un errore. Riprovi più tardi.",
   "errors.unknown_command": "Comando sconosciuto. Usi /help per vedere i comandi disponibili.",
   "errors.unknown_action": "Questa azione non è più disponibile.",
+  "errors.start_again": "Non è salvato alcun profilo per Lei. Invii /start per iniziare.",
   "errors.invalid_date": "Data non valida. Usi il formato GG.MM.AAAA.",
   "errors.date_in_past": "Questa data è già passata. Indichi una data futura.",
   "errors.return_before_departure": "La data di ritorno non può essere precedente alla data di andata.",
