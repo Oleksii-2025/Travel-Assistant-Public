@@ -1,0 +1,1657 @@
+{
+  "schema_version": 2,
+  "description": "Candidate places for the reference catalog (global scope). Nothing here is confirmed: scripts/places/extract.py checks every entry against Wikidata and only confirmed entries reach places.json. Codes are looked up by IATA code (Wikidata P238); QIDs are never taken from this file. Countries and regions are a reference for the coverage report.",
+  "languages": [
+    "fr",
+    "de",
+    "it",
+    "en",
+    "ru"
+  ],
+  "airport_classes": {
+    "Q1248784": "airport",
+    "Q644371": "international airport",
+    "Q62447": "aerodrome",
+    "Q94993988": "commercial traffic aerodrome",
+    "Q21836433": "Verkehrsflughafen (German commercial airport category)"
+  },
+  "airport_classes_note": "Wikidata P31 classes accepted as 'airport'. Any other class is reported for manual review and the entry is not confirmed.",
+  "regions": [
+    "europe",
+    "north_america",
+    "south_america",
+    "asia",
+    "africa",
+    "oceania"
+  ],
+  "regions_note": "UN M49 macro-regions; the Americas split into North America (incl. Central America and the Caribbean) and South America. Türkiye, Cyprus and the Caucasus are in Asia, Russia in Europe (M49). Assigned by hand.",
+  "countries": {
+    "AD": "europe",
+    "AE": "asia",
+    "AF": "asia",
+    "AG": "north_america",
+    "AL": "europe",
+    "AM": "asia",
+    "AO": "africa",
+    "AR": "south_america",
+    "AT": "europe",
+    "AU": "oceania",
+    "AZ": "asia",
+    "BA": "europe",
+    "BB": "north_america",
+    "BD": "asia",
+    "BE": "europe",
+    "BF": "africa",
+    "BG": "europe",
+    "BH": "asia",
+    "BI": "africa",
+    "BJ": "africa",
+    "BN": "asia",
+    "BO": "south_america",
+    "BR": "south_america",
+    "BS": "north_america",
+    "BT": "asia",
+    "BW": "africa",
+    "BY": "europe",
+    "BZ": "north_america",
+    "CA": "north_america",
+    "CD": "africa",
+    "CF": "africa",
+    "CG": "africa",
+    "CH": "europe",
+    "CI": "africa",
+    "CL": "south_america",
+    "CM": "africa",
+    "CN": "asia",
+    "CO": "south_america",
+    "CR": "north_america",
+    "CU": "north_america",
+    "CV": "africa",
+    "CY": "asia",
+    "CZ": "europe",
+    "DE": "europe",
+    "DJ": "africa",
+    "DK": "europe",
+    "DM": "north_america",
+    "DO": "north_america",
+    "DZ": "africa",
+    "EC": "south_america",
+    "EE": "europe",
+    "EG": "africa",
+    "ER": "africa",
+    "ES": "europe",
+    "ET": "africa",
+    "FI": "europe",
+    "FJ": "oceania",
+    "FM": "oceania",
+    "FR": "europe",
+    "GA": "africa",
+    "GB": "europe",
+    "GD": "north_america",
+    "GE": "asia",
+    "GH": "africa",
+    "GM": "africa",
+    "GN": "africa",
+    "GQ": "africa",
+    "GR": "europe",
+    "GT": "north_america",
+    "GW": "africa",
+    "GY": "south_america",
+    "HN": "north_america",
+    "HR": "europe",
+    "HT": "north_america",
+    "HU": "europe",
+    "ID": "asia",
+    "IE": "europe",
+    "IL": "asia",
+    "IN": "asia",
+    "IQ": "asia",
+    "IR": "asia",
+    "IS": "europe",
+    "IT": "europe",
+    "JM": "north_america",
+    "JO": "asia",
+    "JP": "asia",
+    "KE": "africa",
+    "KG": "asia",
+    "KH": "asia",
+    "KI": "oceania",
+    "KM": "africa",
+    "KN": "north_america",
+    "KP": "asia",
+    "KR": "asia",
+    "KW": "asia",
+    "KZ": "asia",
+    "LA": "asia",
+    "LB": "asia",
+    "LC": "north_america",
+    "LI": "europe",
+    "LK": "asia",
+    "LR": "africa",
+    "LS": "africa",
+    "LT": "europe",
+    "LU": "europe",
+    "LV": "europe",
+    "LY": "africa",
+    "MA": "africa",
+    "MC": "europe",
+    "MD": "europe",
+    "ME": "europe",
+    "MG": "africa",
+    "MH": "oceania",
+    "MK": "europe",
+    "ML": "africa",
+    "MM": "asia",
+    "MN": "asia",
+    "MR": "africa",
+    "MT": "europe",
+    "MU": "africa",
+    "MV": "asia",
+    "MW": "africa",
+    "MX": "north_america",
+    "MY": "asia",
+    "MZ": "africa",
+    "NA": "africa",
+    "NE": "africa",
+    "NG": "africa",
+    "NI": "north_america",
+    "NL": "europe",
+    "NO": "europe",
+    "NP": "asia",
+    "NR": "oceania",
+    "NZ": "oceania",
+    "OM": "asia",
+    "PA": "north_america",
+    "PE": "south_america",
+    "PG": "oceania",
+    "PH": "asia",
+    "PK": "asia",
+    "PL": "europe",
+    "PS": "asia",
+    "PT": "europe",
+    "PW": "oceania",
+    "PY": "south_america",
+    "QA": "asia",
+    "RO": "europe",
+    "RS": "europe",
+    "RU": "europe",
+    "RW": "africa",
+    "SA": "asia",
+    "SB": "oceania",
+    "SC": "africa",
+    "SD": "africa",
+    "SE": "europe",
+    "SG": "asia",
+    "SI": "europe",
+    "SK": "europe",
+    "SL": "africa",
+    "SM": "europe",
+    "SN": "africa",
+    "SO": "africa",
+    "SR": "south_america",
+    "SS": "africa",
+    "ST": "africa",
+    "SV": "north_america",
+    "SY": "asia",
+    "SZ": "africa",
+    "TD": "africa",
+    "TG": "africa",
+    "TH": "asia",
+    "TJ": "asia",
+    "TL": "asia",
+    "TM": "asia",
+    "TN": "africa",
+    "TO": "oceania",
+    "TR": "asia",
+    "TT": "north_america",
+    "TV": "oceania",
+    "TW": "asia",
+    "TZ": "africa",
+    "UA": "europe",
+    "UG": "africa",
+    "US": "north_america",
+    "UY": "south_america",
+    "UZ": "asia",
+    "VA": "europe",
+    "VC": "north_america",
+    "VE": "south_america",
+    "VN": "asia",
+    "VU": "oceania",
+    "WS": "oceania",
+    "XK": "europe",
+    "YE": "asia",
+    "ZA": "africa",
+    "ZM": "africa",
+    "ZW": "africa"
+  },
+  "country_notes": {
+    "BY": "No candidates yet: no scheduled service from Switzerland (to be reviewed).",
+    "UA": "No candidates yet: civil airspace closed (to be reviewed)."
+  },
+  "swiss_departure": [
+    {
+      "code": "ZRH",
+      "country": "CH",
+      "tier": "main"
+    },
+    {
+      "code": "GVA",
+      "country": "CH",
+      "tier": "main"
+    },
+    {
+      "code": "BSL",
+      "country": "FR",
+      "tier": "main",
+      "note": "EuroAirport Basel-Mulhouse-Freiburg lies on French territory; BSL is the Swiss sector code. MLH and EAP are not used."
+    },
+    {
+      "code": "BRN",
+      "country": "CH",
+      "tier": "additional"
+    },
+    {
+      "code": "LUG",
+      "country": "CH",
+      "tier": "additional"
+    },
+    {
+      "code": "SIR",
+      "country": "CH",
+      "tier": "additional"
+    }
+  ],
+  "swiss_departure_note": "tier 'main' = offered as departure buttons (ZRH, GVA, BSL in this order); 'additional' = known, not offered until data availability is confirmed.",
+  "destinations": [
+    {
+      "code": "CDG",
+      "country": "FR"
+    },
+    {
+      "code": "ORY",
+      "country": "FR"
+    },
+    {
+      "code": "BVA",
+      "country": "FR"
+    },
+    {
+      "code": "NCE",
+      "country": "FR"
+    },
+    {
+      "code": "MRS",
+      "country": "FR"
+    },
+    {
+      "code": "LYS",
+      "country": "FR"
+    },
+    {
+      "code": "BOD",
+      "country": "FR"
+    },
+    {
+      "code": "TLS",
+      "country": "FR"
+    },
+    {
+      "code": "NTE",
+      "country": "FR"
+    },
+    {
+      "code": "LHR",
+      "country": "GB"
+    },
+    {
+      "code": "LGW",
+      "country": "GB"
+    },
+    {
+      "code": "LCY",
+      "country": "GB"
+    },
+    {
+      "code": "STN",
+      "country": "GB"
+    },
+    {
+      "code": "LTN",
+      "country": "GB"
+    },
+    {
+      "code": "SEN",
+      "country": "GB"
+    },
+    {
+      "code": "MAN",
+      "country": "GB"
+    },
+    {
+      "code": "EDI",
+      "country": "GB"
+    },
+    {
+      "code": "DUB",
+      "country": "IE"
+    },
+    {
+      "code": "MAD",
+      "country": "ES"
+    },
+    {
+      "code": "BCN",
+      "country": "ES"
+    },
+    {
+      "code": "AGP",
+      "country": "ES"
+    },
+    {
+      "code": "PMI",
+      "country": "ES"
+    },
+    {
+      "code": "ALC",
+      "country": "ES"
+    },
+    {
+      "code": "VLC",
+      "country": "ES"
+    },
+    {
+      "code": "SVQ",
+      "country": "ES"
+    },
+    {
+      "code": "IBZ",
+      "country": "ES"
+    },
+    {
+      "code": "TFS",
+      "country": "ES"
+    },
+    {
+      "code": "LPA",
+      "country": "ES"
+    },
+    {
+      "code": "BIO",
+      "country": "ES"
+    },
+    {
+      "code": "FUE",
+      "country": "ES"
+    },
+    {
+      "code": "ACE",
+      "country": "ES"
+    },
+    {
+      "code": "LIS",
+      "country": "PT"
+    },
+    {
+      "code": "OPO",
+      "country": "PT"
+    },
+    {
+      "code": "FAO",
+      "country": "PT"
+    },
+    {
+      "code": "FNC",
+      "country": "PT"
+    },
+    {
+      "code": "MXP",
+      "country": "IT"
+    },
+    {
+      "code": "LIN",
+      "country": "IT"
+    },
+    {
+      "code": "BGY",
+      "country": "IT"
+    },
+    {
+      "code": "FCO",
+      "country": "IT"
+    },
+    {
+      "code": "CIA",
+      "country": "IT"
+    },
+    {
+      "code": "NAP",
+      "country": "IT"
+    },
+    {
+      "code": "CTA",
+      "country": "IT"
+    },
+    {
+      "code": "PMO",
+      "country": "IT"
+    },
+    {
+      "code": "BRI",
+      "country": "IT"
+    },
+    {
+      "code": "CAG",
+      "country": "IT"
+    },
+    {
+      "code": "OLB",
+      "country": "IT"
+    },
+    {
+      "code": "VCE",
+      "country": "IT"
+    },
+    {
+      "code": "BLQ",
+      "country": "IT"
+    },
+    {
+      "code": "FLR",
+      "country": "IT"
+    },
+    {
+      "code": "PSA",
+      "country": "IT"
+    },
+    {
+      "code": "BER",
+      "country": "DE"
+    },
+    {
+      "code": "HAM",
+      "country": "DE"
+    },
+    {
+      "code": "FRA",
+      "country": "DE"
+    },
+    {
+      "code": "MUC",
+      "country": "DE"
+    },
+    {
+      "code": "DUS",
+      "country": "DE"
+    },
+    {
+      "code": "CGN",
+      "country": "DE"
+    },
+    {
+      "code": "STR",
+      "country": "DE"
+    },
+    {
+      "code": "VIE",
+      "country": "AT"
+    },
+    {
+      "code": "AMS",
+      "country": "NL"
+    },
+    {
+      "code": "BRU",
+      "country": "BE"
+    },
+    {
+      "code": "LUX",
+      "country": "LU"
+    },
+    {
+      "code": "CPH",
+      "country": "DK"
+    },
+    {
+      "code": "ARN",
+      "country": "SE"
+    },
+    {
+      "code": "BMA",
+      "country": "SE"
+    },
+    {
+      "code": "NYO",
+      "country": "SE"
+    },
+    {
+      "code": "OSL",
+      "country": "NO"
+    },
+    {
+      "code": "HEL",
+      "country": "FI"
+    },
+    {
+      "code": "KEF",
+      "country": "IS"
+    },
+    {
+      "code": "TLL",
+      "country": "EE"
+    },
+    {
+      "code": "RIX",
+      "country": "LV"
+    },
+    {
+      "code": "VNO",
+      "country": "LT"
+    },
+    {
+      "code": "WAW",
+      "country": "PL"
+    },
+    {
+      "code": "KRK",
+      "country": "PL"
+    },
+    {
+      "code": "PRG",
+      "country": "CZ"
+    },
+    {
+      "code": "BUD",
+      "country": "HU"
+    },
+    {
+      "code": "BTS",
+      "country": "SK"
+    },
+    {
+      "code": "LJU",
+      "country": "SI"
+    },
+    {
+      "code": "OTP",
+      "country": "RO"
+    },
+    {
+      "code": "SOF",
+      "country": "BG"
+    },
+    {
+      "code": "ATH",
+      "country": "GR"
+    },
+    {
+      "code": "HER",
+      "country": "GR"
+    },
+    {
+      "code": "RHO",
+      "country": "GR"
+    },
+    {
+      "code": "CFU",
+      "country": "GR"
+    },
+    {
+      "code": "MLA",
+      "country": "MT"
+    },
+    {
+      "code": "SPU",
+      "country": "HR"
+    },
+    {
+      "code": "DBV",
+      "country": "HR"
+    },
+    {
+      "code": "ZAG",
+      "country": "HR"
+    },
+    {
+      "code": "BEG",
+      "country": "RS"
+    },
+    {
+      "code": "TGD",
+      "country": "ME"
+    },
+    {
+      "code": "PRN",
+      "country": "XK",
+      "note": "Kosovo: XK is not an official ISO 3166-1 code; Wikidata may have no P297. Expect a manual decision."
+    },
+    {
+      "code": "SKP",
+      "country": "MK"
+    },
+    {
+      "code": "SJJ",
+      "country": "BA"
+    },
+    {
+      "code": "TIA",
+      "country": "AL"
+    },
+    {
+      "code": "KIV",
+      "country": "MD"
+    },
+    {
+      "code": "SVO",
+      "country": "RU"
+    },
+    {
+      "code": "DME",
+      "country": "RU"
+    },
+    {
+      "code": "VKO",
+      "country": "RU"
+    },
+    {
+      "code": "LED",
+      "country": "RU"
+    },
+    {
+      "code": "IST",
+      "country": "TR"
+    },
+    {
+      "code": "SAW",
+      "country": "TR"
+    },
+    {
+      "code": "AYT",
+      "country": "TR"
+    },
+    {
+      "code": "LCA",
+      "country": "CY"
+    },
+    {
+      "code": "PFO",
+      "country": "CY"
+    },
+    {
+      "code": "TLV",
+      "country": "IL"
+    },
+    {
+      "code": "AMM",
+      "country": "JO"
+    },
+    {
+      "code": "BEY",
+      "country": "LB"
+    },
+    {
+      "code": "DXB",
+      "country": "AE"
+    },
+    {
+      "code": "AUH",
+      "country": "AE"
+    },
+    {
+      "code": "DOH",
+      "country": "QA"
+    },
+    {
+      "code": "BAH",
+      "country": "BH"
+    },
+    {
+      "code": "KWI",
+      "country": "KW"
+    },
+    {
+      "code": "MCT",
+      "country": "OM"
+    },
+    {
+      "code": "RUH",
+      "country": "SA"
+    },
+    {
+      "code": "JED",
+      "country": "SA"
+    },
+    {
+      "code": "TBS",
+      "country": "GE"
+    },
+    {
+      "code": "EVN",
+      "country": "AM"
+    },
+    {
+      "code": "GYD",
+      "country": "AZ"
+    },
+    {
+      "code": "ALA",
+      "country": "KZ"
+    },
+    {
+      "code": "TAS",
+      "country": "UZ"
+    },
+    {
+      "code": "IKA",
+      "country": "IR"
+    },
+    {
+      "code": "DEL",
+      "country": "IN"
+    },
+    {
+      "code": "BOM",
+      "country": "IN"
+    },
+    {
+      "code": "BLR",
+      "country": "IN"
+    },
+    {
+      "code": "CMB",
+      "country": "LK"
+    },
+    {
+      "code": "MLE",
+      "country": "MV"
+    },
+    {
+      "code": "KTM",
+      "country": "NP"
+    },
+    {
+      "code": "BKK",
+      "country": "TH"
+    },
+    {
+      "code": "DMK",
+      "country": "TH"
+    },
+    {
+      "code": "HKT",
+      "country": "TH"
+    },
+    {
+      "code": "SIN",
+      "country": "SG"
+    },
+    {
+      "code": "KUL",
+      "country": "MY"
+    },
+    {
+      "code": "CGK",
+      "country": "ID"
+    },
+    {
+      "code": "HLP",
+      "country": "ID"
+    },
+    {
+      "code": "DPS",
+      "country": "ID"
+    },
+    {
+      "code": "MNL",
+      "country": "PH"
+    },
+    {
+      "code": "SGN",
+      "country": "VN"
+    },
+    {
+      "code": "HAN",
+      "country": "VN"
+    },
+    {
+      "code": "PNH",
+      "country": "KH"
+    },
+    {
+      "code": "PEK",
+      "country": "CN"
+    },
+    {
+      "code": "PKX",
+      "country": "CN"
+    },
+    {
+      "code": "PVG",
+      "country": "CN"
+    },
+    {
+      "code": "SHA",
+      "country": "CN"
+    },
+    {
+      "code": "CAN",
+      "country": "CN"
+    },
+    {
+      "code": "HKG",
+      "country": "CN",
+      "note": "Hong Kong: the country checked is the sovereign state in Wikidata P17 (expected CN), not the territory code HK."
+    },
+    {
+      "code": "TPE",
+      "country": "TW"
+    },
+    {
+      "code": "ICN",
+      "country": "KR"
+    },
+    {
+      "code": "GMP",
+      "country": "KR"
+    },
+    {
+      "code": "NRT",
+      "country": "JP"
+    },
+    {
+      "code": "HND",
+      "country": "JP"
+    },
+    {
+      "code": "KIX",
+      "country": "JP"
+    },
+    {
+      "code": "ITM",
+      "country": "JP"
+    },
+    {
+      "code": "JFK",
+      "country": "US"
+    },
+    {
+      "code": "EWR",
+      "country": "US"
+    },
+    {
+      "code": "LGA",
+      "country": "US"
+    },
+    {
+      "code": "IAD",
+      "country": "US"
+    },
+    {
+      "code": "DCA",
+      "country": "US"
+    },
+    {
+      "code": "BWI",
+      "country": "US"
+    },
+    {
+      "code": "ORD",
+      "country": "US"
+    },
+    {
+      "code": "MDW",
+      "country": "US"
+    },
+    {
+      "code": "BOS",
+      "country": "US"
+    },
+    {
+      "code": "MIA",
+      "country": "US"
+    },
+    {
+      "code": "LAX",
+      "country": "US"
+    },
+    {
+      "code": "SFO",
+      "country": "US"
+    },
+    {
+      "code": "SEA",
+      "country": "US"
+    },
+    {
+      "code": "LAS",
+      "country": "US"
+    },
+    {
+      "code": "MCO",
+      "country": "US"
+    },
+    {
+      "code": "ATL",
+      "country": "US"
+    },
+    {
+      "code": "DFW",
+      "country": "US"
+    },
+    {
+      "code": "IAH",
+      "country": "US"
+    },
+    {
+      "code": "DEN",
+      "country": "US"
+    },
+    {
+      "code": "PHL",
+      "country": "US"
+    },
+    {
+      "code": "HNL",
+      "country": "US"
+    },
+    {
+      "code": "YYZ",
+      "country": "CA"
+    },
+    {
+      "code": "YTZ",
+      "country": "CA"
+    },
+    {
+      "code": "YUL",
+      "country": "CA"
+    },
+    {
+      "code": "YVR",
+      "country": "CA"
+    },
+    {
+      "code": "YYC",
+      "country": "CA"
+    },
+    {
+      "code": "MEX",
+      "country": "MX"
+    },
+    {
+      "code": "CUN",
+      "country": "MX"
+    },
+    {
+      "code": "HAV",
+      "country": "CU"
+    },
+    {
+      "code": "PUJ",
+      "country": "DO"
+    },
+    {
+      "code": "MBJ",
+      "country": "JM"
+    },
+    {
+      "code": "SJO",
+      "country": "CR"
+    },
+    {
+      "code": "PTY",
+      "country": "PA"
+    },
+    {
+      "code": "GRU",
+      "country": "BR"
+    },
+    {
+      "code": "CGH",
+      "country": "BR"
+    },
+    {
+      "code": "VCP",
+      "country": "BR"
+    },
+    {
+      "code": "GIG",
+      "country": "BR"
+    },
+    {
+      "code": "SDU",
+      "country": "BR"
+    },
+    {
+      "code": "EZE",
+      "country": "AR"
+    },
+    {
+      "code": "AEP",
+      "country": "AR"
+    },
+    {
+      "code": "SCL",
+      "country": "CL"
+    },
+    {
+      "code": "LIM",
+      "country": "PE"
+    },
+    {
+      "code": "BOG",
+      "country": "CO"
+    },
+    {
+      "code": "UIO",
+      "country": "EC"
+    },
+    {
+      "code": "MVD",
+      "country": "UY"
+    },
+    {
+      "code": "ASU",
+      "country": "PY"
+    },
+    {
+      "code": "VVI",
+      "country": "BO"
+    },
+    {
+      "code": "CCS",
+      "country": "VE"
+    },
+    {
+      "code": "CAI",
+      "country": "EG"
+    },
+    {
+      "code": "HRG",
+      "country": "EG"
+    },
+    {
+      "code": "SSH",
+      "country": "EG"
+    },
+    {
+      "code": "CMN",
+      "country": "MA"
+    },
+    {
+      "code": "RAK",
+      "country": "MA"
+    },
+    {
+      "code": "TUN",
+      "country": "TN"
+    },
+    {
+      "code": "DJE",
+      "country": "TN"
+    },
+    {
+      "code": "NBE",
+      "country": "TN"
+    },
+    {
+      "code": "ALG",
+      "country": "DZ"
+    },
+    {
+      "code": "JNB",
+      "country": "ZA"
+    },
+    {
+      "code": "CPT",
+      "country": "ZA"
+    },
+    {
+      "code": "NBO",
+      "country": "KE"
+    },
+    {
+      "code": "ZNZ",
+      "country": "TZ"
+    },
+    {
+      "code": "JRO",
+      "country": "TZ"
+    },
+    {
+      "code": "ADD",
+      "country": "ET"
+    },
+    {
+      "code": "LOS",
+      "country": "NG"
+    },
+    {
+      "code": "ACC",
+      "country": "GH"
+    },
+    {
+      "code": "DSS",
+      "country": "SN"
+    },
+    {
+      "code": "ABJ",
+      "country": "CI"
+    },
+    {
+      "code": "MRU",
+      "country": "MU"
+    },
+    {
+      "code": "SEZ",
+      "country": "SC"
+    },
+    {
+      "code": "SID",
+      "country": "CV"
+    },
+    {
+      "code": "TNR",
+      "country": "MG"
+    },
+    {
+      "code": "WDH",
+      "country": "NA"
+    },
+    {
+      "code": "SYD",
+      "country": "AU"
+    },
+    {
+      "code": "MEL",
+      "country": "AU"
+    },
+    {
+      "code": "BNE",
+      "country": "AU"
+    },
+    {
+      "code": "PER",
+      "country": "AU"
+    },
+    {
+      "code": "AKL",
+      "country": "NZ"
+    },
+    {
+      "code": "NAN",
+      "country": "FJ"
+    },
+    {
+      "code": "PPT",
+      "country": "FR",
+      "region": "oceania",
+      "note": "Tahiti (French Polynesia): P17 is expected to be France; region set to Oceania."
+    },
+    {
+      "code": "SKG",
+      "country": "GR"
+    },
+    {
+      "code": "JTR",
+      "country": "GR"
+    },
+    {
+      "code": "JMK",
+      "country": "GR"
+    },
+    {
+      "code": "KGS",
+      "country": "GR"
+    },
+    {
+      "code": "CHQ",
+      "country": "GR"
+    },
+    {
+      "code": "ADB",
+      "country": "TR"
+    },
+    {
+      "code": "DLM",
+      "country": "TR"
+    },
+    {
+      "code": "BJV",
+      "country": "TR"
+    },
+    {
+      "code": "ESB",
+      "country": "TR"
+    },
+    {
+      "code": "TIV",
+      "country": "ME"
+    },
+    {
+      "code": "PUY",
+      "country": "HR"
+    },
+    {
+      "code": "ZAD",
+      "country": "HR"
+    },
+    {
+      "code": "OHD",
+      "country": "MK"
+    },
+    {
+      "code": "GDN",
+      "country": "PL"
+    },
+    {
+      "code": "CLJ",
+      "country": "RO"
+    },
+    {
+      "code": "RVN",
+      "country": "FI"
+    },
+    {
+      "code": "TOS",
+      "country": "NO"
+    },
+    {
+      "code": "MAA",
+      "country": "IN"
+    },
+    {
+      "code": "HYD",
+      "country": "IN"
+    },
+    {
+      "code": "COK",
+      "country": "IN"
+    },
+    {
+      "code": "CNX",
+      "country": "TH"
+    },
+    {
+      "code": "USM",
+      "country": "TH"
+    },
+    {
+      "code": "DAD",
+      "country": "VN"
+    },
+    {
+      "code": "CEB",
+      "country": "PH"
+    },
+    {
+      "code": "ISB",
+      "country": "PK"
+    },
+    {
+      "code": "LHE",
+      "country": "PK"
+    },
+    {
+      "code": "KHI",
+      "country": "PK"
+    },
+    {
+      "code": "DAC",
+      "country": "BD"
+    },
+    {
+      "code": "EBL",
+      "country": "IQ"
+    },
+    {
+      "code": "LXR",
+      "country": "EG"
+    },
+    {
+      "code": "RMF",
+      "country": "EG"
+    },
+    {
+      "code": "MIR",
+      "country": "TN"
+    },
+    {
+      "code": "AGA",
+      "country": "MA"
+    },
+    {
+      "code": "TNG",
+      "country": "MA"
+    },
+    {
+      "code": "MBA",
+      "country": "KE"
+    },
+    {
+      "code": "DAR",
+      "country": "TZ"
+    },
+    {
+      "code": "KGL",
+      "country": "RW"
+    },
+    {
+      "code": "EBB",
+      "country": "UG"
+    },
+    {
+      "code": "BJL",
+      "country": "GM"
+    },
+    {
+      "code": "BVC",
+      "country": "CV"
+    },
+    {
+      "code": "LAD",
+      "country": "AO"
+    },
+    {
+      "code": "MPM",
+      "country": "MZ"
+    },
+    {
+      "code": "VFA",
+      "country": "ZW"
+    },
+    {
+      "code": "PHX",
+      "country": "US"
+    },
+    {
+      "code": "SAN",
+      "country": "US"
+    },
+    {
+      "code": "FLL",
+      "country": "US"
+    },
+    {
+      "code": "MSP",
+      "country": "US"
+    },
+    {
+      "code": "DTW",
+      "country": "US"
+    },
+    {
+      "code": "CLT",
+      "country": "US"
+    },
+    {
+      "code": "SLC",
+      "country": "US"
+    },
+    {
+      "code": "YOW",
+      "country": "CA"
+    },
+    {
+      "code": "GDL",
+      "country": "MX"
+    },
+    {
+      "code": "NAS",
+      "country": "BS"
+    },
+    {
+      "code": "BGI",
+      "country": "BB"
+    },
+    {
+      "code": "POS",
+      "country": "TT"
+    },
+    {
+      "code": "GUA",
+      "country": "GT"
+    },
+    {
+      "code": "SAL",
+      "country": "SV"
+    },
+    {
+      "code": "CTG",
+      "country": "CO"
+    },
+    {
+      "code": "MDE",
+      "country": "CO"
+    },
+    {
+      "code": "CUZ",
+      "country": "PE"
+    },
+    {
+      "code": "GPS",
+      "country": "EC"
+    },
+    {
+      "code": "COR",
+      "country": "AR"
+    },
+    {
+      "code": "MDZ",
+      "country": "AR"
+    },
+    {
+      "code": "IGR",
+      "country": "AR"
+    },
+    {
+      "code": "GEO",
+      "country": "GY"
+    },
+    {
+      "code": "PBM",
+      "country": "SR"
+    },
+    {
+      "code": "ADL",
+      "country": "AU"
+    },
+    {
+      "code": "CNS",
+      "country": "AU"
+    },
+    {
+      "code": "CHC",
+      "country": "NZ"
+    },
+    {
+      "code": "ZQN",
+      "country": "NZ"
+    },
+    {
+      "code": "APW",
+      "country": "WS"
+    },
+    {
+      "code": "TBU",
+      "country": "TO"
+    },
+    {
+      "code": "RUN",
+      "country": "FR",
+      "region": "africa",
+      "note": "Réunion (French overseas department): P17 is expected to be France; region set to Africa as for the territory (UN M49), like Tahiti."
+    },
+    {
+      "code": "NOU",
+      "country": "FR",
+      "region": "oceania",
+      "note": "New Caledonia (French territory): P17 is expected to be France; region set to Oceania as for the territory (UN M49), like Tahiti."
+    }
+  ],
+  "cities": [
+    {
+      "code": "LON",
+      "country": "GB",
+      "airports": [
+        "LHR",
+        "LGW",
+        "LCY",
+        "STN",
+        "LTN",
+        "SEN"
+      ]
+    },
+    {
+      "code": "PAR",
+      "country": "FR",
+      "airports": [
+        "CDG",
+        "ORY",
+        "BVA"
+      ]
+    },
+    {
+      "code": "MIL",
+      "country": "IT",
+      "airports": [
+        "MXP",
+        "LIN",
+        "BGY"
+      ]
+    },
+    {
+      "code": "ROM",
+      "country": "IT",
+      "airports": [
+        "FCO",
+        "CIA"
+      ]
+    },
+    {
+      "code": "STO",
+      "country": "SE",
+      "airports": [
+        "ARN",
+        "BMA",
+        "NYO"
+      ]
+    },
+    {
+      "code": "MOW",
+      "country": "RU",
+      "airports": [
+        "SVO",
+        "DME",
+        "VKO"
+      ]
+    },
+    {
+      "code": "NYC",
+      "country": "US",
+      "airports": [
+        "JFK",
+        "EWR",
+        "LGA"
+      ]
+    },
+    {
+      "code": "WAS",
+      "country": "US",
+      "airports": [
+        "IAD",
+        "DCA",
+        "BWI"
+      ]
+    },
+    {
+      "code": "CHI",
+      "country": "US",
+      "airports": [
+        "ORD",
+        "MDW"
+      ]
+    },
+    {
+      "code": "YTO",
+      "country": "CA",
+      "airports": [
+        "YYZ",
+        "YTZ"
+      ]
+    },
+    {
+      "code": "SAO",
+      "country": "BR",
+      "airports": [
+        "GRU",
+        "CGH",
+        "VCP"
+      ]
+    },
+    {
+      "code": "RIO",
+      "country": "BR",
+      "airports": [
+        "GIG",
+        "SDU"
+      ]
+    },
+    {
+      "code": "BUE",
+      "country": "AR",
+      "airports": [
+        "EZE",
+        "AEP"
+      ]
+    },
+    {
+      "code": "TYO",
+      "country": "JP",
+      "airports": [
+        "NRT",
+        "HND"
+      ]
+    },
+    {
+      "code": "OSA",
+      "country": "JP",
+      "airports": [
+        "KIX",
+        "ITM"
+      ]
+    },
+    {
+      "code": "SEL",
+      "country": "KR",
+      "airports": [
+        "ICN",
+        "GMP"
+      ]
+    },
+    {
+      "code": "BJS",
+      "country": "CN",
+      "airports": [
+        "PEK",
+        "PKX"
+      ]
+    },
+    {
+      "code": "JKT",
+      "country": "ID",
+      "airports": [
+        "CGK",
+        "HLP"
+      ]
+    }
+  ],
+  "cities_note": "City (metropolitan area) codes are kept apart from airport codes. Their compatibility with the flight search API is unverified. An airport is linked only if Wikidata confirms it (airport P931 = the city item). City codes identical to an airport code (e.g. BER, BKK, DXB, IST) are not listed.",
+  "pending_codes": [
+    {
+      "code": "ULN",
+      "country": "MN",
+      "reason": "Ulaanbaatar's international traffic moved to the new Chinggis Khaan International Airport (opened 2021), which uses a different IATA code (UBN, from memory). Not added."
+    }
+  ],
+  "pending_codes_note": "Proposed codes held back; not part of the selection."
+}
