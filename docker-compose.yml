@@ -28,7 +28,10 @@ services:
   # One-shot: applies Alembic migrations, then exits.
   migrate:
     build:
-      context: ./backend
+      # Repository root, so the image can include data/places/places.json; what is
+      # sent is limited by the allowlist in /.dockerignore (no .env, .git, tests).
+      context: .
+      dockerfile: backend/Dockerfile
     image: travel-assistant-backend:local
     command: ["alembic", "upgrade", "head"]
     env_file:

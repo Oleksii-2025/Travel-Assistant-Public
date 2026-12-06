@@ -67,6 +67,9 @@ regexes = [
   # Deliberately weak dummy keys of the weak-key tests in backend/tests/test_config.py.
   '''^short-key-123$''',
   '''^short-dev-key$''',
+  # The fake session token of the Mini App tests (miniapp/src/test/fakeBackend.ts):
+  # base64 of "test-payload" and "signature-of-the-test-token-0001", not a real token.
+  '''^v1\.dGVzdC1wYXlsb2Fk\.c2lnbmF0dXJlLW9mLXRoZS10ZXN0LXRva2VuLTAwMDE$''',
 ]
 
 # An empty "NAME=" line in .env.example makes generic rules capture the NEXT

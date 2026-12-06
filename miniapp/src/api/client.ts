@@ -1,0 +1,209 @@
+/**
+ * Client of the backend API (same origin: relative URLs, no CORS). Flow: 1. POST
+ * /api/v1/auth/telegram with the raw initData → a Bearer session token, kept in memory by
+ * SessionStore; 2. private requests carry `Authorization: Bearer <token>` (never a URL
+ * parameter); 3. a 401 from a private request clears the token, exchanges the current initData
+ * once more and repeats the request once; a second failure is reported as "unauthorized" (the
+ * app then asks to reopen the Mini App: initData is valid for one hour only). Nothing here
+ * logs: no console calls, and errors carry only their kind and status.
+ */
+
+import { ApiError, errorFromResponse, isAbortError, networkError } from "./errors";
+import { SessionStore } from "./session";
+import { LANGUAGES } from "../i18n/messages";
+import type { Me, MeUpdate, Place, PlacesQuery, SessionResponse } from "./types";
+
+export interface ApiClientOptions {
+  /** The raw Telegram initData, or null outside Telegram. */
+  getInitData: () => string | null;
+  fetchImpl?: typeof fetch;
+  /** Milliseconds since the epoch (tests pass a fixed clock). */
+  now?: () => number;
+  /** Prefix of the API paths; "" for the same origin. */
+  baseUrl?: string;
+}
+
+export interface ApiClient {
+  authenticate(): Promise<void>;
+  searchPlaces(query: PlacesQuery): Promise<Place[]>;
+  /** GET /api/v1/me: the user's language and home airport. */
+  getMe(signal?: AbortSignal): Promise<Me>;
+  /** PATCH /api/v1/me: change the language and/or the home airport (null clears it). */
+  updateMe(update: MeUpdate): Promise<Me>;
+  /** Forget the session (e.g. before retrying from scratch). */
+  clearSession(): void;
+}
+
+const AUTH_PATH = "/api/v1/auth/telegram";
+const PLACES_PATH = "/api/v1/places";
+const ME_PATH = "/api/v1/me";
+
+function isMe(value: unknown): value is Me {
+  if (typeof value !== "object" || value === null) return false;
+  const me = value as Record<string, unknown>;
+  return (
+    typeof me.language === "string" &&
+    (LANGUAGES as readonly string[]).includes(me.language) &&
+    (me.home_airport === null || typeof me.home_airport === "string") &&
+    (me.home_airport_place === null || isPlace(me.home_airport_place))
+  );
+}
+
+function isSessionResponse(value: unknown): value is SessionResponse {
+  if (typeof value !== "object" || value === null) return false;
+  const body = value as Record<string, unknown>;
+  return (
+    typeof body.access_token === "string" &&
+    body.access_token.length > 0 &&
+    body.token_type === "bearer" &&
+    typeof body.expires_in === "number" &&
+    Number.isFinite(body.expires_in) &&
+    body.expires_in > 0
+  );
+}
+
+function isPlace(value: unknown): value is Place {
+  if (typeof value !== "object" || value === null) return false;
+  const place = value as Record<string, unknown>;
+  return (
+    typeof place.code === "string" &&
+    (place.kind === "city" || place.kind === "airport") &&
+    typeof place.name === "string" &&
+    typeof place.display_name === "string" &&
+    typeof place.display_lang === "string" &&
+    typeof place.country === "string" &&
+    (place.city_code === null || typeof place.city_code === "string") &&
+    Array.isArray(place.airports) &&
+    place.airports.every((code) => typeof code === "string")
+  );
+}
+
+function malformed(status: number): ApiError {
+  return new ApiError("server", status, "unexpected_response", false);
+}
+
+export function createApiClient(options: ApiClientOptions): ApiClient {
+  const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
+  const now = options.now ?? (() => Date.now());
+  const baseUrl = options.baseUrl ?? "";
+  const session = new SessionStore();
+  let pendingExchange: Promise<string> | null = null;
+
+  async function exchange(): Promise<string> {
+    const initData = options.getInitData();
+    if (initData === null) {
+      throw new ApiError("unauthorized", null, "no_init_data", false);
+    }
+    let response: Response;
+    try {
+      response = await fetchImpl(`${baseUrl}${AUTH_PATH}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ init_data: initData }),
+        credentials: "omit",
+        cache: "no-store",
+      });
+    } catch {
+      throw networkError();
+    }
+    if (!response.ok) throw await errorFromResponse(response);
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      throw malformed(response.status);
+    }
+    if (!isSessionResponse(body)) throw malformed(response.status);
+    session.set(body.access_token, body.expires_in, now());
+    return body.access_token;
+  }
+
+  /** A valid token; concurrent callers share one exchange. */
+  function token(): Promise<string> {
+    const current = session.get(now());
+    if (current !== null) return Promise.resolve(current);
+    pendingExchange ??= exchange().finally(() => {
+      pendingExchange = null;
+    });
+    return pendingExchange;
+  }
+
+  async function authorizedRequest(
+    method: "GET" | "PATCH",
+    path: string,
+    { signal, body }: { signal?: AbortSignal; body?: unknown } = {},
+  ): Promise<unknown> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const bearer = await token();
+      let response: Response;
+      try {
+        response = await fetchImpl(`${baseUrl}${path}`, {
+          method,
+          headers: { ...headers, Authorization: `Bearer ${bearer}` },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          credentials: "omit",
+          cache: "no-store",
+          signal,
+        });
+      } catch (error) {
+        if (isAbortError(error)) throw error;
+        throw networkError();
+      }
+      if (response.status === 401 && attempt === 0) {
+        session.clear();
+        continue;
+      }
+      if (!response.ok) throw await errorFromResponse(response);
+      try {
+        return await response.json();
+      } catch (error) {
+        if (isAbortError(error)) throw error;
+        throw malformed(response.status);
+      }
+    }
+    throw new ApiError("unauthorized", 401, "unauthorized", false);
+  }
+
+  return {
+    async authenticate() {
+      await token();
+    },
+
+    async searchPlaces({ q, kind, limit, signal }) {
+      const params = new URLSearchParams({ q });
+      if (kind !== undefined) params.set("kind", kind);
+      if (limit !== undefined) params.set("limit", String(limit));
+      const body = await authorizedRequest("GET", `${PLACES_PATH}?${params.toString()}`, {
+        signal,
+      });
+      if (
+        typeof body !== "object" ||
+        body === null ||
+        !Array.isArray((body as { items?: unknown }).items)
+      ) {
+        throw malformed(200);
+      }
+      const items = (body as { items: unknown[] }).items;
+      if (!items.every(isPlace)) throw malformed(200);
+      return items;
+    },
+
+    async getMe(signal) {
+      const body = await authorizedRequest("GET", ME_PATH, { signal });
+      if (!isMe(body)) throw malformed(200);
+      return body;
+    },
+
+    async updateMe(update) {
+      const body = await authorizedRequest("PATCH", ME_PATH, { body: update });
+      if (!isMe(body)) throw malformed(200);
+      return body;
+    },
+
+    clearSession() {
+      session.clear();
+    },
+  };
+}
