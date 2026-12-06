@@ -258,6 +258,28 @@ def _build(selection: Any, snapshot: dict[str, Any]) -> tuple[dict[str, Any], An
     return ex.build(selection, snapshot, AS_OF)
 
 
+# A synthetic manual names file for the synthetic catalog: TTA has no Russian label.
+TEST_MANUAL: dict[str, Any] = {
+    "schema_version": 1,
+    "kind": "manual_place_texts",
+    "approved_by": "project",
+    "approved_at": "2026-12-05",
+    "note": "synthetic manual names for tests",
+    "names": {"TTA": {"ru": "Тестовый аэропорт А"}},
+    "search_aliases": {"TTB": {"ru": ["Бэ-город"]}},
+}
+
+
+@pytest.fixture(autouse=True)
+def _synthetic_manual_file(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """The build command reads MANUAL_NAMES: in tests, the synthetic file above (the
+    real data/places/manual_names.json names places the synthetic catalog has not)."""
+    path = tmp_path_factory.mktemp("manual") / "manual_names.json"
+    path.write_text(ex.dump_json(TEST_MANUAL), encoding="utf-8")
+    with patch.object(ex, "MANUAL_NAMES", path):
+        yield path
+
+
 # --- the real selection.json -----------------------------------------------------------------
 
 
@@ -2330,7 +2352,8 @@ def test_build_from_a_verified_snapshot_gives_the_same_result(
 ) -> None:
     places = _build_ready(api, tmp_path, monkeypatch)
     snapshot = _read(tmp_path / "wikidata_snapshot.json")
-    expected_catalog, expected_report = ex.build(_parse(TEST_SELECTION), snapshot, AS_OF)
+    manual = ex.parse_manual(TEST_MANUAL)  # the build command always applies the manual file
+    expected_catalog, expected_report = ex.build(_parse(TEST_SELECTION), snapshot, AS_OF, manual)
 
     assert ex.main(BUILD) == 0
 
@@ -3947,3 +3970,368 @@ def test_real_catalog_gains_ber_cgn_str_and_loses_nothing(
     assert not closed & {p["qid"] for p in catalog["places"]}
     assert places["BSL"]["swiss_departure"] == "main" and places["BSL"]["swiss_offered"]
     assert sorted(report.excluded) == ["BJS", "JKT", "NYC", "OSA", "RIO", "ROM", "SEL", "STO"]
+
+
+# --- manual names and search aliases (data/places/manual_names.json) ------------------------
+
+REAL_MANUAL = REPO / "data" / "places" / "manual_names.json"
+REAL_PLACES = REPO / "data" / "places" / "places.json"
+REAL_REPORT = REPO / "data" / "places" / "extract_report.md"
+APPROVED_NAMES = {
+    "CAG": {"ru": "Аэропорт Кальяри-Эльмас"},
+    "CEB": {"ru": "Международный аэропорт Мактан-Себу"},
+    "CLJ": {"ru": "Международный аэропорт Клуж-Напока"},
+    "COR": {"ru": "Международный аэропорт Кордова (Аргентина)"},
+    "CTG": {"ru": "Международный аэропорт Картахены имени Рафаэля Нуньеса"},
+    "CUZ": {"it": "Aeroporto di Cusco-Alejandro Velasco Astete"},
+    "DJE": {"ru": "Международный аэропорт Джерба-Зарзис"},
+    "GEO": {"it": "Aeroporto Internazionale Cheddi Jagan"},
+    "GPS": {"de": "Flughafen Seymour (Baltra)", "ru": "Аэропорт Балтра (Сеймур)"},
+    "IGR": {"ru": "Международный аэропорт Пуэрто-Игуасу"},
+    "ISB": {"it": "Aeroporto Internazionale di Islamabad"},
+    "JMK": {"ru": "Аэропорт Миконос"},
+    "NBE": {"ru": "Международный аэропорт Энфида-Хаммамет"},
+    "PBM": {"ru": "Международный аэропорт Парамарибо имени Йохана Адольфа Пенгела"},
+    "TBU": {"it": "Aeroporto Internazionale di Fuaʻamotu"},
+    "USM": {"it": "Aeroporto di Ko Samui"},
+    "VFA": {"ru": "Аэропорт Виктория-Фолс"},
+    "YTZ": {"ru": "Аэропорт Торонто-Сити имени Билли Бишопа"},
+    "ZNZ": {
+        "it": "Aeroporto Internazionale Abeid Amani Karume",
+        "ru": "Международный аэропорт Занзибара имени Абейда Амани Каруме",
+    },
+    "ZQN": {"it": "Aeroporto di Queenstown"},
+}
+APPROVED_ALIASES = {"CTG": {"ru": ("Картахена",)}, "ZNZ": {"ru": ("Занзибар",)}}
+
+
+def _manual(**changes: Any) -> dict[str, Any]:
+    data = json.loads(json.dumps(TEST_MANUAL))
+    data.update(changes)
+    return data
+
+
+def test_manual_name_fills_a_missing_language_and_is_reported(
+    snapshot: dict[str, Any], selection: Any
+) -> None:
+    plain, _ = _build(selection, json.loads(json.dumps(snapshot)))
+    catalog, report = ex.build(selection, snapshot, AS_OF, ex.parse_manual(TEST_MANUAL))
+    places = {p["code"]: p for p in catalog["places"]}
+    before = {p["code"]: p for p in plain["places"]}
+
+    assert places["TTA"]["names"]["ru"] == "Тестовый аэропорт А"
+    assert places["TTA"]["manual_names"] == ["ru"]
+    assert report.missing_labels == {"country FR": ["ru"]}  # TTA is filled
+    assert "TTA" not in report.mul_only
+    assert places["TTB"]["aliases"]["ru"] == [*before["TTB"]["aliases"].get("ru", []), "Бэ-город"]
+    assert places["TTB"]["manual_aliases"] == ["ru"]
+    for code in places.keys() - {"TTA", "TTB"}:  # nothing else changes
+        assert places[code] == before[code], code
+    assert catalog["source"]["manual"] == {
+        "file": "data/places/manual_names.json",
+        "approved_by": "project",
+        "approved_at": "2026-12-05",
+        "content_sha256": ex.parse_manual(TEST_MANUAL).content_sha256(),
+        "note": "manually approved names and search aliases of the project; not Wikidata",
+    }
+    text = ex.render_report(report, snapshot)
+    assert "## Manual names and search aliases" in text
+    assert "- TTA ru: Тестовый аэропорт А" in text
+    assert "- TTB ru search alias: Бэ-город" in text
+    assert "- TTA: ru" not in text  # no longer listed as missing
+
+
+def test_build_without_manual_texts_has_no_manual_fields(
+    snapshot: dict[str, Any], selection: Any
+) -> None:
+    catalog, report = _build(selection, snapshot)
+    assert "manual" not in catalog["source"]
+    assert not any("manual_names" in p or "manual_aliases" in p for p in catalog["places"])
+    assert "## Manual names" not in ex.render_report(report, snapshot)
+
+
+def test_manual_name_never_replaces_a_wikidata_label(
+    snapshot: dict[str, Any], selection: Any
+) -> None:
+    manual = ex.parse_manual(_manual(names={"TTA": {"fr": "Autre nom"}}))
+    with pytest.raises(ex.SelectionError, match=r"TTA\.fr .*would replace the Wikidata label"):
+        ex.build(selection, snapshot, AS_OF, manual)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"names": {"AMB": {"ru": "Неизвестный"}}}, "manual name for AMB: the place is not in"),
+        ({"search_aliases": {"ZZZ": {"ru": ["Зет"]}}}, "search alias for ZZZ: the place is not"),
+    ],
+)
+def test_manual_texts_for_a_place_outside_the_catalog_are_refused(
+    snapshot: dict[str, Any], selection: Any, changes: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ex.SelectionError, match=message):
+        ex.build(selection, snapshot, AS_OF, ex.parse_manual(_manual(**changes)))
+
+
+def test_search_alias_equal_to_a_name_is_refused_with_the_search_normalization(
+    snapshot: dict[str, Any], selection: Any
+) -> None:
+    plain, _ = _build(selection, json.loads(json.dumps(snapshot)))
+    names = {p["code"]: p["names"] for p in plain["places"]}
+    # The same text in other case and with other punctuation: equal after normalization.
+    own = f"  {names['TTB']['en'].upper()}!".strip()
+    other = names["TTA"]["en"].replace(" ", " - ")
+    for alias, message in ((own, "duplicates a name or alias of TTB"), (other, "of TTA")):
+        manual = ex.parse_manual(_manual(search_aliases={"TTB": {"ru": [alias]}}))
+        with pytest.raises(ex.SelectionError, match=message):
+            ex.build(selection, json.loads(json.dumps(snapshot)), AS_OF, manual)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"schema_version": 2}, "schema_version must be 1"),
+        ({"schema_version": "1"}, "schema_version must be 1"),
+        ({"schema_version": True}, "schema_version must be 1"),
+        ({"kind": "selection"}, "kind must be"),
+        ({"extra": 1}, "unexpected keys \\['extra'\\]"),
+        ({"approved_at": "05.12.2026"}, "approved_at must be a date"),
+        ({"approved_at": "2026-02-30"}, "approved_at must be a date"),
+        ({"approved_by": ""}, "approved_by must be a non-empty string"),
+        ({"names": {"tta": {"ru": "x"}}}, "invalid IATA code"),
+        ({"names": {"TTA": {"es": "x"}}}, "unsupported language"),
+        ({"names": {"TTA": {}}}, "non-empty object of languages"),
+        ({"names": {"TTA": {"ru": ""}}}, "non-empty string"),
+        ({"names": {"TTA": {"ru": 5}}}, "non-empty string"),
+        ({"names": {"TTA": {"ru": " Тест"}}}, "spaces at the start or the end"),
+        ({"names": {"TTA": {"ru": "Тест "}}}, "spaces at the start or the end"),
+        ({"names": {"TTA": {"ru": "Café"}}}, "not in Unicode NFC form"),
+        ({"names": {"TTA": {"ru": "Тест​А"}}}, "control or format characters"),
+        ({"names": {"TTA": {"ru": "Тест\nА"}}}, "control or format characters"),
+        ({"names": {"TTA": {"ru": "!!!"}}}, "no letters or digits"),
+        ({"search_aliases": {"TTB": {"ru": []}}}, "non-empty list of strings"),
+        ({"search_aliases": {"TTB": {"ru": "Бэ"}}}, "non-empty list of strings"),
+        ({"search_aliases": {"TTB": {"ru": ["Бэ-город", "бэ город"]}}}, "duplicates 'Бэ-город'"),
+        (
+            {"search_aliases": {"TTB": {"ru": ["Бэ-город"], "fr": ["Gare B", "Бэ город"]}}},
+            "duplicates 'Бэ-город' after normalization",  # across languages of one place
+        ),
+        ({"names": {}, "search_aliases": {}}, "neither names nor search aliases"),
+    ],
+)
+def test_manual_file_is_validated_strictly(changes: dict[str, Any], message: str) -> None:
+    with pytest.raises(ex.SelectionError, match=message):
+        ex.parse_manual(_manual(**changes))
+
+
+def test_manual_file_must_be_an_object_with_every_key() -> None:
+    with pytest.raises(ex.SelectionError, match="must be a JSON object"):
+        ex.parse_manual([])
+    data = _manual()
+    data.pop("note")
+    with pytest.raises(ex.SelectionError, match="missing keys \\['note'\\]"):
+        ex.parse_manual(data)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ('{"names": {}, "names": {}}', "duplicate key 'names'"),
+        ("{not json", "is not valid JSON"),
+    ],
+)
+def test_load_manual_refuses_duplicate_keys_and_bad_json(
+    tmp_path: Path, text: str, message: str
+) -> None:
+    path = tmp_path / "manual_names.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ex.SelectionError, match=message):
+        ex.load_manual(path)
+    with pytest.raises(ex.SelectionError, match="not found"):
+        ex.load_manual(tmp_path / "absent.json")
+
+
+def test_manual_build_does_not_depend_on_key_order_or_formatting(
+    snapshot: dict[str, Any], selection: Any, tmp_path: Path
+) -> None:
+    first = tmp_path / "a.json"
+    first.write_text(ex.dump_json(TEST_MANUAL), encoding="utf-8")
+    reordered = dict(reversed(list(TEST_MANUAL.items())))
+    second = tmp_path / "b.json"
+    second.write_text(json.dumps(reordered, ensure_ascii=True, indent=7), encoding="utf-8")
+    manual_a, manual_b = ex.load_manual(first), ex.load_manual(second)
+
+    assert manual_a.content_sha256() == manual_b.content_sha256()
+    built_a = ex.build(selection, json.loads(json.dumps(snapshot)), AS_OF, manual_a)
+    built_b = ex.build(selection, json.loads(json.dumps(snapshot)), AS_OF, manual_b)
+    assert ex.dump_json(built_a[0]) == ex.dump_json(built_b[0])
+    assert ex.render_report(built_a[1], snapshot) == ex.render_report(built_b[1], snapshot)
+
+
+@pytest.mark.parametrize(
+    "manual_text",
+    [
+        None,  # the manual file is missing
+        "{broken",
+        json.dumps(_manual(names={"TTA": {"fr": "Autre nom"}}), ensure_ascii=False),
+        json.dumps(_manual(search_aliases={"TTB": {"ru": [" Бэ"]}}), ensure_ascii=False),
+    ],
+)
+def test_build_command_refuses_a_bad_manual_file_and_keeps_both_outputs(
+    api: FakeWikidata,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    manual_text: str | None,
+) -> None:
+    places = _build_ready(api, tmp_path, monkeypatch)
+    report = tmp_path / "extract_report.md"
+    report.write_text("old report\n", encoding="utf-8")
+    manual = tmp_path / "manual_names.json"
+    if manual_text is not None:
+        manual.write_text(manual_text, encoding="utf-8")
+    monkeypatch.setattr(ex, "MANUAL_NAMES", manual)
+
+    with pytest.raises(ex.SelectionError, match="manual_names.json"):
+        ex.main(BUILD)
+    assert places.read_text(encoding="utf-8") == OLD_PLACES
+    assert report.read_text(encoding="utf-8") == "old report\n"
+    assert _no_build_temporaries(tmp_path)
+
+
+def test_build_command_applies_the_manual_file(
+    api: FakeWikidata, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    places = _build_ready(api, tmp_path, monkeypatch)
+    assert ex.main(BUILD) == 0
+    first = places.read_bytes()
+    built = {p["code"]: p for p in json.loads(first)["places"]}
+    assert built["TTA"]["names"]["ru"] == "Тестовый аэропорт А"
+    assert "Бэ-город" in built["TTB"]["aliases"]["ru"]
+    assert ex.main(BUILD) == 0
+    assert places.read_bytes() == first  # same inputs and as-of date, same bytes
+
+
+@pytest.mark.parametrize(
+    ("project_aliases", "message"),
+    [
+        # Another place already owns the alias outside the catalog: ambiguous search.
+        ({"TTA": ("Бэ-город",)}, "conflicts with the project-approved search alias of TTA"),
+        ({"TTA": ("  БЭ   ГОРОД ",)}, "conflicts with the project-approved search alias of TTA"),
+        # The same place already has it outside the catalog: a redundant copy.
+        ({"TTB": ("бэ-город",)}, "duplicates the project-approved search alias of TTB"),
+    ],
+)
+def test_manual_alias_colliding_with_a_project_alias_is_refused(
+    snapshot: dict[str, Any],
+    selection: Any,
+    project_aliases: dict[str, tuple[str, ...]],
+    message: str,
+) -> None:
+    manual = ex.parse_manual(TEST_MANUAL)  # TTB/ru: "Бэ-город"
+    with pytest.raises(ex.SelectionError, match=message):
+        ex.build(selection, snapshot, AS_OF, manual, project_aliases)
+
+
+def test_manual_alias_without_project_alias_conflict_builds_unchanged(
+    snapshot: dict[str, Any], selection: Any
+) -> None:
+    manual = ex.parse_manual(TEST_MANUAL)
+    plain = ex.build(selection, json.loads(json.dumps(snapshot)), AS_OF, manual)
+    project_aliases = {"TTA": ("Совсем другое",), "GVA": ("Женева",)}
+    checked = ex.build(selection, json.loads(json.dumps(snapshot)), AS_OF, manual, project_aliases)
+
+    assert ex.dump_json(checked[0]) == ex.dump_json(plain[0])  # owner aliases never written
+    assert ex.render_report(checked[1], snapshot) == ex.render_report(plain[1], snapshot)
+    assert "Женева" not in ex.dump_json(checked[0])
+
+
+def test_project_search_aliases_are_read_from_places_service_unchanged() -> None:
+    from app.modules.places.service import PROJECT_SEARCH_ALIASES
+
+    aliases = ex.load_project_search_aliases()
+    assert aliases is PROJECT_SEARCH_ALIASES  # the single source, not a copy
+    assert dict(aliases) == {"GVA": ("Женева",)}
+
+
+def test_build_command_refuses_a_project_alias_conflict_and_keeps_both_outputs(
+    api: FakeWikidata, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    places = _build_ready(api, tmp_path, monkeypatch)
+    report = tmp_path / "extract_report.md"
+    report.write_text("old report\n", encoding="utf-8")
+    monkeypatch.setattr(ex, "load_project_search_aliases", lambda: {"TTA": ("Бэ-город",)})
+
+    with pytest.raises(ex.SelectionError, match="PROJECT_SEARCH_ALIASES"):
+        ex.main(BUILD)
+    assert places.read_text(encoding="utf-8") == OLD_PLACES
+    assert report.read_text(encoding="utf-8") == "old report\n"
+    assert _no_build_temporaries(tmp_path)
+
+
+def test_build_command_checks_against_the_real_project_aliases(
+    api: FakeWikidata, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    places = _build_ready(api, tmp_path, monkeypatch)
+    calls: list[object] = []
+    real = ex.load_project_search_aliases
+
+    def recording() -> Any:
+        calls.append(None)
+        return real()
+
+    monkeypatch.setattr(ex, "load_project_search_aliases", recording)
+    assert ex.main(BUILD) == 0
+    assert calls == [None]
+    assert "Женева" not in places.read_text(encoding="utf-8")
+
+
+def test_normalize_text_is_the_search_normalization_of_places_service() -> None:
+    from app.modules.places.service import normalize
+
+    catalog = json.loads(REAL_PLACES.read_text(encoding="utf-8"))
+    texts = [
+        text
+        for place in catalog["places"]
+        for text in (*place["names"].values(), *(a for v in place["aliases"].values() for a in v))
+    ]
+    texts += ["Ёлка", "Йошкар-Ола", "Genève_Aéroport", "  Á--b  ", "Fuaʻamotu", "ß", "ǅ"]
+    assert len(texts) > 1000
+    for text in texts:
+        assert ex.normalize_text(text) == normalize(text), text
+
+
+def test_real_manual_file_is_exactly_the_approved_list() -> None:
+    manual = ex.load_manual(REAL_MANUAL)
+    names = {code: dict(langs) for code, langs in manual.names.items()}
+    aliases = {code: dict(langs) for code, langs in manual.aliases.items()}
+    assert names == APPROVED_NAMES
+    assert sum(len(langs) for langs in names.values()) == 22 and len(names) == 20
+    assert aliases == APPROVED_ALIASES
+    assert (manual.approved_by, manual.approved_at) == ("project", "2026-12-05")
+
+
+def test_real_build_with_manual_texts_is_the_committed_catalog_and_report() -> None:
+    if not REAL_SNAPSHOT.exists():
+        pytest.skip("no real snapshot in data/places")
+    snapshot = json.loads(REAL_SNAPSHOT.read_text(encoding="utf-8"))
+    catalog, report = ex.build(
+        ex.load_selection(),
+        snapshot,
+        AS_OF,
+        ex.load_manual(REAL_MANUAL),
+        ex.load_project_search_aliases(),  # the real "Женева" -> GVA: no conflict
+    )
+
+    assert ex.dump_json(catalog) == REAL_PLACES.read_text(encoding="utf-8")
+    assert ex.render_report(report, snapshot) == REAL_REPORT.read_text(encoding="utf-8")
+    assert report.missing_labels == {}
+    places = {p["code"]: p for p in catalog["places"]}
+    assert len(places) == 320
+    assert all(set(p["names"]) == set(ex.LANGUAGES) for p in places.values())
+    for code, langs in APPROVED_NAMES.items():
+        assert places[code]["manual_names"] == list(langs), code
+        for lang, name in langs.items():
+            assert places[code]["names"][lang] == name
+    assert {p["code"] for p in places.values() if "manual_names" in p} == set(APPROVED_NAMES)
+    assert {p["code"] for p in places.values() if "manual_aliases" in p} == {"CTG", "ZNZ"}
+    assert places["CTG"]["aliases"]["ru"] == ["Картахена"]
+    assert places["ZNZ"]["aliases"]["ru"] == ["Занзибар"]

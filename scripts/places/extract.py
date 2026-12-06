@@ -1,44 +1,70 @@
-"""Build the places reference catalog from Wikidata. Run by hand only — never by the bot or
-the tests. Network access happens in two separately approved phases; everything else is
-offline. ``plan`` offline: validates ``data/places/selection.json`` and prints the phase 1
-requests. ``fetch-candidates`` phase 1, network (``--confirm-network``): a search per
-selected IATA code (``haswbstatement:P238=<code>``, every result page via ``continue``; an
-incomplete result stops the run) and the page size of every candidate item (``prop=info``,
-up to 50 per request). Writes ``data/places/wikidata_candidates.json`` and prints the exact
-QIDs, sizes and the phase 2 plan. ``plan-details`` offline: prints the phase 2 plan from the
-candidates file again. ``fetch-details`` phase 2, network (``--confirm-network``), only from
-the candidates file: labels and aliases in fr/de/it/en/ru (+ ``mul`` as a hint) with
-``wbgetentities`` (no language fallback); the needed claims with
-``wbgetentities&props=claims`` in batches for normal-size items, or ``wbgetclaims`` per
-property for large items; the ISO 3166-1 code (P297, with its qualifiers) of each country
-and of each P8327 target. Writes the trimmed, deterministic snapshot (schema 4)
-``data/places/wikidata_snapshot.json``. ``plan-upgrade`` offline: the requests
-``upgrade-snapshot`` would make. ``upgrade-snapshot`` network (``--confirm-network``): a
-verified schema 3 snapshot -> schema 4 with targeted ``wbgetclaims`` only (P297 of countries
-without a current code and of their P8327 targets; P576/P3999 of items that had a value).
-Resumable checkpoint; the source is kept as ``wikidata_snapshot.v3-<sha12>.json`` and
-replaced only by a verified schema 4 snapshot; a schema 4 snapshot next to a left-over
-checkpoint is reported as stale, never upgraded again. ``restore-snapshot`` offline: puts a
-SHA-256-verified schema 3 backup back; replaces only a snapshot upgraded from it (or one
-named by ``--replace-sha256``), which is kept as
-``wikidata_snapshot.replaced-<sha12>.json``. ``--as-of YYYY-MM-DD`` (default: today, UTC) is
-the date closures are judged on; it is recorded in places.json (same inputs and as-of date,
-same output). What is confirmed (anything else is reported and left out): airport —
-candidates that carry the code in a non-deprecated P238 statement and have an accepted
-airport class (P31); those confirmed closed on the as-of date (P576/P3999: Gregorian,
-precision year or finer, the period's last day on or before the date; deprecated statements
-ignored, preferred over normal) leave first; then exactly one must remain. Future, unknown
-("somevalue"), too coarse, non-Gregorian or contradictory dates never exclude (reported).
-Its current country (P17, truthy) has the expected ISO code (P297): the single current P297,
-or else only through explicit P8327 on deprecated P297 statements (one target, whose single
-current code equals the deprecated value); never through P17/P361 of the country. Several
-IATA codes on one item are normal (EuroAirport: BSL, MLH, EAP): a preferred rank on one code
-does not invalidate the others; only deprecated codes do not count. city — exactly one
-non-airport candidate with the code and the expected country, and at least one listed
-airport confirmed and linked to it (airport P931 = the city). names — labels in
-fr/de/it/en/ru only. A missing label stays missing (no English or "mul" label is put in its
-place); the report lists it for manual work. Data: Wikidata structured data, CC0 1.0
-(https://www.wikidata.org/wiki/Wikidata:Licensing).
+"""Build the places reference catalog from Wikidata.
+
+Run by hand only — never by the bot or the tests. Network access happens in two
+separately approved phases; everything else is offline.
+
+``plan``              offline: validates ``data/places/selection.json`` and prints the
+                      phase 1 requests.
+``fetch-candidates``  phase 1, network (``--confirm-network``): a search per selected
+                      IATA code (``haswbstatement:P238=<code>``, every result page via
+                      ``continue``; an incomplete result stops the run) and the page size of every
+                      candidate item (``prop=info``, up to 50 per request). Writes
+                      ``data/places/wikidata_candidates.json`` and prints the exact QIDs,
+                      sizes and the phase 2 plan.
+``plan-details``      offline: prints the phase 2 plan from the candidates file again.
+``fetch-details``     phase 2, network (``--confirm-network``), only from the candidates
+                      file: labels and aliases in fr/de/it/en/ru (+ ``mul`` as a hint) with
+                      ``wbgetentities`` (no language fallback); the needed claims with
+                      ``wbgetentities&props=claims`` in batches for normal-size items, or
+                      ``wbgetclaims`` per property for large items; the ISO 3166-1 code
+                      (P297, with its qualifiers) of each country and of each P8327
+                      target. Writes the trimmed, deterministic snapshot (schema 4)
+                      ``data/places/wikidata_snapshot.json``.
+``plan-upgrade``      offline: the requests ``upgrade-snapshot`` would make.
+``upgrade-snapshot``  network (``--confirm-network``): a verified schema 3 snapshot ->
+                      schema 4 with targeted ``wbgetclaims`` only (P297 of countries
+                      without a current code and of their P8327 targets; P576/P3999 of
+                      items that had a value). Resumable checkpoint; the source is kept
+                      as ``wikidata_snapshot.v3-<sha12>.json`` and replaced only by a
+                      verified schema 4 snapshot; a schema 4 snapshot next to a left-over
+                      checkpoint is reported as stale, never upgraded again.
+``restore-snapshot``  offline: puts a SHA-256-verified schema 3 backup back; replaces only
+                      a snapshot upgraded from it (or one named by ``--replace-sha256``),
+                      which is kept as ``wikidata_snapshot.replaced-<sha12>.json``.
+``build``             offline: snapshot + selection + ``data/places/manual_names.json`` ->
+                      ``data/places/places.json`` and ``data/places/extract_report.md``,
+                      written as a verified pair (two separate replacements, not atomic
+                      across both files; see ``write_build_outputs``). ``--as-of
+                      YYYY-MM-DD`` (default: today, UTC) is the date closures are judged
+                      on; it is recorded in places.json (same inputs and as-of date, same
+                      output).
+
+What is confirmed (anything else is reported and left out):
+
+* airport — candidates that carry the code in a non-deprecated P238 statement and
+  have an accepted airport class (P31); those confirmed closed on the as-of date
+  (P576/P3999: Gregorian, precision year or finer, the period's last day on or before
+  the date; deprecated statements ignored, preferred over normal) leave first; then
+  exactly one must remain. Future, unknown ("somevalue"), too coarse, non-Gregorian or
+  contradictory dates never exclude (reported). Its current country (P17, truthy) has
+  the expected ISO code (P297): the single current P297, or else only through explicit
+  P8327 on deprecated P297 statements (one target, whose single current code equals
+  the deprecated value); never through P17/P361 of the country.
+  Several IATA codes on one item are normal (EuroAirport: BSL, MLH, EAP): a preferred
+  rank on one code does not invalidate the others; only deprecated codes do not count.
+* city — exactly one non-airport candidate with the code and the expected country, and
+  at least one listed airport confirmed and linked to it (airport P931 = the city).
+* names — labels in fr/de/it/en/ru only. A missing label stays missing (no English or
+  "mul" label is put in its place); the report lists it for manual work.
+* manual texts — ``data/places/manual_names.json`` (project-approved, not Wikidata): a
+  manual name only fills a language that has no Wikidata label (a conflict stops the
+  build); search aliases are appended after the Wikidata aliases. Both are recorded per
+  place (``manual_names`` / ``manual_aliases``: the languages) and listed in the report.
+
+Data: Wikidata structured data, CC0 1.0 (https://www.wikidata.org/wiki/Wikidata:Licensing).
+Stdlib + httpx only (httpx is already a backend dependency); ``build`` also reads
+``PROJECT_SEARCH_ALIASES`` from the backend package (``backend/app``), its single
+source, to check the manual search aliases against it.
 """
 
 from __future__ import annotations
@@ -74,6 +100,8 @@ DETAILS_CHECKPOINT = DATA_DIR / "wikidata_snapshot.checkpoint.json"
 UPGRADE_CHECKPOINT = DATA_DIR / "wikidata_snapshot.upgrade.checkpoint.json"
 PLACES = DATA_DIR / "places.json"
 REPORT = DATA_DIR / "extract_report.md"
+# Project-approved manual names and search aliases (input of build; not Wikidata).
+MANUAL_NAMES = DATA_DIR / "manual_names.json"
 DIAGNOSTICS = DATA_DIR / "fetch_diagnostics.json"  # only when 429/503/maxlag or an error
 
 LANGUAGES = ("fr", "de", "it", "en", "ru")
@@ -83,6 +111,8 @@ CANDIDATES_SCHEMA = 3  # wikidata_candidates.json and the phase 1 checkpoint
 SNAPSHOT_SCHEMA = 4  # wikidata_snapshot.json, phase 2 and upgrade checkpoints
 LEGACY_SNAPSHOT_SCHEMA = 3  # an older snapshot: accepted only by upgrade-snapshot
 PLACES_SCHEMA = 4  # places.json (records the as-of date of the build)
+MANUAL_SCHEMA = 1  # manual_names.json
+MANUAL_KIND = "manual_place_texts"
 SOURCE = {
     "name": "Wikidata",
     "license": "CC0 1.0",
@@ -90,6 +120,11 @@ SOURCE = {
     "licensing_policy": "https://www.wikidata.org/wiki/Wikidata:Licensing",
 }
 API_URL = "https://www.wikidata.org/w/api.php"
+# User-Agent in the format Wikimedia asks for:
+#   <client>/<version> (<contact URL>; <contact e-mail>; <purpose>) <HTTP library>/<version>
+# Contacts: a public GitHub URL, given explicitly on every network run (--contact-url,
+# never guessed), and the e-mail below. Replace the placeholder with a real, monitored
+# address before any network run: Wikimedia asks for one.
 CLIENT_NAME = "TravelAssistantPlacesExtractor"
 CLIENT_VERSION = "0.4"
 PROJECT_CONTACT_EMAIL = "contact@example.org"
@@ -2291,6 +2326,8 @@ class Report:
     closure_notes: list[str] = field(default_factory=list)  # future or doubtful dates, kept
     countries_via: list[str] = field(default_factory=list)  # ISO codes through P8327
     country_choices: list[str] = field(default_factory=list)  # several items, one ISO
+    # Manual texts applied (None: build without a manual file; then no report section).
+    manual: list[str] | None = None
 
 
 def _entity_name(entity: Mapping[str, Any]) -> str:
@@ -2311,10 +2348,314 @@ def parse_as_of(value: str) -> date:
         raise SelectionError(f"--as-of is not a valid date: {value!r}") from exc
 
 
+# --- manual names and search aliases (project-approved, not Wikidata) -------------------------
+
+_MANUAL_KEYS = frozenset(
+    {"schema_version", "kind", "approved_by", "approved_at", "note", "names", "search_aliases"}
+)
+_MANUAL_CODE = re.compile(r"^[A-Z]{3}$")
+_MANUAL_DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+_NOT_WORD = re.compile(r"[^\w]+|_+")
+MANUAL_FILE_LABEL = "data/places/manual_names.json"
+
+
+def normalize_text(text: str) -> str:
+    """The search normalization of ``app.modules.places.service.normalize`` (same code).
+
+    Copied because this script uses only the standard library and httpx; a test checks
+    that both functions give the same result for every text of the catalog.
+    """
+    decomposed = unicodedata.normalize("NFKD", text)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return " ".join(_NOT_WORD.sub(" ", stripped.casefold()).split())
+
+
+@dataclass(frozen=True)
+class ManualTexts:
+    """Project-approved names (fill missing languages only) and search aliases."""
+
+    names: Mapping[str, Mapping[str, str]]  # code -> language -> name
+    aliases: Mapping[str, Mapping[str, tuple[str, ...]]]  # code -> language -> aliases
+    approved_by: str
+    approved_at: str
+
+    def canonical(self) -> dict[str, Any]:
+        """The content, independent of key order and formatting of the file."""
+        return {
+            "approved_at": self.approved_at,
+            "approved_by": self.approved_by,
+            "names": {c: dict(langs) for c, langs in self.names.items()},
+            "search_aliases": {
+                c: {lang: list(items) for lang, items in langs.items()}
+                for c, langs in self.aliases.items()
+            },
+        }
+
+    def content_sha256(self) -> str:
+        return hashlib.sha256(dump_json(self.canonical()).encode("utf-8")).hexdigest()
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise SelectionError(f"duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
+def _manual_text(value: object, where: str) -> str:
+    """A non-empty NFC string without surrounding spaces or control characters."""
+    if not isinstance(value, str) or not value:
+        raise SelectionError(f"{where} must be a non-empty string")
+    if value != value.strip():
+        raise SelectionError(f"{where} has spaces at the start or the end: {value!r}")
+    if not unicodedata.is_normalized("NFC", value):
+        raise SelectionError(f"{where} is not in Unicode NFC form: {value!r}")
+    if any(unicodedata.category(ch).startswith("C") for ch in value):
+        raise SelectionError(f"{where} contains control or format characters: {value!r}")
+    return value
+
+
+def _manual_languages(value: object, where: str) -> dict[str, Any]:
+    if not isinstance(value, dict) or not value:
+        raise SelectionError(f"{where} must be a non-empty object of languages")
+    unknown = sorted(lang for lang in value if lang not in LANGUAGES)
+    if unknown:
+        raise SelectionError(
+            f"{where}: unsupported language(s) {unknown}; allowed {list(LANGUAGES)}"
+        )
+    return value
+
+
+def _manual_codes(value: object, where: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise SelectionError(f"{where} must be an object keyed by IATA code")
+    bad = sorted(str(code) for code in value if not _MANUAL_CODE.match(str(code)))
+    if bad:
+        raise SelectionError(f"{where}: invalid IATA code(s) {bad}")
+    return value
+
+
+def parse_manual(data: object) -> ManualTexts:
+    """Validate the decoded manual names file strictly (``SelectionError`` otherwise)."""
+    if not isinstance(data, dict):
+        raise SelectionError("the manual names file must be a JSON object")
+    unknown = sorted(set(data) - _MANUAL_KEYS)
+    missing = sorted(_MANUAL_KEYS - set(data))
+    if unknown or missing:
+        raise SelectionError(f"unexpected keys {unknown} / missing keys {missing}")
+    version = data["schema_version"]
+    if type(version) is not int or version != MANUAL_SCHEMA:
+        raise SelectionError(f"schema_version must be {MANUAL_SCHEMA}")
+    if data["kind"] != MANUAL_KIND:
+        raise SelectionError(f"kind must be {MANUAL_KIND!r}")
+    approved_by = _manual_text(data["approved_by"], "approved_by")
+    approved_at = _manual_text(data["approved_at"], "approved_at")
+    try:
+        if not _MANUAL_DATE.match(approved_at):
+            raise ValueError
+        date.fromisoformat(approved_at)
+    except ValueError:
+        raise SelectionError(
+            f"approved_at must be a date YYYY-MM-DD, got {approved_at!r}"
+        ) from None
+    _manual_text(data["note"], "note")
+
+    names: dict[str, dict[str, str]] = {}
+    for code, langs in sorted(_manual_codes(data["names"], "names").items()):
+        checked: dict[str, str] = {}
+        for lang, value in _manual_languages(langs, f"names.{code}").items():
+            name = _manual_text(value, f"names.{code}.{lang}")
+            if not normalize_text(name):
+                raise SelectionError(f"names.{code}.{lang} has no letters or digits: {name!r}")
+            checked[lang] = name
+        names[code] = {lang: checked[lang] for lang in LANGUAGES if lang in checked}
+
+    aliases: dict[str, dict[str, tuple[str, ...]]] = {}
+    for code, langs in sorted(_manual_codes(data["search_aliases"], "search_aliases").items()):
+        seen: dict[str, str] = {}  # normalized -> alias, over all languages of the place
+        per_lang: dict[str, tuple[str, ...]] = {}
+        for lang, items in _manual_languages(langs, f"search_aliases.{code}").items():
+            where = f"search_aliases.{code}.{lang}"
+            if not isinstance(items, list) or not items:
+                raise SelectionError(f"{where} must be a non-empty list of strings")
+            for index, item in enumerate(items):
+                alias = _manual_text(item, f"{where}[{index}]")
+                key = normalize_text(alias)
+                if not key:
+                    raise SelectionError(f"{where}[{index}] has no letters or digits: {alias!r}")
+                if key in seen:
+                    raise SelectionError(
+                        f"{where}[{index}] {alias!r} duplicates {seen[key]!r} after normalization"
+                    )
+                seen[key] = alias
+            per_lang[lang] = tuple(items)
+        aliases[code] = {lang: per_lang[lang] for lang in LANGUAGES if lang in per_lang}
+
+    if not names and not aliases:
+        raise SelectionError("the manual names file lists neither names nor search aliases")
+    return ManualTexts(
+        names=names, aliases=aliases, approved_by=approved_by, approved_at=approved_at
+    )
+
+
+def load_manual(path: Path = MANUAL_NAMES) -> ManualTexts:
+    """Read and validate the manual names file (duplicate JSON keys are refused)."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise SelectionError(f"{path.name} not found: expected the manual names file") from exc
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SelectionError(f"{path.name} cannot be read as UTF-8 text") from exc
+    try:
+        data = json.loads(text, object_pairs_hook=_no_duplicate_keys)
+    except SelectionError as exc:  # a duplicate key (SelectionError is a ValueError)
+        raise SelectionError(f"{path.name}: {exc}") from None
+    except ValueError as exc:
+        raise SelectionError(f"{path.name} is not valid JSON") from exc
+    try:
+        return parse_manual(data)
+    except SelectionError as exc:
+        raise SelectionError(f"{path.name}: {exc}") from None
+
+
+BACKEND_DIR = ROOT / "backend"
+
+
+def load_project_search_aliases() -> Mapping[str, Sequence[str]]:
+    """``PROJECT_SEARCH_ALIASES`` of ``PlacesService`` (read, never copied).
+
+    These search-only aliases live outside places.json (currently "Женева" -> GVA); a
+    manual search alias must not collide with them.
+    """
+    if str(BACKEND_DIR) not in sys.path:
+        sys.path.insert(0, str(BACKEND_DIR))
+    try:
+        from app.modules.places.service import PROJECT_SEARCH_ALIASES
+    except ImportError as exc:
+        raise SelectionError(
+            "cannot read PROJECT_SEARCH_ALIASES from backend/app "
+            "(run build with the backend virtual environment)"
+        ) from exc
+    return PROJECT_SEARCH_ALIASES
+
+
+def _place_texts(place: Mapping[str, Any]) -> Iterable[str]:
+    yield from place["names"].values()
+    for items in place["aliases"].values():
+        yield from items
+
+
+def apply_manual(
+    places: Sequence[dict[str, Any]],
+    manual: ManualTexts,
+    report: Report,
+    project_aliases: Mapping[str, Sequence[str]] | None = None,
+) -> None:
+    """Fill missing names and append search aliases; any conflict stops the build.
+
+    A manual name never replaces a Wikidata label. A search alias must not equal (after
+    the search normalization) a name or alias of its own place or of another place, nor
+    a project-approved search alias outside the catalog (``project_aliases``: of another
+    place it would be ambiguous, of the same place a redundant copy).
+    """
+    by_code = {place["code"]: place for place in places}
+    applied: list[str] = []
+    for code, langs in sorted(manual.names.items()):
+        place = by_code.get(code)
+        if place is None:
+            raise SelectionError(
+                f"manual name for {code}: the place is not in the catalog "
+                "(not selected or not confirmed)"
+            )
+        for lang, name in langs.items():
+            if lang in place["names"]:
+                raise SelectionError(
+                    f"manual name {code}.{lang} {name!r} would replace the Wikidata label "
+                    f"{place['names'][lang]!r}; remove it from {MANUAL_NAMES.name} or decide "
+                    "which name to keep"
+                )
+            place["names"][lang] = name
+            applied.append(f"{code} {lang}: {name}")
+        place["names"] = {
+            lang: place["names"][lang] for lang in LANGUAGES if lang in place["names"]
+        }
+        place["manual_names"] = [lang for lang in LANGUAGES if lang in langs]
+        still_missing = [lang for lang in report.missing_labels.get(code, []) if lang not in langs]
+        if still_missing:
+            report.missing_labels[code] = still_missing
+        else:
+            report.missing_labels.pop(code, None)
+            report.mul_only.pop(code, None)
+
+    owners: dict[str, set[str]] = {}
+    for place in places:
+        for text in _place_texts(place):
+            owners.setdefault(normalize_text(text), set()).add(place["code"])
+    approved: dict[str, set[str]] = {}  # normalized project-approved alias -> its places
+    for approved_code, items in (project_aliases or {}).items():
+        for item in items:
+            approved.setdefault(normalize_text(item), set()).add(approved_code)
+    for code, langs in sorted(manual.aliases.items()):
+        place = by_code.get(code)
+        if place is None:
+            raise SelectionError(
+                f"search alias for {code}: the place is not in the catalog "
+                "(not selected or not confirmed)"
+            )
+        for lang, items in langs.items():
+            for alias in items:
+                key = normalize_text(alias)
+                reserved = approved.get(key, set())
+                if code in reserved:
+                    raise SelectionError(
+                        f"search alias {code}.{lang} {alias!r} duplicates the project-approved "
+                        f"search alias of {code} (PROJECT_SEARCH_ALIASES) after "
+                        "normalization"
+                    )
+                if reserved:
+                    raise SelectionError(
+                        f"search alias {code}.{lang} {alias!r} conflicts with the project-approved "
+                        f"search alias of {', '.join(sorted(reserved))} "
+                        "(PROJECT_SEARCH_ALIASES) after normalization"
+                    )
+                holders = owners.get(key, set())
+                if code in holders:
+                    raise SelectionError(
+                        f"search alias {code}.{lang} {alias!r} duplicates a name or alias of "
+                        f"{code} after normalization"
+                    )
+                if holders:
+                    raise SelectionError(
+                        f"search alias {code}.{lang} {alias!r} matches a name or alias of "
+                        f"{', '.join(sorted(holders))} after normalization"
+                    )
+                owners.setdefault(key, set()).add(code)
+                applied.append(f"{code} {lang} search alias: {alias}")
+            place["aliases"][lang] = [*place["aliases"].get(lang, []), *items]
+        place["aliases"] = {
+            lang: place["aliases"][lang] for lang in LANGUAGES if lang in place["aliases"]
+        }
+        place["manual_aliases"] = [lang for lang in LANGUAGES if lang in langs]
+    report.manual = applied
+
+
 def build(
-    selection: Selection, snapshot: Mapping[str, Any], as_of: date | None = None
+    selection: Selection,
+    snapshot: Mapping[str, Any],
+    as_of: date | None = None,
+    manual: ManualTexts | None = None,
+    project_aliases: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[dict[str, Any], Report]:
-    """The catalog and its report; closures are judged on ``as_of`` (default: today, UTC)."""
+    """The catalog and its report; closures are judged on ``as_of`` (default: today, UTC).
+
+    ``manual`` (the project-approved manual names and search aliases) is applied after the
+    places are confirmed; its search aliases are also checked against ``project_aliases``
+    (``PROJECT_SEARCH_ALIASES``, which never enter the output). The ``build``
+    command always passes both. Same selection, snapshot, manual texts and ``as_of``
+    give the same output.
+    """
     if snapshot.get("kind") == PHASE2_CHECKPOINT_KIND:
         raise SelectionError("this is an incomplete phase 2 checkpoint, not a snapshot")
     if file_kind(snapshot) != EXPECTED_FILES["snapshot"][0]:
@@ -2461,6 +2802,8 @@ def build(
 
     places.sort(key=lambda p: p["code"])
     _check_output(places, selection)
+    if manual is not None:
+        apply_manual(places, manual, report, project_aliases)
     report.confirmed = [p["code"] for p in places]
     offered = {a.code for a in selection.airports if a.swiss_offered}
     report.swiss_offered = [
@@ -2485,6 +2828,14 @@ def build(
         "countries": _countries(places, entities, country_items, selection, report),
         "places": places,
     }
+    if manual is not None:
+        catalog["source"]["manual"] = {
+            "file": MANUAL_FILE_LABEL,
+            "approved_by": manual.approved_by,
+            "approved_at": manual.approved_at,
+            "content_sha256": manual.content_sha256(),
+            "note": "manually approved names and search aliases of the project; not Wikidata",
+        }
     return catalog, report
 
 
@@ -2680,6 +3031,14 @@ def render_report(report: Report, snapshot: Mapping[str, Any]) -> str:
         + (f" (Wikidata 'mul' label: {report.mul_only[code]})" if code in report.mul_only else "")
         for code, langs in sorted(report.missing_labels.items())
     ] or ["none"]
+    if report.manual is not None:
+        lines += [
+            "",
+            f"## Manual names and search aliases ({MANUAL_FILE_LABEL}; project-approved, "
+            "not Wikidata)",
+            "",
+        ]
+        lines += [f"- {entry}" for entry in report.manual] or ["none"]
     lines += ["", "## Other IATA codes on the same item (not offered as separate places)", ""]
     lines += [
         f"- {code}: {', '.join(codes)}" for code, codes in sorted(report.other_codes.items())
@@ -2781,6 +3140,8 @@ def file_kind(data: object) -> str:
         return "an incomplete phase 2 checkpoint"
     if kind == UPGRADE_CHECKPOINT_KIND:
         return "an incomplete upgrade checkpoint"
+    if kind == MANUAL_KIND:
+        return "a manual names file"
     if kind is not None:
         return f"a file of unknown kind {str(kind)[:40]!r}"
     if "entities" in data and "countries" in data:
@@ -3237,7 +3598,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     snapshot = read_expected(SNAPSHOT, "snapshot")
     candidates = read_expected(CANDIDATES, "candidates")
     verify_snapshot(snapshot, candidates, file_sha256(CANDIDATES))
-    catalog, report = build(selection, snapshot, as_of)
+    manual = load_manual(MANUAL_NAMES)  # required: refuses a missing or invalid file
+    project_aliases = load_project_search_aliases()
+    catalog, report = build(selection, snapshot, as_of, manual, project_aliases)
     write_build_outputs(
         PLACES, dump_json(catalog), REPORT, render_report(report, snapshot), report.as_of
     )

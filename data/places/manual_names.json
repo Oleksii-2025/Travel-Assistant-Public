@@ -1,0 +1,83 @@
+{
+  "approved_at": "2026-12-05",
+  "approved_by": "project",
+  "kind": "manual_place_texts",
+  "names": {
+    "CAG": {
+      "ru": "Аэропорт Кальяри-Эльмас"
+    },
+    "CEB": {
+      "ru": "Международный аэропорт Мактан-Себу"
+    },
+    "CLJ": {
+      "ru": "Международный аэропорт Клуж-Напока"
+    },
+    "COR": {
+      "ru": "Международный аэропорт Кордова (Аргентина)"
+    },
+    "CTG": {
+      "ru": "Международный аэропорт Картахены имени Рафаэля Нуньеса"
+    },
+    "CUZ": {
+      "it": "Aeroporto di Cusco-Alejandro Velasco Astete"
+    },
+    "DJE": {
+      "ru": "Международный аэропорт Джерба-Зарзис"
+    },
+    "GEO": {
+      "it": "Aeroporto Internazionale Cheddi Jagan"
+    },
+    "GPS": {
+      "de": "Flughafen Seymour (Baltra)",
+      "ru": "Аэропорт Балтра (Сеймур)"
+    },
+    "IGR": {
+      "ru": "Международный аэропорт Пуэрто-Игуасу"
+    },
+    "ISB": {
+      "it": "Aeroporto Internazionale di Islamabad"
+    },
+    "JMK": {
+      "ru": "Аэропорт Миконос"
+    },
+    "NBE": {
+      "ru": "Международный аэропорт Энфида-Хаммамет"
+    },
+    "PBM": {
+      "ru": "Международный аэропорт Парамарибо имени Йохана Адольфа Пенгела"
+    },
+    "TBU": {
+      "it": "Aeroporto Internazionale di Fuaʻamotu"
+    },
+    "USM": {
+      "it": "Aeroporto di Ko Samui"
+    },
+    "VFA": {
+      "ru": "Аэропорт Виктория-Фолс"
+    },
+    "YTZ": {
+      "ru": "Аэропорт Торонто-Сити имени Билли Бишопа"
+    },
+    "ZNZ": {
+      "it": "Aeroporto Internazionale Abeid Amani Karume",
+      "ru": "Международный аэропорт Занзибара имени Абейда Амани Каруме"
+    },
+    "ZQN": {
+      "it": "Aeroporto di Queenstown"
+    }
+  },
+  "note": "Names and search aliases of the project, approved one by one. Not Wikidata data; no machine translation or transliteration. A manual name only fills a language Wikidata has no label for; search aliases are searched, never displayed. Read by scripts/places/extract.py build.",
+  "schema_version": 1,
+  "search_aliases": {
+    "CTG": {
+      "ru": [
+        "Картахена"
+      ]
+    },
+    "ZNZ": {
+      "ru": [
+        "Занзибар"
+      ]
+    }
+  }
+}

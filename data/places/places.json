@@ -3884,11 +3884,15 @@
       "code": "CAG",
       "country": "IT",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Cagliari",
         "en": "Cagliari Elmas Airport",
         "fr": "aéroport de Cagliari-Elmas",
-        "it": "aeroporto di Cagliari-Elmas"
+        "it": "aeroporto di Cagliari-Elmas",
+        "ru": "Аэропорт Кальяри-Эльмас"
       },
       "qid": "Q139983",
       "region": "europe",
@@ -4167,11 +4171,15 @@
       "code": "CEB",
       "country": "PH",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Mactan-Cebu",
         "en": "Mactan–Cebu International Airport",
         "fr": "aéroport international de Mactan-Cebu",
-        "it": "aeroporto Internazionale di Mactan-Cebu"
+        "it": "aeroporto Internazionale di Mactan-Cebu",
+        "ru": "Международный аэропорт Мактан-Себу"
       },
       "qid": "Q1048704",
       "region": "asia",
@@ -4591,11 +4599,15 @@
       "code": "CLJ",
       "country": "RO",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Cluj",
         "en": "Cluj International Airport",
         "fr": "aéroport international de Cluj",
-        "it": "Aeroporto di Cluj-Napoca-Someșeni"
+        "it": "Aeroporto di Cluj-Napoca-Someșeni",
+        "ru": "Международный аэропорт Клуж-Напока"
       },
       "qid": "Q1068685",
       "region": "europe",
@@ -4865,11 +4877,15 @@
       "code": "COR",
       "country": "AR",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Córdoba",
         "en": "Ingeniero Aeronáutico Ambrosio L.V. Taravella International Airport",
         "fr": "aéroport de Cordoba",
-        "it": "Aeroporto di Cordoba-Ing. A. L. V. Taravella"
+        "it": "Aeroporto di Cordoba-Ing. A. L. V. Taravella",
+        "ru": "Международный аэропорт Кордова (Аргентина)"
       },
       "qid": "Q201374",
       "region": "south_america",
@@ -5050,6 +5066,9 @@
           "CARTAGENA - RAFAEL NUÑEZ",
           "CTG",
           "SKCG"
+        ],
+        "ru": [
+          "Картахена"
         ]
       },
       "category": "destination",
@@ -5057,11 +5076,18 @@
       "code": "CTG",
       "country": "CO",
       "kind": "airport",
+      "manual_aliases": [
+        "ru"
+      ],
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Rafael Núñez International Airport",
         "en": "Rafael Núñez International Airport",
         "fr": "aéroport international Rafael-Núñez",
-        "it": "Aeroporto di Cartagena-Rafael Núñez"
+        "it": "Aeroporto di Cartagena-Rafael Núñez",
+        "ru": "Международный аэропорт Картахены имени Рафаэля Нуньеса"
       },
       "qid": "Q2670003",
       "region": "south_america",
@@ -5134,10 +5160,14 @@
       "code": "CUZ",
       "country": "PE",
       "kind": "airport",
+      "manual_names": [
+        "it"
+      ],
       "names": {
         "de": "Flughafen Cuzco",
         "en": "Alejandro Velasco Astete International Airport",
         "fr": "aéroport international Alejandro-Velasco-Astete",
+        "it": "Aeroporto di Cusco-Alejandro Velasco Astete",
         "ru": "Алехандро Веласко Эстете (аэропорт)"
       },
       "qid": "Q1431170",
@@ -5558,11 +5588,15 @@
       "code": "DJE",
       "country": "TN",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Djerba",
         "en": "Djerba–Zarzis International Airport",
         "fr": "aéroport international de Djerba-Zarzis",
-        "it": "Aeroporto di Gerba-Zarzis"
+        "it": "Aeroporto di Gerba-Zarzis",
+        "ru": "Международный аэропорт Джерба-Зарзис"
       },
       "qid": "Q1425537",
       "region": "africa",
@@ -6722,10 +6756,14 @@
       "code": "GEO",
       "country": "GY",
       "kind": "airport",
+      "manual_names": [
+        "it"
+      ],
       "names": {
         "de": "Flughafen Georgetown",
         "en": "Cheddi Jagan International Airport",
         "fr": "aéroport international Cheddi Jagan",
+        "it": "Aeroporto Internazionale Cheddi Jagan",
         "ru": "Международный аэропорт Чедди Джаган"
       },
       "qid": "Q1333912",
@@ -6836,10 +6874,16 @@
       "code": "GPS",
       "country": "EC",
       "kind": "airport",
+      "manual_names": [
+        "de",
+        "ru"
+      ],
       "names": {
+        "de": "Flughafen Seymour (Baltra)",
         "en": "Seymour Airport",
         "fr": "aéroport Seymour",
-        "it": "aeroporto Seymour"
+        "it": "aeroporto Seymour",
+        "ru": "Аэропорт Балтра (Сеймур)"
       },
       "qid": "Q1186422",
       "region": "south_america",
@@ -7772,11 +7816,15 @@
       "code": "IGR",
       "country": "AR",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Puerto Iguazú",
         "en": "Cataratas del Iguazú International Airport",
         "fr": "aéroport des chutes d'Iguazú",
-        "it": "Aeroporto di Puerto Iguazú"
+        "it": "Aeroporto di Puerto Iguazú",
+        "ru": "Международный аэропорт Пуэрто-Игуасу"
       },
       "qid": "Q1962002",
       "region": "south_america",
@@ -7867,10 +7915,14 @@
       "code": "ISB",
       "country": "PK",
       "kind": "airport",
+      "manual_names": [
+        "it"
+      ],
       "names": {
         "de": "Islamabad International Airport",
         "en": "Islamabad International Airport",
         "fr": "aéroport international d'Islamabad",
+        "it": "Aeroporto Internazionale di Islamabad",
         "ru": "Исламабад-Новый"
       },
       "qid": "Q1190316",
@@ -8098,11 +8150,15 @@
       "code": "JMK",
       "country": "GR",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Mykonos",
         "en": "Mykonos National Airport \"Manto Mavrogeni\"",
         "fr": "aéroport de l'île de Myconos",
-        "it": "Aeroporto di Mykonos"
+        "it": "Aeroporto di Mykonos",
+        "ru": "Аэропорт Миконос"
       },
       "qid": "Q1432110",
       "region": "europe",
@@ -10973,11 +11029,15 @@
       "code": "NBE",
       "country": "TN",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Enfidha-Hammamet",
         "en": "Enfidha–Hammamet International Airport",
         "fr": "aéroport international d'Enfidha-Hammamet",
-        "it": "Aeroporto di Enfidha"
+        "it": "Aeroporto di Enfidha",
+        "ru": "Международный аэропорт Энфида-Хаммамет"
       },
       "qid": "Q1431260",
       "region": "africa",
@@ -11688,11 +11748,15 @@
       "code": "PBM",
       "country": "SR",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Suriname/Zanderij",
         "en": "Johan Adolf Pengel International Airport",
         "fr": "aéroport international Johan Adolf Pengel",
-        "it": "Aeroporto Internazionale Johan Adolf Pengel"
+        "it": "Aeroporto Internazionale Johan Adolf Pengel",
+        "ru": "Международный аэропорт Парамарибо имени Йохана Адольфа Пенгела"
       },
       "qid": "Q183494",
       "region": "south_america",
@@ -14063,10 +14127,14 @@
       "code": "TBU",
       "country": "TO",
       "kind": "airport",
+      "manual_names": [
+        "it"
+      ],
       "names": {
         "de": "Flughafen Fuaʻamotu",
         "en": "Fuaʻamotu International Airport",
         "fr": "aéroport international Fuaʻamotu",
+        "it": "Aeroporto Internazionale di Fuaʻamotu",
         "ru": "Международный аэропорт Фуаамоту"
       },
       "qid": "Q975696",
@@ -14763,10 +14831,14 @@
       "code": "USM",
       "country": "TH",
       "kind": "airport",
+      "manual_names": [
+        "it"
+      ],
       "names": {
         "de": "Flughafen Ko Samui",
         "en": "Samui Airport",
         "fr": "aéroport international de Ko Samui",
+        "it": "Aeroporto di Ko Samui",
         "ru": "Самуи"
       },
       "qid": "Q867656",
@@ -14898,11 +14970,15 @@
       "code": "VFA",
       "country": "ZW",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Victoria Falls",
         "en": "Victoria Falls Airport",
         "fr": "aéroport de Victoria Falls",
-        "it": "aeroporto di Victoria Falls"
+        "it": "aeroporto di Victoria Falls",
+        "ru": "Аэропорт Виктория-Фолс"
       },
       "qid": "Q1433189",
       "region": "africa",
@@ -15416,11 +15492,15 @@
       "code": "YTZ",
       "country": "CA",
       "kind": "airport",
+      "manual_names": [
+        "ru"
+      ],
       "names": {
         "de": "Billy Bishop Toronto City Airport",
         "en": "Billy Bishop Toronto City Airport",
         "fr": "aéroport Billy-Bishop de Toronto",
-        "it": "Aeroporto di Toronto-City Billy Bishop"
+        "it": "Aeroporto di Toronto-City Billy Bishop",
+        "ru": "Аэропорт Торонто-Сити имени Билли Бишопа"
       },
       "qid": "Q117708",
       "region": "north_america",
@@ -15757,6 +15837,9 @@
         ],
         "fr": [
           "ZNZ"
+        ],
+        "ru": [
+          "Занзибар"
         ]
       },
       "category": "destination",
@@ -15764,10 +15847,19 @@
       "code": "ZNZ",
       "country": "TZ",
       "kind": "airport",
+      "manual_aliases": [
+        "ru"
+      ],
+      "manual_names": [
+        "it",
+        "ru"
+      ],
       "names": {
         "de": "Flughafen Sansibar",
         "en": "Abeid Amani Karume International Airport",
-        "fr": "aéroport international de Zanzibar"
+        "fr": "aéroport international de Zanzibar",
+        "it": "Aeroporto Internazionale Abeid Amani Karume",
+        "ru": "Международный аэропорт Занзибара имени Абейда Амани Каруме"
       },
       "qid": "Q1393401",
       "region": "africa",
@@ -15800,10 +15892,14 @@
       "code": "ZQN",
       "country": "NZ",
       "kind": "airport",
+      "manual_names": [
+        "it"
+      ],
       "names": {
         "de": "Flughafen Queenstown",
         "en": "Queenstown Airport",
         "fr": "aéroport international de Queenstown",
+        "it": "Aeroporto di Queenstown",
         "ru": "Куинстаун"
       },
       "qid": "Q1204970",
@@ -15870,6 +15966,13 @@
     "license": "CC0 1.0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "licensing_policy": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+    "manual": {
+      "approved_at": "2026-12-05",
+      "approved_by": "project",
+      "content_sha256": "0494408c6247c6d982f61a23a6e2322ef3b602d09b71b3ae185a00faa449a85b",
+      "file": "data/places/manual_names.json",
+      "note": "manually approved names and search aliases of the project; not Wikidata"
+    },
     "name": "Wikidata",
     "regions": "UN M49 macro-regions (Americas split), assigned in selection.json",
     "retrieved_at": "2026-11-30T17:19:00+00:00",

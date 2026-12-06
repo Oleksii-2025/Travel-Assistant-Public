@@ -69,26 +69,34 @@ none
 
 ## Missing translations (fill in manually; no automatic fallback)
 
-- CAG: ru
-- CEB: ru
-- CLJ: ru
-- COR: ru
-- CTG: ru
-- CUZ: it
-- DJE: ru
-- GEO: it
-- GPS: de, ru
-- IGR: ru
-- ISB: it
-- JMK: ru
-- NBE: ru
-- PBM: ru
-- TBU: it
-- USM: it
-- VFA: ru
-- YTZ: ru
-- ZNZ: it, ru
-- ZQN: it
+none
+
+## Manual names and search aliases (data/places/manual_names.json; project-approved, not Wikidata)
+
+- CAG ru: Аэропорт Кальяри-Эльмас
+- CEB ru: Международный аэропорт Мактан-Себу
+- CLJ ru: Международный аэропорт Клуж-Напока
+- COR ru: Международный аэропорт Кордова (Аргентина)
+- CTG ru: Международный аэропорт Картахены имени Рафаэля Нуньеса
+- CUZ it: Aeroporto di Cusco-Alejandro Velasco Astete
+- DJE ru: Международный аэропорт Джерба-Зарзис
+- GEO it: Aeroporto Internazionale Cheddi Jagan
+- GPS de: Flughafen Seymour (Baltra)
+- GPS ru: Аэропорт Балтра (Сеймур)
+- IGR ru: Международный аэропорт Пуэрто-Игуасу
+- ISB it: Aeroporto Internazionale di Islamabad
+- JMK ru: Аэропорт Миконос
+- NBE ru: Международный аэропорт Энфида-Хаммамет
+- PBM ru: Международный аэропорт Парамарибо имени Йохана Адольфа Пенгела
+- TBU it: Aeroporto Internazionale di Fuaʻamotu
+- USM it: Aeroporto di Ko Samui
+- VFA ru: Аэропорт Виктория-Фолс
+- YTZ ru: Аэропорт Торонто-Сити имени Билли Бишопа
+- ZNZ it: Aeroporto Internazionale Abeid Amani Karume
+- ZNZ ru: Международный аэропорт Занзибара имени Абейда Амани Каруме
+- ZQN it: Aeroporto di Queenstown
+- CTG ru search alias: Картахена
+- ZNZ ru search alias: Занзибар
 
 ## Other IATA codes on the same item (not offered as separate places)
 
