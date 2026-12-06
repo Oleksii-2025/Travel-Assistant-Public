@@ -332,6 +332,84 @@ def test_failed_operation_rolls_back(service: UsersService, db: FakeDatabase) ->
     assert service.get(TG_ID).language == "en"  # type: ignore[union-attr]
 
 
+def _fail_set_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(self: InMemoryUserRepository, user: User, settings: dict[str, Any]) -> None:
+        raise RuntimeError("storage failed")
+
+    monkeypatch.setattr(InMemoryUserRepository, "set_settings", fail)
+
+
+def test_update_profile_saves_both_fields_in_one_transaction(
+    service: UsersService, db: FakeDatabase
+) -> None:
+    service.get_or_create(TG_ID, "fr")
+    commits = db.commits
+
+    profile = service.update_profile(
+        TG_ID, language="de", settings=UserSettingsUpdate(home_airport="gva")
+    )
+
+    assert db.commits == commits + 1
+    assert (profile.language, profile.settings.home_airport) == ("de", "GVA")
+    assert db.users[TG_ID].language == "de"
+    assert db.users[TG_ID].settings == {"home_airport": "GVA", "notifications_opt_in": False}
+
+
+def test_update_profile_changes_only_the_given_field(
+    service: UsersService, db: FakeDatabase
+) -> None:
+    service.get_or_create(TG_ID, "fr")
+    service.update_settings(
+        TG_ID, UserSettingsUpdate(home_airport="ZRH", notifications_opt_in=True)
+    )
+
+    only_language = service.update_profile(TG_ID, language="it")
+    assert only_language.language == "it"
+    assert only_language.settings == UserSettings(home_airport="ZRH", notifications_opt_in=True)
+
+    only_airport = service.update_profile(TG_ID, settings=UserSettingsUpdate(home_airport=None))
+    assert only_airport.language == "it"
+    assert only_airport.settings == UserSettings(home_airport=None, notifications_opt_in=True)
+    assert db.users[TG_ID].language == "it"
+
+
+def test_update_profile_rolls_back_the_language_when_settings_fail(
+    service: UsersService, db: FakeDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service.get_or_create(TG_ID, "fr")
+    service.update_settings(TG_ID, UserSettingsUpdate(home_airport="BSL"))
+    commits, rollbacks = db.commits, db.rollbacks
+    _fail_set_settings(monkeypatch)
+
+    with pytest.raises(RuntimeError):
+        service.update_profile(
+            TG_ID, language="de", settings=UserSettingsUpdate(home_airport="GVA")
+        )
+
+    assert (db.commits, db.rollbacks) == (commits, rollbacks + 1)
+    assert db.users[TG_ID].language == "fr"  # set before the failure, then rolled back
+    assert db.users[TG_ID].settings == {"home_airport": "BSL", "notifications_opt_in": False}
+
+
+def test_update_profile_refuses_bad_input_before_the_transaction(
+    service: UsersService, db: FakeDatabase
+) -> None:
+    service.get_or_create(TG_ID, "fr")
+    commits, rollbacks = db.commits, db.rollbacks
+
+    with pytest.raises(UnsupportedLanguageError):
+        service.update_profile(
+            TG_ID, language="xx", settings=UserSettingsUpdate(home_airport="GVA")
+        )
+    with pytest.raises(UserNotFoundError):
+        service.update_profile(999, language="de")
+
+    assert db.commits == commits
+    assert db.rollbacks == rollbacks + 1  # only the unknown user reached the transaction
+    assert db.users[TG_ID].language == "fr"
+    assert db.users[TG_ID].settings == {}
+
+
 def test_profiles_are_detached_and_immutable(service: UsersService) -> None:
     profile, _ = service.get_or_create(TG_ID)
     with pytest.raises(ValidationError):

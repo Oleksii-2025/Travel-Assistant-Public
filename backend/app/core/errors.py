@@ -25,7 +25,27 @@ _HTTP_CODES: dict[int, str] = {
     404: "not_found",
     405: "method_not_allowed",
     429: "rate_limited",
+    503: "service_unavailable",
 }
+
+
+class ApiError(Exception):
+    """An expected error with its own code, in the uniform format (e.g. 403
+    ``user_not_registered``). ``code`` is a fixed identifier, never request data."""
+
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        *,
+        retryable: bool = False,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(code)
+        self.status_code = status_code
+        self.code = code
+        self.retryable = retryable
+        self.headers = headers
 
 
 def error_body(code: str, *, retryable: bool = False) -> dict[str, dict[str, object]]:
@@ -49,6 +69,16 @@ async def _http_exception_handler(request: Request, exc: Exception) -> JSONRespo
     )
 
 
+async def _api_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, ApiError):
+        return await _unhandled_exception_handler(request, exc)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=error_body(exc.code, retryable=exc.retryable),
+        headers=exc.headers,
+    )
+
+
 async def _validation_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, RequestValidationError):
         return await _unhandled_exception_handler(request, exc)
@@ -60,6 +90,7 @@ async def _validation_exception_handler(request: Request, exc: Exception) -> JSO
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(ApiError, _api_error_handler)
     app.add_exception_handler(StarletteHTTPException, _http_exception_handler)
     app.add_exception_handler(RequestValidationError, _validation_exception_handler)
     app.add_exception_handler(Exception, _unhandled_exception_handler)

@@ -4,6 +4,7 @@ import logging
 from collections.abc import Iterator
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from telegram.request import HTTPXRequest
@@ -44,6 +45,21 @@ def _no_telegram_network() -> Iterator[None]:
     """Safety net: no test may ever send a real request to the Telegram Bot API."""
     blocked = AsyncMock(side_effect=AssertionError("network access to Telegram in tests"))
     with patch.object(HTTPXRequest, "do_request", blocked):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _no_real_http() -> Iterator[None]:
+    """Tests of HTTP clients use ``httpx.MockTransport``; ``TestClient`` has its own transport.
+    Only loopback servers started by a test itself (``test_access_log.py``) are allowed."""
+    original = httpx.HTTPTransport.handle_request
+
+    def guarded(self: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+        if request.url.host not in {"127.0.0.1", "localhost", "::1"}:
+            raise AssertionError(f"real network access in tests: {request.url.host}")
+        return original(self, request)
+
+    with patch.object(httpx.HTTPTransport, "handle_request", guarded):
         yield
 
 

@@ -3,10 +3,29 @@
 from fastapi import APIRouter
 
 from app.api import health
+from app.modules.auth.router import router as auth_router
+from app.modules.places.router import router as places_router
+from app.modules.users.router import router as me_router
 
 API_V1_PREFIX = "/api/v1"
+# The ONLY public routes under /api/v1, as exact (HTTP method, path) pairs.
+# Every other method or path under /api/v1 requires a
+# session (SessionAuthMiddleware), whichever router it is registered on —
+# also another method on one of these paths. /health and /ready are outside the prefix.
+PUBLIC_API_V1_ROUTES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("GET", f"{API_V1_PREFIX}/health"),
+        ("GET", f"{API_V1_PREFIX}/ready"),
+        ("POST", f"{API_V1_PREFIX}/auth/telegram"),
+    }
+)
 
 api_v1_router = APIRouter(prefix=API_V1_PREFIX)
 api_v1_router.include_router(health.router)
+# Public: exchanges initData for a session.
+api_v1_router.include_router(auth_router)
+api_v1_router.include_router(places_router)
+# Private: the user's own language and home airport (GET/PATCH /me).
+api_v1_router.include_router(me_router)
 
-__all__ = ["API_V1_PREFIX", "api_v1_router", "health"]
+__all__ = ["API_V1_PREFIX", "PUBLIC_API_V1_ROUTES", "api_v1_router", "health"]

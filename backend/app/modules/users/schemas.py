@@ -1,4 +1,7 @@
-"""Pydantic schemas of the users module. Unknown keys are dropped, so stray data never
+"""Pydantic schemas of the users module.
+
+``UserSettings`` is the single schema of the ``users.settings`` JSONB column, shared by
+the bot and ``/api/v1/me``. Unknown keys are dropped, so stray data never
 reaches the database or the clients.
 """
 

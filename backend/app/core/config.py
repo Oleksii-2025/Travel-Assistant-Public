@@ -16,6 +16,8 @@ while real integrations can never run without their secrets:
 
 from __future__ import annotations
 
+import ipaddress
+import re
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -30,6 +32,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 ENV_FILE = PROJECT_ROOT / ".env"
 
 MIN_SIGNING_KEY_LENGTH = 32
+
+# One https origin for CSP: lower-case host name (labels of letters, digits and hyphens),
+# optional port; no wildcard, path, query or credentials.
+_HTTPS_ORIGIN = re.compile(
+    r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::(?P<port>[0-9]{1,5}))?"
+)
 
 
 class Environment(StrEnum):
@@ -92,6 +100,35 @@ class Settings(BaseSettings):
     # (local runs). The Docker image sets it to the copy baked into the image.
     places_catalog_path: Path | None = None
 
+    # --- Mini App static build ---
+    # Absolute path of the built Mini App (miniapp/dist). Unset -> the backend serves no
+    # frontend (API and health only). The Docker image sets it to its own copy.
+    miniapp_dist_path: Path | None = None
+
+    # --- Security headers ---
+    # CSP starts in report-only mode; "enforce" only by an explicit decision.
+    csp_mode: Literal["report-only", "enforce"] = "report-only"
+    # Who may embed the Mini App in a frame (CSP frame-ancestors): space-separated https
+    # origins (no wildcards, no paths) or 'none'. Telegram Web runs Mini Apps in a frame on
+    # web.telegram.org; the mobile and desktop apps use a top-level webview.
+    csp_frame_ancestors: str = "https://web.telegram.org"
+    # Strict-Transport-Security max-age in seconds; 0 = off (default). Only for a stable
+    # HTTPS domain, never for a temporary tunnel; sent only on https requests.
+    hsts_max_age: int = Field(default=0, ge=0, le=63_072_000)
+
+    # --- Rate limiting ---
+    # In-memory, ONE process only: with several workers/instances each counts separately.
+    rate_limit_enabled: bool = True
+    # Requests per minute (token bucket: this many at once, then one per 60/N seconds).
+    rate_limit_api_per_minute: int = Field(default=120, ge=1, le=100_000)  # per users.id
+    rate_limit_auth_ip_per_minute: int = Field(default=30, ge=1, le=100_000)  # per client IP
+    rate_limit_auth_user_per_minute: int = Field(default=10, ge=1, le=100_000)  # per Telegram ID
+    # Bound on the keys each limiter keeps in memory (least recently used are evicted).
+    rate_limit_max_keys: int = Field(default=10_000, ge=100, le=1_000_000)
+    # Proxies whose X-Forwarded-For is trusted for the client IP: IPs or CIDRs separated
+    # by spaces or commas. Empty (default): the header is ignored, the peer address counts.
+    rate_limit_trusted_proxies: str = ""
+
     # --- Travelpayouts ---
     travelpayouts_api_token: SecretStr | None = None
     travelpayouts_marker: str | None = None
@@ -102,7 +139,7 @@ class Settings(BaseSettings):
 
     # --- Session / initData windows (seconds) ---
     session_ttl: int = Field(default=43_200, gt=0)
-    initdata_max_age: int = Field(default=86_400, gt=0)
+    initdata_max_age: int = Field(default=3_600, gt=0)
 
     # --- Database (may contain a password, hence SecretStr) ---
     database_url: SecretStr | None = None
@@ -135,7 +172,36 @@ class Settings(BaseSettings):
             raise ValueError("must not contain a query string or fragment")
         return value
 
-    @field_validator("places_catalog_path")
+    @field_validator("csp_frame_ancestors")
+    @classmethod
+    def _validate_frame_ancestors(cls, value: str) -> str:
+        # Messages never echo the value.
+        sources = value.replace(",", " ").split()
+        if not sources or sources == ["'none'"]:
+            return "'none'"
+        for source in sources:
+            match = _HTTPS_ORIGIN.fullmatch(source)
+            port = match["port"] if match else None
+            if match is None or (port is not None and not 0 < int(port) <= 65535):
+                raise ValueError(
+                    "must be 'none' or lower-case https origins (no wildcard, path or"
+                    " query), separated by spaces"
+                )
+        return " ".join(dict.fromkeys(sources))
+
+    @field_validator("rate_limit_trusted_proxies")
+    @classmethod
+    def _validate_trusted_proxies(cls, value: str) -> str:
+        # Messages never echo the value.
+        items = value.replace(",", " ").split()
+        for item in items:
+            try:
+                ipaddress.ip_network(item, strict=False)
+            except ValueError:
+                raise ValueError("must be IP addresses or CIDR networks") from None
+        return " ".join(items)
+
+    @field_validator("places_catalog_path", "miniapp_dist_path")
     @classmethod
     def _validate_places_catalog_path(cls, value: Path | None) -> Path | None:
         # Absolute only: a relative path would depend on the working directory.

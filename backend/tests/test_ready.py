@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -51,7 +53,7 @@ def test_ready_ok_when_database_answers(settings: Settings, path: str) -> None:
         response = client.get(path)
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "checks": {"database": "ok"}}
+    assert response.json() == {"status": "ok", "checks": {"database": "ok", "places": "ok"}}
     assert response.headers["cache-control"] == "no-store"
     assert database.calls == [settings.ready_check_timeout]
 
@@ -65,7 +67,10 @@ def test_ready_503_when_database_fails_without_leaking(
         response = client.get(path)
 
     assert response.status_code == 503
-    assert response.json() == {"status": "unavailable", "checks": {"database": "unavailable"}}
+    assert response.json() == {
+        "status": "unavailable",
+        "checks": {"database": "unavailable", "places": "ok"},
+    }
     _assert_no_leak(response.text)
     # The log names the failure class only, never the driver message.
     assert "ConnectionRefusedError" in caplog.text
@@ -96,7 +101,65 @@ def test_ready_503_when_database_not_configured() -> None:
         response = client.get("/ready")
 
     assert response.status_code == 503
-    assert response.json() == {"status": "unavailable", "checks": {"database": "not_configured"}}
+    assert response.json() == {
+        "status": "unavailable",
+        "checks": {"database": "not_configured", "places": "ok"},
+    }
+
+
+def _settings_with_catalog(path: Path) -> Settings:
+    return load_settings(
+        _env_file=None, app_env="test", places_catalog_path=str(path), **FAKE_SECRETS
+    )
+
+
+@pytest.mark.parametrize("path", READY_PATHS)
+def test_ready_ok_with_the_real_catalog_loaded(settings: Settings, path: str) -> None:
+    app = create_app(settings, database=FakeDatabase())
+    with TestClient(app) as client:
+        response = client.get(path)
+
+    assert app.state.places is not None
+    assert response.status_code == 200
+    assert response.json()["checks"] == {"database": "ok", "places": "ok"}
+
+
+@pytest.mark.parametrize(
+    "content",
+    [None, b"", b"{broken", b"\xff\xfe", json.dumps({"schema_version": 4}).encode()],
+    ids=["missing", "empty", "broken-json", "not-utf8", "invalid-catalog"],
+)
+@pytest.mark.parametrize("path", READY_PATHS)
+def test_ready_503_when_the_catalog_is_missing_or_corrupted(
+    tmp_path: Path, path: str, content: bytes | None
+) -> None:
+    catalog = tmp_path / "places.json"
+    if content is not None:
+        catalog.write_bytes(content)
+    database = FakeDatabase()
+    with _client(_settings_with_catalog(catalog), database) as client:
+        response = client.get(path)
+        health = client.get(path.replace("ready", "health"))
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "status": "unavailable",
+        "checks": {"database": "ok", "places": "unavailable"},
+    }
+    assert response.headers["cache-control"] == "no-store"
+    assert str(tmp_path) not in response.text
+    assert len(database.calls) == 1  # the database is still checked
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+
+
+def test_ready_reports_both_failures(tmp_path: Path) -> None:
+    database = FakeDatabase(error=ConnectionRefusedError("down"))
+    with _client(_settings_with_catalog(tmp_path / "missing.json"), database) as client:
+        response = client.get("/ready")
+
+    assert response.status_code == 503
+    assert response.json()["checks"] == {"database": "unavailable", "places": "unavailable"}
 
 
 def test_health_does_not_depend_on_database(settings: Settings) -> None:

@@ -1,5 +1,11 @@
-"""Service endpoints. ``/health`` — liveness: the process is up. Reports only status and
-version. ``/ready`` — readiness:
+"""Service endpoints.
+
+* ``/health`` — liveness: the process is up. Reports only status and version.
+* ``/ready``  — readiness: PostgreSQL answers within ``READY_CHECK_TIMEOUT`` and the
+  places catalog is loaded (project decision: it is needed for the main search
+  scenario; it is loaded once at start-up, so ``unavailable`` lasts until a restart with
+  a valid file). The response names the checks and their states only; failure reasons
+  (exception class, timeout) go to the server log, never the URL, host or exception text.
 """
 
 from __future__ import annotations
@@ -29,6 +35,7 @@ class HealthResponse(BaseModel):
 
 class ReadyChecks(BaseModel):
     database: CheckState
+    places: Literal["ok", "unavailable"]
 
 
 class ReadyResponse(BaseModel):
@@ -50,13 +57,18 @@ async def ready(request: Request) -> JSONResponse:
     settings: Settings = request.app.state.settings
     database: DatabaseProbe | None = request.app.state.database
     state = await _check_database(database, settings.ready_check_timeout)
+    # Set by create_app: the loaded PlacesService, or None if the catalog failed to load.
+    places: Literal["ok", "unavailable"] = (
+        "ok" if getattr(request.app.state, "places", None) is not None else "unavailable"
+    )
+    ready = state == "ok" and places == "ok"
 
     body = ReadyResponse(
-        status="ok" if state == "ok" else "unavailable",
-        checks=ReadyChecks(database=state),
+        status="ok" if ready else "unavailable",
+        checks=ReadyChecks(database=state, places=places),
     )
     return JSONResponse(
-        status_code=200 if state == "ok" else 503,
+        status_code=200 if ready else 503,
         content=body.model_dump(),
         headers={"Cache-Control": "no-store"},
     )

@@ -66,6 +66,30 @@ def test_development_defaults_need_no_secrets() -> None:
         assert getattr(settings, name) is None
 
 
+def test_session_and_initdata_windows_follow_the_project_decision() -> None:
+    # InitData at most one hour old; the session TTL unchanged.
+    settings = load_settings(_env_file=None)
+
+    assert settings.initdata_max_age == 3600
+    assert settings.session_ttl == 43_200
+
+
+def test_env_example_matches_the_window_defaults() -> None:
+    lines = (ENV_FILE.parent / ".env.example").read_text(encoding="utf-8").splitlines()
+    values = dict(line.split("=", 1) for line in lines if "=" in line and line[0] != "#")
+
+    assert values["INITDATA_MAX_AGE"] == "3600"
+    assert values["SESSION_TTL"] == "43200"
+
+
+@pytest.mark.parametrize("bad_value", [0, -1])
+def test_initdata_max_age_must_be_positive(bad_value: int) -> None:
+    with pytest.raises(ConfigurationError) as excinfo:
+        load_settings(_env_file=None, initdata_max_age=bad_value)
+
+    assert "INITDATA_MAX_AGE" in str(excinfo.value)
+
+
 def test_empty_env_value_means_not_set(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
 

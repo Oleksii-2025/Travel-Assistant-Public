@@ -105,7 +105,10 @@ def test_ready_endpoint_times_out_on_hung_server(
         elapsed = time.monotonic() - started
 
     assert response.status_code == 503
-    assert response.json() == {"status": "unavailable", "checks": {"database": "unavailable"}}
+    assert response.json() == {
+        "status": "unavailable",
+        "checks": {"database": "unavailable", "places": "ok"},
+    }
     assert elapsed < 3.0
     assert "did not answer" in caplog.text
     for text in (response.text, caplog.text):

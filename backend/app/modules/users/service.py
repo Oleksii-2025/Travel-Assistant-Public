@@ -25,7 +25,7 @@ from app.modules.i18n.languages import (
     normalize_language_code,
 )
 from app.modules.users.models import User
-from app.modules.users.repository import UnitOfWork, sql_unit_of_work
+from app.modules.users.repository import UnitOfWork, UserRepositoryPort, sql_unit_of_work
 from app.modules.users.schemas import (
     TelegramUserId,
     UserProfile,
@@ -89,13 +89,27 @@ class UsersService:
             return _profile(user), created
 
     def set_language(self, telegram_user_id: int, language: str) -> UserProfile:
+        return self.update_profile(telegram_user_id, language=language)
+
+    def update_profile(
+        self,
+        telegram_user_id: int,
+        *,
+        language: str | None = None,
+        settings: UserSettingsUpdate | None = None,
+    ) -> UserProfile:
+        """Change the language and/or settings in ONE transaction (``/api/v1/me``). ``None`` leaves
+        that part unchanged. Either everything is saved or, if any step fails, nothing is:
+        the unit of work rolls the whole transaction back."""
         tid = _validate_id(telegram_user_id)
-        if not is_supported(language):
+        if language is not None and not is_supported(language):
             raise UnsupportedLanguageError("language is not supported")
         with self._uow() as repo:
             user = _require(repo.get_by_telegram_id(tid))
-            if user.language != language:
-                repo.set_language(user, language)
+            if language is not None:
+                _apply_language(repo, user, language)
+            if settings is not None:
+                _apply_settings(repo, user, settings)
             return _profile(user)
 
     def touch(self, telegram_user_id: int) -> bool:
@@ -125,12 +139,7 @@ class UsersService:
     def update_settings(self, telegram_user_id: int, update: UserSettingsUpdate) -> UserSettings:
         tid = _validate_id(telegram_user_id)
         with self._uow() as repo:
-            user = _require(repo.get_by_telegram_id(tid))
-            current = _settings(user)
-            new = update.apply_to(current)
-            if new != current or user.settings != _stored(new):
-                repo.set_settings(user, _stored(new))
-            return new
+            return _apply_settings(repo, _require(repo.get_by_telegram_id(tid)), update)
 
 
 def _validate_id(telegram_user_id: int) -> int:
@@ -144,6 +153,21 @@ def _require(user: User | None) -> User:
     if user is None:
         raise UserNotFoundError("user not found")
     return user
+
+
+def _apply_language(repo: UserRepositoryPort, user: User, language: str) -> None:
+    if user.language != language:
+        repo.set_language(user, language)
+
+
+def _apply_settings(
+    repo: UserRepositoryPort, user: User, update: UserSettingsUpdate
+) -> UserSettings:
+    current = _settings(user)
+    new = update.apply_to(current)
+    if new != current or user.settings != _stored(new):
+        repo.set_settings(user, _stored(new))
+    return new
 
 
 def _settings(user: User) -> UserSettings:

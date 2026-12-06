@@ -1,0 +1,162 @@
+"""``GET`` and ``PATCH /api/v1/me``: the Mini App user's own settings.
+
+Private: ``SessionAuthMiddleware`` requires a valid session before routing;
+the endpoints get the user through ``SessionUser``. Only what the plan allows is read or
+changed: the interface language (``users.language``) and the
+home airport (``users.settings.home_airport``). Nothing else about the user is returned
+or stored; notification consent stays with the bot.
+
+The home airport must be an airport offered by the places catalog (``PlacesService.get``,
+kind ``airport``); a city code, an unknown or an unavailable code is refused with 422.
+All checks run before anything is written, and the changes are saved in one transaction
+(``UsersService.update_profile``): a failure leaves both fields unchanged. Values are
+never logged.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Annotated
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.core.errors import ApiError, error_body
+from app.modules.auth.dependencies import SessionUser
+from app.modules.i18n.languages import Language
+from app.modules.places.models import PlaceKind
+from app.modules.places.router import PlaceItem, place_item
+from app.modules.places.service import PlacesService
+from app.modules.users.schemas import UserProfile, UserSettingsUpdate
+from app.modules.users.service import UserNotFoundError, UsersService
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/me", tags=["me"])
+
+NO_STORE = {"Cache-Control": "no-store"}
+
+IataAirport = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z]{3}$")
+]
+
+
+class MeResponse(BaseModel):
+    language: Language
+    home_airport: str | None
+    # The airport localized in ``language``; null when unset or the catalog is unavailable.
+    home_airport_place: PlaceItem | None
+
+
+class MeUpdate(BaseModel):
+    """Partial update: only fields present in the body change; ``home_airport: null``
+    clears the airport. At least one field is required; unknown fields are refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    language: Language | None = None
+    home_airport: IataAirport | None = Field(default=None)
+
+
+def _unavailable() -> ApiError:
+    return ApiError(503, "service_unavailable", retryable=True)
+
+
+def _invalid(*fields: str) -> JSONResponse:
+    """The same 422 shape as request validation errors (field names only, no values)."""
+    body = error_body("validation_error")
+    body["error"]["fields"] = sorted(fields)
+    return JSONResponse(status_code=422, content=body, headers=NO_STORE)
+
+
+def _response(profile: UserProfile, places: PlacesService | None) -> JSONResponse:
+    code = profile.settings.home_airport
+    place = places.get(code, profile.language) if (code and places is not None) else None
+    body = MeResponse(
+        language=profile.language,
+        home_airport=code,
+        home_airport_place=place_item(place) if place is not None else None,
+    )
+    return JSONResponse(content=body.model_dump(), headers=NO_STORE)
+
+
+def _users(request: Request) -> UsersService:
+    users: UsersService | None = getattr(request.app.state, "users", None)
+    if users is None:
+        raise _unavailable()
+    return users
+
+
+def _profile(users: UsersService, telegram_user_id: int) -> UserProfile:
+    failure: str | None = None
+    profile: UserProfile | None = None
+    try:
+        profile = users.get(telegram_user_id)
+    except SQLAlchemyError as exc:
+        failure = type(exc).__name__
+    if failure is not None:
+        logger.warning("GET /api/v1/me: user lookup failed (%s)", failure)
+        raise _unavailable()
+    if profile is None:  # deleted between the session check and this request
+        raise ApiError(401, "unauthorized", headers={"WWW-Authenticate": "Bearer"})
+    return profile
+
+
+@router.get(
+    "",
+    response_model=MeResponse,
+    responses={401: {"description": "No valid session"}, 503: {"description": "Unavailable"}},
+)
+def get_me(request: Request, user: SessionUser) -> JSONResponse:
+    profile = _profile(_users(request), user.telegram_user_id)
+    return _response(profile, request.app.state.places)
+
+
+@router.patch(
+    "",
+    response_model=MeResponse,
+    responses={
+        401: {"description": "No valid session"},
+        422: {"description": "Invalid values or unknown airport (field names only)"},
+        503: {"description": "Database or places catalog unavailable"},
+    },
+)
+def update_me(request: Request, user: SessionUser, update: MeUpdate) -> JSONResponse:
+    fields = update.model_fields_set
+    if not fields:
+        return _invalid("body")
+    if "language" in fields and update.language is None:
+        return _invalid("body.language")  # the language cannot be cleared
+
+    places: PlacesService | None = request.app.state.places
+    airport = update.home_airport
+    if "home_airport" in fields and airport is not None:
+        if places is None:
+            raise _unavailable()
+        place = places.get(airport, user.language)
+        if place is None or place.kind is not PlaceKind.AIRPORT:
+            return _invalid("body.home_airport")
+
+    users = _users(request)
+    failure: str | None = None
+    profile: UserProfile | None
+    try:
+        # One transaction: the language and the airport are saved together or not at all.
+        profile = users.update_profile(
+            user.telegram_user_id,
+            language=update.language if "language" in fields else None,
+            settings=UserSettingsUpdate(home_airport=airport) if "home_airport" in fields else None,
+        )
+    except SQLAlchemyError as exc:
+        failure = type(exc).__name__
+        profile = None
+    except UserNotFoundError:
+        profile = None
+    if failure is not None:
+        logger.warning("PATCH /api/v1/me: update failed (%s)", failure)
+        raise _unavailable()
+    if profile is None:
+        raise ApiError(401, "unauthorized", headers={"WWW-Authenticate": "Bearer"})
+    return _response(profile, places)

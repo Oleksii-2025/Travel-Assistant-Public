@@ -1,3 +1,6 @@
+"""Logging setup: masking of configured secret values, and no query strings in the
+uvicorn access log (search text such as ``/api/v1/places?q=…`` must not be logged)."""
+
 from __future__ import annotations
 
 import logging
@@ -10,6 +13,43 @@ _HANDLER_NAME = "travel_assistant"
 _SERVER_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 # HTTP client libraries log full request URLs at INFO; keep them quiet by default.
 _QUIET_LOGGERS = ("httpx", "httpcore")
+_ACCESS_LOGGER = "uvicorn.access"
+QUERY_MARK = "?…"  # replaces the query string, so a request with a query stays visible
+
+
+class AccessLogQueryFilter(logging.Filter):
+    """Drops the query string from uvicorn access log records.
+
+    uvicorn (h11 and httptools protocols) logs
+    ``'%s - "%s %s HTTP/%s" %d'`` with ``(client_addr, method, path_with_query,
+    http_version, status)``; its AccessFormatter unpacks the same tuple. Only the third
+    element changes: ``/api/v1/places?q=Genf`` becomes ``/api/v1/places?…``. Installed on
+    the ``uvicorn.access`` logger itself, so it runs before any handler, whatever logging
+    configuration uvicorn was started with (local run or the Docker image).
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            path, separator, _query = args[2].partition("?")
+            if separator:
+                record.args = (*args[:2], path + QUERY_MARK, *args[3:])
+        elif isinstance(record.msg, str) and "?" in record.msg and record.args is None:
+            # An already formatted message (e.g. after masking): cut it the same way.
+            record.msg = _strip_query_in_text(record.msg)
+        return True
+
+
+def _strip_query_in_text(text: str) -> str:
+    """``… "GET /p?q=x HTTP/1.1" 200`` → ``… "GET /p?… HTTP/1.1" 200``."""
+    head, quote, rest = text.partition('"')
+    if not quote:
+        return text
+    request_line, closing, tail = rest.partition('"')
+    parts = request_line.split(" ")
+    if len(parts) == 3 and "?" in parts[1]:
+        parts[1] = parts[1].split("?", 1)[0] + QUERY_MARK
+    return f"{head}{quote}{' '.join(parts)}{closing}{tail}"
 
 
 class SecretMaskingFilter(logging.Filter):
@@ -91,8 +131,14 @@ def configure_logging(level: str, secrets: Iterable[str]) -> None:
 
     for name in _SERVER_LOGGERS:
         server_logger = logging.getLogger(name)
-        for old in [f for f in server_logger.filters if isinstance(f, SecretMaskingFilter)]:
+        for old in [
+            f
+            for f in server_logger.filters
+            if isinstance(f, SecretMaskingFilter | AccessLogQueryFilter)
+        ]:
             server_logger.removeFilter(old)
+        if name == _ACCESS_LOGGER:
+            server_logger.addFilter(AccessLogQueryFilter())  # before masking: runs first
         server_logger.addFilter(masking)
 
     for name in _QUIET_LOGGERS:

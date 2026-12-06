@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.core.config import get_settings, load_settings
 from app.db import Database
@@ -58,6 +58,32 @@ def test_service_round_trip(database: Database) -> None:
     assert service.get_settings(1_000_000_001) == UserSettings(home_airport="ZRH")
     assert service.delete(1_000_000_001) is True
     assert service.get(1_000_000_001) is None
+
+
+def test_update_profile_is_one_transaction(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = UsersService.from_database(database, load_settings(_env_file=None))
+    service.get_or_create(1_000_000_003, "fr")
+
+    profile = service.update_profile(
+        1_000_000_003, language="de", settings=UserSettingsUpdate(home_airport="GVA")
+    )
+    assert (profile.language, profile.settings.home_airport) == ("de", "GVA")
+
+    def fail(self: UserRepository, user: object, settings: object) -> None:
+        raise OperationalError("UPDATE users", {}, Exception("db down"))
+
+    monkeypatch.setattr(UserRepository, "set_settings", fail)
+    with pytest.raises(OperationalError):
+        service.update_profile(
+            1_000_000_003, language="it", settings=UserSettingsUpdate(home_airport="ZRH")
+        )
+
+    stored = service.get(1_000_000_003)
+    assert stored is not None
+    assert (stored.language, stored.settings.home_airport) == ("de", "GVA")  # the language
+    # was flushed before the failure, and rolled back with the rest of the transaction
 
 
 def test_check_constraint_rejects_unsupported_language(database: Database) -> None:

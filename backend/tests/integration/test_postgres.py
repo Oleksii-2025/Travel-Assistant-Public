@@ -62,4 +62,4 @@ def test_ready_ok_with_real_database(migrated: str) -> None:
     with TestClient(create_app(settings)) as client:
         response = client.get("/ready")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "checks": {"database": "ok"}}
+    assert response.json() == {"status": "ok", "checks": {"database": "ok", "places": "ok"}}

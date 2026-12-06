@@ -6,25 +6,51 @@ Run locally from the ``backend`` directory:
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import time
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from app import __version__
-from app.api import api_v1_router, health
+from app.api import API_V1_PREFIX, PUBLIC_API_V1_ROUTES, api_v1_router, health
+from app.api.miniapp import load_miniapp
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.ratelimit import RateLimits
+from app.core.security_headers import install_security_headers
 from app.db.session import Database, DatabaseProbe
+from app.modules.auth.middleware import SessionAuthMiddleware
+from app.modules.auth.router import UserLookup, miniapp_auth_from_settings
+from app.modules.places.router import load_places
+from app.modules.places.service import PlacesService
+from app.modules.users.service import UsersService
 
 
-def create_app(settings: Settings | None = None, database: DatabaseProbe | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    database: DatabaseProbe | None = None,
+    *,
+    users: UserLookup | None = None,
+    clock: Callable[[], float] | None = None,
+    places: PlacesService | None = None,
+    rate_limits: RateLimits | None = None,
+) -> FastAPI:
     """Build the app.
 
     ``database`` lets tests inject a fake. Otherwise an engine is created when
     ``DATABASE_URL`` is set; creating it opens no connection, so the app also
     starts while PostgreSQL is down (``/ready`` then answers 503).
+
+    ``users`` (user lookup for Mini App auth) and ``clock`` (Unix time) let tests inject
+    fakes. By default users come from ``UsersService`` over the real database; without
+    one, and without Mini App auth settings, the app still starts and
+    ``POST /api/v1/auth/telegram`` answers 503.
+
+    ``places`` lets tests inject a service; by default the local catalog is loaded once
+    here (``PLACES_CATALOG_PATH``). If it is missing or invalid the app still starts and
+    ``GET /api/v1/places`` answers 503.
     """
     if settings is None:
         settings = get_settings()
@@ -34,6 +60,10 @@ def create_app(settings: Settings | None = None, database: DatabaseProbe | None 
     if database is None and settings.database_url is not None:
         owned_database = Database.from_settings(settings)
         database = owned_database
+    if users is None and isinstance(database, Database):
+        users = UsersService.from_database(database, settings)
+    if places is None:
+        places = load_places(settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -55,11 +85,35 @@ def create_app(settings: Settings | None = None, database: DatabaseProbe | None 
     )
     app.state.settings = settings
     app.state.database = database
+    app.state.users = users
+    app.state.miniapp_auth = miniapp_auth_from_settings(settings)
+    app.state.clock = clock if clock is not None else time.time
+    app.state.places = places
+    # In-memory, per process; tests may inject limiters with their own clock.
+    app.state.rate_limits = (
+        rate_limits if rate_limits is not None else RateLimits.from_settings(settings)
+    )
 
     register_exception_handlers(app)
+    # Private by default: every /api/v1 request outside the (method, path) pairs of
+    # PUBLIC_API_V1_ROUTES needs a valid session, checked before routing.
+    #
+    app.add_middleware(
+        SessionAuthMiddleware, prefix=API_V1_PREFIX, public_routes=PUBLIC_API_V1_ROUTES
+    )
 
     # No CORS middleware: the Mini App will be served from the same origin.
     #
     app.include_router(health.router)
     app.include_router(api_v1_router)
+
+    # The built Mini App (MINIAPP_DIST_PATH), same origin as the API. It is
+    # the router's "no route matched" handler, so every route above keeps priority and
+    # 405 answers stay as they are; unset -> unchanged behaviour (uniform 404).
+    site = load_miniapp(settings, app.router.default)
+    if site is not None:
+        app.router.default = site
+    app.state.miniapp = site
+
+    install_security_headers(app, settings)
     return app
