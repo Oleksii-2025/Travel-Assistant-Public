@@ -24,7 +24,7 @@ import pytest
 from telegram import InlineKeyboardMarkup, Update, User
 from telegram.ext import ConversationHandler, ExtBot
 
-from app.bot import callbacks
+from app.bot import callbacks, search_drafts
 from app.bot.application import build_application, quiet_library_loggers
 from app.bot.handlers import SEARCH_GROUP
 from app.bot.handlers import search as search_module
@@ -34,7 +34,15 @@ from app.core.logging import SecretMaskingFilter
 from app.modules.i18n import SUPPORTED_LANGUAGES, Translator, load_catalog
 from app.modules.users import UsersService
 from tests.fakes import FAKE_SECRETS
-from tests.test_bot_menu import BOT_USER, TOKEN, USER_ID, USER_NAME, Bot, Telegram
+from tests.test_bot_menu import (
+    BOT_USER,
+    TOKEN,
+    USER_ID,
+    USER_NAME,
+    Bot,
+    Telegram,
+    expected_help,
+)
 from tests.test_users import Clock, FakeDatabase
 
 MINIAPP_URL = "https://miniapp.example.test/app"
@@ -110,7 +118,7 @@ class SearchBot(Bot):
                 if callable(step):
                     step()
                     continue
-                update = Update.de_json(step, self.application.bot)
+                update = Update.de_json(self._press_current(step), self.application.bot)
                 await self.application.process_update(update)
             if after is not None:
                 result = after()
@@ -139,7 +147,8 @@ class SearchBot(Bot):
         return handler
 
     def draft(self) -> object:
-        return self.application.user_data.get(USER_ID, {}).get(search_module.DRAFT_KEY)
+        store = self.application.bot_data.get(search_drafts.SEARCH_DRAFTS_KEY, {})
+        return store.get(USER_ID)
 
     def all_texts(self) -> list[str]:
         return self.telegram.sent_texts() + self.telegram.edited_texts()
@@ -148,12 +157,64 @@ class SearchBot(Bot):
         return _last_call(self.telegram).kwargs["text"]
 
     def last_buttons(self) -> list[tuple[str, str | None]]:
+        """Buttons of the last message, with the keyboard version removed from the data
+        (``search:ap.ZRH-1a2b3c4d`` -> ``search:ap.ZRH``); see ``last_raw_buttons``."""
+        return [(text, _unversioned(data)) for text, data in self.last_raw_buttons()]
+
+    def last_raw_buttons(self) -> list[tuple[str, str | None]]:
         markup = _last_call(self.telegram).kwargs.get("reply_markup")
         assert isinstance(markup, InlineKeyboardMarkup)
         return [(b.text, b.callback_data) for row in markup.inline_keyboard for b in row]
 
+    def current_data(self, unversioned: str) -> str:
+        """The exact callback data of a button of the keyboard shown last (e.g. to press
+        it again later, as an outdated button)."""
+        data = _current_button(unversioned)
+        assert data is not None, f"no {unversioned} button in the last keyboard"
+        return data
+
+    def forged(self, unversioned: str) -> str:
+        """``unversioned`` with the current keyboard version: a forged button that passes
+        the version check, to test the checks behind it (e.g. offered codes)."""
+        draft = self.draft()
+        assert isinstance(draft, search_module.SearchDraft) and draft.version
+        return f"{unversioned}-{draft.version}"
+
+    def _press_current(self, step: dict[str, Any]) -> dict[str, Any]:
+        """A user presses buttons they see: ``bot.press(S("back"))`` means the Back button
+        of the keyboard shown last, i.e. ``search:back-<its version>``. Data that matches
+        no button there (forged, outdated, a button of another step) is sent unchanged,
+        so it still has no current version and is refused like before."""
+        query = step.get("callback_query")
+        data = query.get("data") if isinstance(query, dict) else None
+        if not isinstance(data, str) or _VERSION_SUFFIX.search(data):
+            return step
+        current = _current_button(data)
+        if current is None:
+            return step
+        return {**step, "callback_query": {**query, "data": current}}
+
 
 _ORDER: list[AsyncMock] = []
+_MARKUPS: list[object] = []  # reply_markup of every send/edit, in order
+_VERSION_SUFFIX = re.compile(r"-[0-9a-f]{8}$")
+
+
+def _unversioned(data: str | None) -> str | None:
+    return _VERSION_SUFFIX.sub("", data) if data is not None else None
+
+
+def _current_button(unversioned: str) -> str | None:
+    """The versioned data of ``unversioned`` in the last keyboard shown, if there."""
+    markup = next((m for m in reversed(_MARKUPS) if isinstance(m, InlineKeyboardMarkup)), None)
+    if markup is None:
+        return None
+    for row in markup.inline_keyboard:
+        for button in row:
+            data = button.callback_data
+            if isinstance(data, str) and _unversioned(data) == unversioned and data != unversioned:
+                return data
+    return None
 
 
 def _last_call(telegram: Telegram) -> Any:
@@ -185,10 +246,12 @@ def make_search_bot(
     application = build_application(services)
     telegram = Telegram(AsyncMock(), AsyncMock(), AsyncMock())
     _ORDER.clear()
+    _MARKUPS.clear()
 
     def recording(mock: AsyncMock) -> AsyncMock:
         async def call(*args: object, **kwargs: object) -> None:
             _ORDER.append(mock)
+            _MARKUPS.append(kwargs.get("reply_markup"))
 
         mock.side_effect = call
         return mock
@@ -277,10 +340,7 @@ def test_without_places_service_search_is_honestly_unavailable() -> None:
         bot.run_steps(*_start(bot), bot.message("Paris"))
 
         texts = bot.telegram.sent_texts()
-        expected = "\n".join(
-            [bot.t.t("search.not_available", "en"), bot.t.t("search.open_miniapp_hint", "en")]
-        )
-        assert texts[1] == expected
+        assert texts[1] == bot.t.t("search.not_available", "en")
         assert texts[2] == bot.t.t("menu.title", "en")  # plain text: no dialog is open
         assert bot.draft() is None
 
@@ -329,16 +389,20 @@ def test_one_way_from_switzerland_until_honest_no_results(places: FakePlaces) ->
         )
         assert [d for _, d in bot.last_buttons()] == [
             "search:confirm",
-            "search:edit",
+            "search:ed.dir",
+            "search:ed.ap",
+            "search:ed.pl",
+            "search:ed.trip",
+            "search:ed.dep",  # one way: no return date to change
             "search:cancel",
         ]
         assert bot.draft() is not None
 
         bot.run_steps(bot.press(S("confirm")))
 
-        assert bot.last_text() == "\n".join(
-            [bot.t.t("search.results_unavailable", "en"), bot.t.t("search.open_miniapp_hint", "en")]
-        )
+        # No hint to open the Mini App (not built yet), even with MINIAPP_URL set.
+        assert bot.last_text() == bot.t.t("search.results_unavailable", "en")
+        assert all(data is not None for _, data in bot.last_buttons())  # no web_app button
         assert bot.draft() is None  # dialog data removed
         assert not bot.conversation.timeout_jobs  # no time-out job left
         assert not any(_price_like(text) for text in bot.all_texts())
@@ -352,6 +416,7 @@ def test_airport_buttons_come_from_places(bot: SearchBot, places: FakePlaces) ->
         ("Zurich (ZRH)", "search:ap.ZRH"),
         ("Geneva (GVA)", "search:ap.GVA"),
         ("Basel (BSL)", "search:ap.BSL"),
+        ("Back", "search:back"),
         ("Cancel", "search:cancel"),
     ]
     assert ("swiss_airports", "", "en") in places.calls
@@ -365,7 +430,12 @@ def test_return_trip_to_switzerland_with_a_choice_of_places(bot: SearchBot) -> N
         bot.message("  Paris "),
     )
     assert bot.last_text() == bot.t.t("search.choose_place", "fr")
-    assert [d for _, d in bot.last_buttons()] == ["search:pl.CDG", "search:pl.ORY", "search:cancel"]
+    assert [d for _, d in bot.last_buttons()] == [
+        "search:pl.CDG",
+        "search:pl.ORY",
+        "search:back",
+        "search:cancel",
+    ]
 
     bot.run_steps(
         bot.press(S("pl.ORY")),
@@ -459,9 +529,13 @@ def test_place_code_not_offered_is_never_accepted(bot: SearchBot, places: FakePl
     """A forged button (a code the dialog did not offer) is not even looked up."""
     bot.run_steps(*_start(bot), bot.press(S("from")), bot.press(S("ap.ZRH")))
     places.calls.clear()
-    bot.run_steps(bot.press(S("pl.LHR")), bot.press(S("pl.XXX")))
+    # With the current version, so that the offered-code check itself is tested.
+    bot.run_steps(bot.press(bot.forged(S("pl.LHR"))))
+    bot.run_steps(bot.press(bot.forged(S("pl.XXX"))))
 
-    assert [c for c in places.calls if c[0] == "get"] == []
+    # The forged codes are never looked up (rendering the step may look up the
+    # quick-choice cities; FakePlaces knows none of them).
+    assert [c for c in places.calls if c[0] == "get" and c[1] in ("LHR", "XXX")] == []
     assert bot.draft().other_place is None  # type: ignore[union-attr]
     assert bot.last_text().startswith(bot.t.t("errors.unknown_place", "en"))
 
@@ -491,10 +565,24 @@ def test_malformed_codes_from_places_are_ignored(bot: SearchBot, places: FakePla
 
 @pytest.mark.parametrize("data", ["ap.JFK", "ap.LHR"])
 def test_airport_not_offered_by_places_is_rejected(bot: SearchBot, data: str) -> None:
-    bot.run_steps(*_start(bot), bot.press(S("from")), bot.press(S(data)))
+    bot.run_steps(*_start(bot), bot.press(S("from")))
+    bot.run_steps(bot.press(bot.forged(S(data))))  # current version, code not offered
 
     assert bot.draft().swiss_airport is None  # type: ignore[union-attr]
     assert bot.last_text().startswith(bot.t.t("errors.unknown_place", "en"))
+
+
+@pytest.mark.parametrize("data", ["ap.JFK", "ap.LHR"])
+def test_airport_not_offered_without_the_current_version_is_outdated(
+    bot: SearchBot, data: str
+) -> None:
+    bot.run_steps(*_start(bot), bot.press(S("from")))
+    sent = len(bot.all_texts())
+    bot.run_steps(bot.press(S(data)))
+
+    assert bot.draft().swiss_airport is None  # type: ignore[union-attr]
+    assert bot.telegram.answers()[-1] == bot.t.t("errors.unknown_action", "en")
+    assert len(bot.all_texts()) == sent
 
 
 @pytest.mark.parametrize(
@@ -625,12 +713,15 @@ def test_button_of_an_earlier_step_changes_nothing(bot: SearchBot) -> None:
     assert bot.conversation.timeout_jobs  # still open, time-out restarted
 
 
-def test_edit_starts_over_with_empty_values(bot: SearchBot) -> None:
-    bot.run_steps(*_one_way_until_summary(bot), bot.press(S("edit")))
+def test_the_old_edit_all_button_is_gone(bot: SearchBot) -> None:
+    # "search:edit" restarted the dialog with empty values; it is replaced by targeted
+    # editing (tests/test_bot_search_navigation.py). An old button changes nothing.
+    bot.run_steps(*_one_way_until_summary(bot))
+    before = bot.draft()
+    bot.run_steps(bot.press("search:edit"))
 
-    assert bot.last_text() == bot.t.t("search.direction_prompt", "en")
-    draft = bot.draft()
-    assert draft == search_module.SearchDraft(language="en")
+    assert bot.draft() == before
+    assert bot.telegram.answers()[-1] == bot.t.t("errors.unknown_action", "en")
 
 
 @pytest.mark.parametrize(
@@ -727,7 +818,7 @@ def test_other_command_leaves_the_dialog_and_runs(bot: SearchBot) -> None:
     bot.run_steps(*_start(bot), bot.press(S("from")), bot.message("/help"), bot.message("ZRH"))
 
     texts = bot.telegram.sent_texts()
-    assert texts[-2] == bot.t.t("help.text", "en")
+    assert texts[-2] == expected_help(bot.t, "en", search=True)
     assert texts[-1] == bot.t.t("menu.title", "en")  # "ZRH" is plain text now
     assert bot.draft() is None
     assert not bot.conversation.timeout_jobs
@@ -751,7 +842,10 @@ def test_search_again_restarts_with_a_fresh_draft(bot: SearchBot) -> None:
     bot.run_steps(*_one_way_until_summary(bot), bot.message("/search"))
 
     assert bot.last_text() == bot.t.t("search.direction_prompt", "en")
-    assert bot.draft() == search_module.SearchDraft(language="en")
+    draft = bot.draft()
+    assert isinstance(draft, search_module.SearchDraft)
+    # Only the keyboard version is set: every value of the previous search is gone.
+    assert draft == search_module.SearchDraft(language="en", version=draft.version)
 
 
 # --- time-out (JobQueue) -------------------------------------------------------------------------
@@ -770,6 +864,9 @@ def test_time_out_job_is_scheduled_and_ends_the_dialog(bot: SearchBot) -> None:
 
     assert 590 < seen["delay"] <= 600
     assert bot.last_text() == bot.t.t("search.timed_out", "de", minutes=10)
+    # The way back is a button: the main menu, with the search button the text names.
+    assert ("Reise suchen", "search:start") in bot.last_buttons()
+    assert "/" not in bot.last_text()
     assert bot.draft() is None
     assert not bot.conversation.timeout_jobs
 
@@ -863,8 +960,10 @@ def test_search_callback_constants_are_valid() -> None:
         callbacks.SEARCH_ONE_WAY,
         callbacks.SEARCH_RETURN,
         callbacks.SEARCH_CONFIRM,
-        callbacks.SEARCH_EDIT,
         callbacks.SEARCH_CANCEL,
+        callbacks.SEARCH_BACK,
+        callbacks.SEARCH_KEEP,
+        *(f"{callbacks.SEARCH_EDIT}.{field}" for field in callbacks.EDIT_FIELDS),
     ]
     for value in values:
         assert callbacks.decode(callbacks.encode(callbacks.SEARCH, value)) == ("search", value)

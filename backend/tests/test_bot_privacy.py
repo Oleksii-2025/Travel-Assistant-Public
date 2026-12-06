@@ -10,7 +10,9 @@ from __future__ import annotations
 import copy
 import io
 import logging
+import re
 from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -18,14 +20,18 @@ import pytest
 from telegram import InlineKeyboardMarkup
 from telegram.error import BadRequest, NetworkError, TimedOut
 
-from app.bot import callbacks
+from app.bot import application as application_module
+from app.bot import callbacks, search_drafts
 from app.bot.application import quiet_library_loggers
 from app.bot.deletion_requests import CONFIRMATION_TTL, NONCE_PATTERN, DeletionRequests
+from app.bot.handlers import search as search_module
 from app.bot.handlers.deletedata import REQUESTS_KEY
 from app.core.logging import SecretMaskingFilter
-from app.modules.i18n import SUPPORTED_LANGUAGES
+from app.modules.i18n import SUPPORTED_LANGUAGES, load_catalog
 from app.modules.users import UsersService
-from app.modules.users.schemas import UserSettingsUpdate
+from app.modules.users.models import User
+from app.modules.users.schemas import UserSettings, UserSettingsUpdate
+from app.modules.users.service import LAST_SEEN_INTERVAL
 from tests.test_bot_menu import (
     PRIVATE_TEXT,
     TOKEN,
@@ -34,6 +40,7 @@ from tests.test_bot_menu import (
     Bot,
     _buttons,
     _last_markup,
+    expected_help,
     make_bot,
 )
 
@@ -128,7 +135,9 @@ def test_privacy_text_in_every_language(bot: Bot, language: str) -> None:
 
     [text] = bot.telegram.sent_texts()
     assert text == bot.t.t("privacy.text", language)
-    assert "/deletedata" in text and "Telegram" in text
+    # How to delete is named by the real button labels, not by a command (button-only).
+    assert bot.t.t("deletedata.button", language) in text and "Telegram" in text
+    assert not re.search(r"/[A-Za-z]", text)
     assert [d for _, d in _buttons(_last_markup(bot.telegram.send_message))] == ["menu:main"]
 
 
@@ -137,23 +146,26 @@ def test_privacy_texts_differ_between_languages(bot: Bot) -> None:
     assert len(texts) == len(SUPPORTED_LANGUAGES)
 
 
+# The user-facing texts describe only what is implemented: no partner links, commissions,
+# prices, booking, search history, analytics or click tracking yet, and no promise beyond
+# deleting the record from the active database (the backup policy is not defined;
 # Telegram keeps its own data). Notification *consent* is a stored setting and is named;
-# sending notifications is not claimed.
+# sending notifications is not claimed. The trip search is implemented (the bot's search
+# dialog) and is described in the privacy text, so it is no longer forbidden here.
 _NOT_YET_IMPLEMENTED = {
-    "en": ("partner", "commission", "price", "book", "search", "analytic", "click", "backup"),
-    "fr": (
-        "partenaire",
-        "commission",
-        "prix",
-        "réserv",
-        "recherche",
-        "analyse",
-        "clic",
-        "sauvegarde",
-    ),
-    "de": ("partner", "provision", "preis", "buch", "suche", "analyse", "klick", "sicherung"),
-    "it": ("partner", "commission", "prezz", "prenot", "ricerc", "analisi", "clic", "backup"),
-    "ru": ("партн", "комисс", "цен", "брон", "поиск", "аналит", "клик", "резервн"),
+    "en": ("partner", "commission", "price", "book", "analytic", "click", "backup"),
+    "fr": ("partenaire", "commission", "prix", "réserv", "analyse", "clic", "sauvegarde"),
+    "de": ("partner", "provision", "preis", "buch", "analyse", "klick", "sicherung"),
+    "it": ("partner", "commission", "prezz", "prenot", "analisi", "clic", "backup"),
+    "ru": ("партн", "комисс", "цен", "брон", "аналит", "клик", "резервн"),
+}
+# When the record is created: when the user starts the bot (the /start handler).
+_CREATED_ON_START = {
+    "en": "created when you start the bot",
+    "fr": "créé lorsque vous lancez le bot",
+    "de": "angelegt, wenn Sie den Bot starten",
+    "it": "creato quando avvia il bot",
+    "ru": "создаётся, когда вы запускаете бота",
 }
 # Confirmed stored settings, and the logs' exclusion of the username, in each language.
 _STORED_SETTINGS_AND_LOGS = {
@@ -192,7 +204,8 @@ def test_privacy_and_deletion_texts_promise_only_what_is_implemented(
         assert _PROMISES_EVERYTHING[language] not in lowered, key
         assert _ACTIVE_DATABASE[language] in text, key
     privacy = bot.t.t("privacy.text", language)
-    assert "/start" in privacy  # only /start registers
+    assert "/start" not in privacy
+    assert _CREATED_ON_START[language] in privacy
     for term in _STORED_SETTINGS_AND_LOGS[language]:
         assert term in privacy.lower(), term
 
@@ -225,11 +238,31 @@ _LEAVES_MEMORY_WHEN = {
 }
 # Former wording that promised removal after at most 10 minutes, or any automatic removal.
 _TIMED_REMOVAL_PROMISES = {
-    "en": ("up to 10 minutes", "at most 10 minutes", "automatically"),
-    "fr": ("10 minutes au maximum", "au plus 10 minutes", "automatiquement"),
-    "de": ("höchstens 10 minuten", "maximal 10 minuten", "automatisch"),
-    "it": ("al massimo 10 minuti", "non più di 10 minuti", "automaticamente"),
-    "ru": ("не более 10 минут", "не дольше 10 минут", "автоматически"),
+    "en": (
+        "up to 10 minutes",
+        "at most 10 minutes",
+        "automatically",
+        "removed after 10 minutes",
+    ),
+    "fr": (
+        "10 minutes au maximum",
+        "au plus 10 minutes",
+        "automatiquement",
+        "supprimée après 10 minutes",
+    ),
+    "de": (
+        "höchstens 10 minuten",
+        "maximal 10 minuten",
+        "automatisch",
+        "nach 10 minuten entfernt",
+    ),
+    "it": (
+        "al massimo 10 minuti",
+        "non più di 10 minuti",
+        "automaticamente",
+        "rimossa dopo 10 minuti",
+    ),
+    "ru": ("не более 10 минут", "не дольше 10 минут", "автоматически", "удаляется через 10 минут"),
 }
 
 
@@ -243,6 +276,123 @@ def test_privacy_describes_settings_and_pending_request_precisely(bot: Bot, lang
         assert term in privacy, term
     for promise in _TIMED_REMOVAL_PROMISES[language]:
         assert promise not in privacy, promise
+
+
+# --- the privacy text matches what the code does (search, logs, stored data) -------------
+
+# The search parameters are kept in memory only, never in the database.
+_SEARCH_NOT_IN_DATABASE = {
+    "en": "search parameters are not written to the database",
+    "fr": "critères de recherche ne sont pas écrits dans la base de données",
+    "de": "suchangaben werden nicht in die datenbank geschrieben",
+    "it": "parametri della ricerca non vengono scritti nel database",
+    "ru": "параметры поиска в базу данных не записываются",
+}
+# When an open search is removed from memory (app.bot.handlers.search: confirm, cancel,
+# leave, a new search, the time-out, a technical error, restart).
+_SEARCH_ENDS_WHEN = {
+    "en": ("confirm or cancel", "new search", "10 minutes", "technical error", "restarts"),
+    "fr": (
+        "confirmez ou l'annulez",
+        "nouvelle recherche",
+        "10 minutes",
+        "erreur technique",
+        "redémarre",
+    ),
+    "de": ("bestätigen oder abbrechen", "neue suche", "10 minuten", "technischer fehler", "neu"),
+    "it": ("conferma o l'annulla", "nuova ricerca", "10 minuti", "errore tecnico", "riavviato"),
+    "ru": (
+        "подтверждаете или отменяете",
+        "новый поиск",
+        "10 минут",
+        "техническая ошибка",
+        "перезапускается",
+    ),
+}
+# An expired deletion request is not removed on a timer but by the next clean-up of the
+# request store (``DeletionRequests._purge`` on the next create/consume) or a restart.
+_EXPIRED_REQUEST_CLEANUP = {
+    "en": "next clean-up",
+    "fr": "prochain nettoyage",
+    "de": "nächsten bereinigung",
+    "it": "prossima pulizia",
+    "ru": "при следующей очистке",
+}
+# ``last_seen_at`` is written at most once per ``LAST_SEEN_INTERVAL`` (one hour).
+_ONCE_AN_HOUR = {
+    "en": "once an hour",
+    "fr": "une fois par heure",
+    "de": "einmal pro stunde",
+    "it": "una volta all'ora",
+    "ru": "одного раза в час",
+}
+# The logs sentence names its exception: rare internal failures of the Telegram library
+# may log received data in full (python-telegram-bot logs raw updates on parse errors).
+_LOGS_EXCEPTION = {
+    "en": "rare internal failure",
+    "fr": "rare défaillance interne",
+    "de": "seltenen internen fehler",
+    "it": "raro errore interno",
+    "ru": "редкие внутренние сбои",
+}
+# Not for users: internal names, and no legal claims (this is no legal opinion).
+_INTERNAL_NAMES = re.compile(
+    r"bot_data|user_data|draft|searchdraft|conversationhandler|python-telegram-bot"
+    r"|\b[a-z]+_[a-z_]+\b"
+)
+_LEGAL_OR_ANONYMITY_CLAIMS = re.compile(
+    r"ndsg|revfadp|dsgvo|gdpr|rgpd|соответств|conform|konform|аноним|anonym"
+)
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_privacy_describes_the_search_data_as_the_code_handles_it(language: str) -> None:
+    privacy = load_catalog()[language]["privacy.text"].lower()
+
+    assert _SEARCH_NOT_IN_DATABASE[language] in privacy
+    for term in _SEARCH_ENDS_WHEN[language]:
+        assert term in privacy, term
+    # The 10 minutes of the text are the dialog's time-out.
+    assert search_module.CONVERSATION_TIMEOUT == timedelta(minutes=10)
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_privacy_describes_the_deletion_request_as_the_code_handles_it(language: str) -> None:
+    privacy = load_catalog()[language]["privacy.text"].lower()
+
+    assert _EXPIRED_REQUEST_CLEANUP[language] in privacy
+    assert _VALID_FOR_TEN_MINUTES[language] in privacy
+    assert CONFIRMATION_TTL == timedelta(minutes=10)
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_privacy_names_the_activity_interval_and_the_logs_exception(language: str) -> None:
+    privacy = load_catalog()[language]["privacy.text"].lower()
+
+    assert _ONCE_AN_HOUR[language] in privacy
+    assert LAST_SEEN_INTERVAL == timedelta(hours=1)
+    assert _LOGS_EXCEPTION[language] in privacy
+
+
+def test_stored_data_is_exactly_what_the_privacy_text_lists() -> None:
+    """A new stored field must come with an update of the privacy text."""
+    assert set(User.__table__.columns.keys()) == {
+        "id",
+        "telegram_user_id",
+        "language",
+        "settings",
+        "created_at",
+        "last_seen_at",
+    }
+    assert set(UserSettings.model_fields) == {"home_airport", "notifications_opt_in"}
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_privacy_has_no_internal_names_or_legal_claims(language: str) -> None:
+    privacy = load_catalog()[language]["privacy.text"].lower()
+
+    assert not _INTERNAL_NAMES.search(privacy)
+    assert not _LEGAL_OR_ANONYMITY_CLAIMS.search(privacy)
 
 
 def test_expired_request_is_unusable_but_not_removed_on_a_timer(clock: MonotonicClock) -> None:
@@ -362,6 +512,31 @@ def test_deletion_buttons_after_deletion_create_no_record(bot: Bot, data: str) -
     assert len(_store(bot)) == 0
 
 
+def test_only_start_registers_and_no_reply_asks_for_a_command(bot: Bot) -> None:
+    """The search entry without a record is covered in ``test_bot_search`` (it needs the running
+    JobQueue of that test bot)."""
+    _deleted(bot, "en")
+    updates = [
+        bot.press("menu:main", language_code="en"),
+        bot.press("lang:en", language_code="en"),
+        bot.press("deletedata:ask", language_code="en"),
+        bot.message("/help", language_code="en"),
+        bot.message("/privacy", language_code="en"),
+        bot.message("/cancel", language_code="en"),
+        bot.message(PRIVATE_TEXT, language_code="en"),
+    ]
+    for update in updates:
+        bot.run(update)
+        assert bot.db.users == {}
+
+    replies = [*_all_texts(bot), *[a for a in bot.telegram.answers() if a]]
+    assert replies
+    assert not any(re.search(r"/[A-Za-z]", text) for text in replies)
+
+    bot.run(bot.message("/start", language_code="en"))
+    assert bot.users.get(USER_ID) is not None
+
+
 def test_start_after_deletion_registers_again(bot: Bot) -> None:
     _deleted(bot, "de")
     bot.run(bot.message("/start", language_code="it"), bot.press("menu:settings"))
@@ -382,7 +557,7 @@ def test_existing_user_buttons_still_work_and_record_activity(bot: Bot) -> None:
     after = bot.users.get(USER_ID)
     assert after is not None and after.language == "fr"
     assert after.last_seen_at > before.last_seen_at
-    assert bot.telegram.edited_texts()[0] == bot.t.t("help.text", "en")
+    assert bot.telegram.edited_texts()[0] == expected_help(bot.t, "en")
 
 
 # --- finding 2: one-time confirmation bound to user and request ------------------------
@@ -479,7 +654,10 @@ def test_confirmation_expires_after_ten_minutes(bot: Bot, clock: MonotonicClock)
 
     assert bot.users.get(USER_ID) is not None
     assert bot.telegram.edited_texts() == [bot.t.t("deletedata.expired", "en")]
-    assert _no_markup(bot.telegram.edit_message_text)
+    # The record still exists: the menu button is the way to ask again (no command).
+    assert _buttons(_last_markup(bot.telegram.edit_message_text)) == [
+        (bot.t.t("menu.back", "en"), "menu:main")
+    ]
 
 
 def test_confirmation_is_valid_just_before_expiry(bot: Bot, clock: MonotonicClock) -> None:
@@ -619,6 +797,64 @@ def test_store_nonces_are_unique_and_unguessable_format() -> None:
 # --- finding 3: errors ------------------------------------------------------------------
 
 
+@pytest.fixture
+def library_loggers_as_in_production() -> Iterator[None]:
+    """The ``telegram`` library loggers at the level the real start-up sets.
+
+    ``python -m app.bot`` calls ``quiet_library_loggers()``: python-telegram-bot logs
+    request parameters and conversation keys (chat and user id) only at DEBUG. Without
+    this, a test that captures DEBUG would see that library output or not depending on
+    whether an earlier test happened to quiet the loggers. As in production with
+    ``LOG_LEVEL=DEBUG`` (``configure_logging`` first, then ``quiet_library_loggers``),
+    the root logger is set to DEBUG before quieting: ``quiet_library_loggers`` only
+    raises loggers whose effective level is below INFO. Our own loggers stay at DEBUG,
+    so their output is still fully checked. All levels are restored afterwards.
+    """
+    names = ("", *application_module._LIBRARY_LOGGERS)
+    saved = {name: logging.getLogger(name).level for name in names}
+    logging.getLogger().setLevel(logging.DEBUG)
+    quiet_library_loggers()
+    try:
+        yield
+    finally:
+        for name, level in saved.items():
+            logging.getLogger(name).setLevel(level)
+
+
+def _drafts(bot: Bot) -> dict[int, Any]:
+    return bot.application.bot_data.setdefault(search_drafts.SEARCH_DRAFTS_KEY, {})
+
+
+def test_successful_deletion_also_removes_a_search_draft(bot: Bot) -> None:
+    _registered(bot, "en")
+    _registered(bot, "de", OTHER_USER_ID)
+    _drafts(bot)[USER_ID] = object()  # e.g. left behind by an earlier failure
+    _drafts(bot)[OTHER_USER_ID] = other = object()
+
+    bot.run(bot.press(_ask(bot)))
+
+    assert bot.users.get(USER_ID) is None
+    assert USER_ID not in _drafts(bot)
+    assert _drafts(bot)[OTHER_USER_ID] is other  # only the sender's draft
+    assert USER_ID not in bot.application.user_data
+    assert bot.telegram.edited_texts()[-1] == bot.t.t("deletedata.done", "en")
+
+
+def test_failed_deletion_keeps_the_search_draft(bot: Bot) -> None:
+    _registered(bot, "en")
+    _drafts(bot)[USER_ID] = draft = object()
+    confirm = _ask(bot)
+
+    with patch.object(UsersService, "delete", side_effect=RuntimeError("db down")):
+        bot.run(bot.press(confirm))
+
+    assert bot.users.get(USER_ID) is not None
+    assert _drafts(bot)[USER_ID] is draft  # nothing cleared before a successful deletion
+    assert bot.telegram.edited_texts()[-1] == bot.t.t("deletedata.failed", "en")
+    assert bot.t.t("deletedata.done", "en") not in _all_texts(bot)
+
+
+@pytest.mark.usefixtures("library_loggers_as_in_production")
 def test_database_error_on_delete_is_reported_and_keeps_record(
     bot: Bot, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -633,6 +869,10 @@ def test_database_error_on_delete_is_reported_and_keeps_record(
     assert bot.users.get(USER_ID) is not None
     assert bot.telegram.answer_callback_query.await_count == 1  # no endless loading
     assert bot.telegram.edited_texts() == [bot.t.t("deletedata.failed", "en")]
+    # The record still exists, so the way to try again is the menu button.
+    assert _buttons(_last_markup(bot.telegram.edit_message_text)) == [
+        (bot.t.t("menu.back", "en"), "menu:main")
+    ]
     assert bot.t.t("errors.generic", "en") not in _all_texts(bot)
     assert "Data deletion failed: RuntimeError" in caplog.text
     assert PRIVATE_TEXT not in caplog.text
@@ -722,15 +962,15 @@ def test_callback_constants_are_valid() -> None:
         assert callbacks.decode(callbacks.encode(callbacks.DELETE, value)) == ("deletedata", value)
 
 
+@pytest.mark.usefixtures("library_loggers_as_in_production")
 def test_deletion_logs_contain_no_user_data(bot: Bot) -> None:
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)
     handler.addFilter(SecretMaskingFilter([TOKEN]))
     root = logging.getLogger()
-    saved = {name: logging.getLogger(name).level for name in ("", "telegram")}
+    saved = {name: logging.getLogger(name).level for name in ("",)}
     root.addHandler(handler)
     root.setLevel(logging.DEBUG)
-    quiet_library_loggers()
     try:
         _registered(bot, "fr")
         confirm = _ask(bot)

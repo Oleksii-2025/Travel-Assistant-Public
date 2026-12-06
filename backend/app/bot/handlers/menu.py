@@ -35,7 +35,7 @@ def main_menu_markup(services: BotServices, lang: str) -> InlineKeyboardMarkup:
     return keyboards.main_menu_keyboard(
         services.translator,
         lang,
-        services.settings.miniapp_url,
+        services.miniapp_url,
         search=services.places is not None,
     )
 
@@ -45,9 +45,19 @@ def main_menu_view(services: BotServices, profile: UserProfile) -> tuple[str, In
     return services.translator.t("menu.title", lang), main_menu_markup(services, lang)
 
 
+def help_text(services: BotServices, lang: str) -> str:
+    """What the bot can do now, described through its buttons (no slash commands)."""
+    t = services.translator
+    lines = [t.t("help.text", lang)]
+    if services.places is not None:
+        lines.append(t.t("help.search", lang))
+    lines.append(t.t("help.buttons", lang))
+    return "\n".join(lines)
+
+
 def help_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineKeyboardMarkup]:
     t, lang = services.translator, profile.language
-    return t.t("help.text", lang), keyboards.back_to_menu_keyboard(t, lang)
+    return help_text(services, lang), keyboards.back_to_menu_keyboard(t, lang)
 
 
 def settings_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineKeyboardMarkup]:

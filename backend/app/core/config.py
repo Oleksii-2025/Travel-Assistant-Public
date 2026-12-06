@@ -87,6 +87,11 @@ class Settings(BaseSettings):
     # no Mini App button. Telegram accepts only https:// Web App URLs.
     miniapp_url: str | None = None
 
+    # --- Places catalog ---
+    # Absolute path of places.json. Unset -> the repository's data/places/places.json
+    # (local runs). The Docker image sets it to the copy baked into the image.
+    places_catalog_path: Path | None = None
+
     # --- Travelpayouts ---
     travelpayouts_api_token: SecretStr | None = None
     travelpayouts_marker: str | None = None
@@ -128,6 +133,14 @@ class Settings(BaseSettings):
             raise ValueError("must not contain credentials")
         if parts.query or parts.fragment:
             raise ValueError("must not contain a query string or fragment")
+        return value
+
+    @field_validator("places_catalog_path")
+    @classmethod
+    def _validate_places_catalog_path(cls, value: Path | None) -> Path | None:
+        # Absolute only: a relative path would depend on the working directory.
+        if value is not None and not value.is_absolute():
+            raise ValueError("must be an absolute path")
         return value
 
     @model_validator(mode="after")

@@ -30,7 +30,7 @@ from telegram.ext import (
 )
 
 from app.bot import __main__ as bot_main
-from app.bot import callbacks
+from app.bot import callbacks, keyboards
 from app.bot.application import (
     ALLOWED_UPDATES,
     MaskedTokenBot,
@@ -309,7 +309,8 @@ def test_error_handler_replies_generic_text_in_user_language(
         asyncio.run(on_error(update, _context(services, error)))
 
     update.effective_message.reply_text.assert_awaited_once_with(
-        translator.t("errors.generic", "de")
+        translator.t("errors.generic", "de"),
+        reply_markup=keyboards.back_to_menu_keyboard(translator, "de"),
     )
     assert "RuntimeError" in caplog.text
     assert "update_id=77" in caplog.text
@@ -322,7 +323,8 @@ def test_error_handler_falls_back_to_default_language(services: BotServices) -> 
     update = _mock_update(Chat.PRIVATE, None)
     asyncio.run(on_error(update, _context(services, RuntimeError("x"))))
     update.effective_message.reply_text.assert_awaited_once_with(
-        services.translator.t("errors.generic", "en")
+        services.translator.t("errors.generic", "en"),
+        reply_markup=keyboards.back_to_menu_keyboard(services.translator, "en"),
     )
 
 

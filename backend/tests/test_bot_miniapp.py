@@ -15,7 +15,9 @@ from telegram.error import BadRequest
 
 from app.bot import __main__ as bot_main
 from app.bot import keyboards
+from app.bot import services as services_module
 from app.bot.services import SERVICES_KEY, BotServices
+from app.core.config import load_settings
 from app.modules.i18n import SUPPORTED_LANGUAGES, Translator, load_catalog
 from tests.fakes import FAKE_SECRETS
 from tests.test_bot_menu import TOKEN, USER_ID, Bot, make_bot
@@ -26,6 +28,13 @@ REJECTED = BadRequest(f"Inline keyboard button web app url '{URL}' is invalid")
 
 @pytest.fixture
 def bot() -> Iterator[Bot]:
+    """URL set and the app declared ready: exercises the button mechanism."""
+    with make_bot(miniapp_url=URL, miniapp_ready=True) as built:
+        yield built
+
+
+@pytest.fixture
+def bot_not_ready() -> Iterator[Bot]:
     with make_bot(miniapp_url=URL) as built:
         yield built
 
@@ -173,6 +182,52 @@ def test_without_url_main_menu_has_no_miniapp_button(bot_without_url: Bot) -> No
     assert all(_web_app_urls(m) == [] for m in markups)
 
 
+# --- readiness: the URL alone is not enough ------------------------------------------------
+
+
+def test_miniapp_is_not_declared_ready_in_the_current_project() -> None:
+    assert services_module.MINIAPP_READY is False
+
+
+def test_services_give_no_url_until_the_app_is_ready(translator: Translator) -> None:
+    settings = load_settings(_env_file=None, app_env="test", miniapp_url=URL, **FAKE_SECRETS)
+    users = AsyncMock()
+
+    not_ready = BotServices(settings=settings, users=users, translator=translator)
+    ready = BotServices(settings=settings, users=users, translator=translator, miniapp_ready=True)
+    no_url = BotServices(
+        settings=load_settings(_env_file=None, app_env="test", **FAKE_SECRETS),
+        users=users,
+        translator=translator,
+        miniapp_ready=True,
+    )
+
+    assert not_ready.miniapp_ready is False  # the default follows MINIAPP_READY
+    assert not_ready.miniapp_url is None
+    assert ready.miniapp_url == URL
+    assert no_url.miniapp_url is None
+
+
+def test_url_set_but_app_not_ready_shows_no_button_anywhere(bot_not_ready: Bot) -> None:
+    bot = bot_not_ready
+    bot.run(
+        bot.message("/start", language_code="de"),
+        bot.press("lang:it"),
+        bot.message("/start"),
+        bot.press("menu:main"),
+        bot.message("/doesnotexist"),
+        bot.message("free text"),
+        bot.message("/help"),
+        bot.press("menu:settings"),
+    )
+
+    markups = _markups(bot.telegram.send_message) + _markups(bot.telegram.edit_message_text)
+    assert len(markups) == 8
+    assert all(_web_app_urls(m) == [] for m in markups)
+    label = bot.t.t("menu.open_miniapp", "it")
+    assert all(label not in [b.text for b in _all_buttons(m)] for m in markups)
+
+
 # --- Telegram rejects the button -----------------------------------------------------------
 
 
@@ -296,6 +351,8 @@ def test_bot_starts_with_unset_empty_or_valid_url(
     assert code == bot_main.EXIT_OK
     assert services is not None
     assert services.settings.miniapp_url == expected
+    assert services.miniapp_ready is False
+    assert services.miniapp_url is None
 
 
 @pytest.mark.usefixtures("configured_env")

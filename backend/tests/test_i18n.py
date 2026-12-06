@@ -58,6 +58,21 @@ REQUIRED_KEYS = {
     "errors.unknown_command",
     "errors.invalid_date",
     "errors.unknown_place",
+    "help.text",
+    "help.search",
+    "help.buttons",
+}
+
+# Button-only UX: no user-facing text names a slash command,
+# including /start. A slash followed by a letter is how a command looks in a message.
+COMMAND_IN_TEXT = re.compile(r"/[A-Za-z]")
+# Wording that would promise features which do not work yet (prices, buying, the app).
+PROMISE_WORDS = {
+    "en": ("prices shown", "book on", "open the app"),
+    "fr": ("prix affichés", "l'achat se fait", "ouvrir l'application"),
+    "de": ("angezeigte preise", "gebucht wird", "app öffnen"),
+    "it": ("prezzi indicati", "l'acquisto avviene", "aprire l'app"),
+    "ru": ("цены указаны", "покупка —", "открыть приложение"),
 }
 
 
@@ -128,6 +143,60 @@ def test_locales_cover_the_keys_the_bot_needs() -> None:
     assert REQUIRED_KEYS <= set(load_catalog()[FALLBACK_LANGUAGE])
 
 
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_no_user_facing_text_mentions_a_slash_command(language: str) -> None:
+    messages = load_catalog()[language]
+    offending = sorted(key for key, text in messages.items() if COMMAND_IN_TEXT.search(text))
+    assert offending == [], f"{language}: {offending}"
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_restart_is_explained_through_telegrams_start_button(language: str) -> None:
+    """No profile / after deletion: Telegram's own Start button, not a typed command,
+    and without promising that Telegram always shows it."""
+    messages = load_catalog()[language]
+    for key in ("errors.start_again", "deletedata.done"):
+        assert "Start" in messages[key], f"{language}: {key}"
+        assert "/start" not in messages[key], f"{language}: {key}"
+    hedges = {
+        "en": "if it is shown",
+        "fr": "s'il est affiché",
+        "de": "falls sie",
+        "it": "se è visibile",
+        "ru": "если она видна",
+    }
+    for key in ("errors.start_again", "deletedata.done"):
+        assert hedges[language] in messages[key], f"{language}: {key}"
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_retry_deletion_texts_name_the_real_buttons(language: str) -> None:
+    messages = load_catalog()[language]
+    for key in ("deletedata.expired", "deletedata.failed"):
+        assert messages["menu.settings"] in messages[key], f"{language}: {key}"
+        assert messages["deletedata.button"] in messages[key], f"{language}: {key}"
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_welcome_and_help_promise_nothing_that_does_not_work(language: str) -> None:
+    messages = load_catalog()[language]
+    for key in ("welcome.intro", "help.text", "help.search", "help.buttons"):
+        text = messages[key].lower()
+        for words in PROMISE_WORDS[language]:
+            assert words not in text, f"{language}: {key}"
+    assert "search.open_miniapp_hint" not in messages  # no hint to an app that is not built
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_texts_name_the_real_button_labels(language: str) -> None:
+    """Help and the time-out message point to buttons by their exact labels."""
+    messages = load_catalog()[language]
+    for key in ("menu.settings", "menu.help", "menu.back"):
+        assert messages[key] in messages["help.buttons"], f"{language}: {key}"
+    assert messages["menu.search"] in messages["help.search"]
+    assert messages["menu.search"] in messages["search.timed_out"]
+
+
 def test_locale_files_are_plain_utf8_json_objects() -> None:
     for language in SUPPORTED_LANGUAGES:
         raw = (LOCALES_DIR / f"{language}.json").read_bytes()
@@ -196,6 +265,7 @@ def test_translate_every_key_in_every_language(translator: Translator, language:
         "date": "D",
         "trip_type": "T",  # 6.6
         "minutes": 10,
+        "value": "V",  # search.keep (Back / targeted editing)
     }
     for key in translator.keys:
         text = translator.t(key, language, **params)

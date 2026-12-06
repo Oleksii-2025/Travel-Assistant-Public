@@ -1,31 +1,37 @@
-"""``/deletedata``: delete the user's record, only after an explicit confirmation. Flow:
-``/deletedata`` (or "Delete my data" in settings) → what will be deleted and two buttons,
-"Yes, delete" and "Cancel". Only "Yes, delete" deletes (``UsersService.delete``). Safety:
-The confirm button carries only a random one-time nonce. Its meaning (which user, which
-record, until when) is kept server-side in ``DeletionRequests``: valid once, for 10 minutes
-by the server's clock, only for the user it was issued to and only for the record they were
-asked about. Asking again, cancelling, using it or a bot restart makes it void. Nothing the
-client sends is trusted as proof of freshness. The user id always comes from Telegram
-(``effective_user``), never from callback data, so a forged button can only ever touch the
-sender's own record. Nothing here creates a user record or records activity (``stored_user``
-is read-only): asking, cancelling or confirming never registers the user again. The callback
-query is answered before any work, so the button never keeps loading. A database error and a
-Telegram error after a successful deletion are told apart: the first reports "could not
-delete", the second never claims that deletion failed (the result is sent as a new message
-if the old one cannot be edited). After deletion the message keeps no buttons. Telegram's
-own chat history is not deleted by this (the texts and ``/privacy`` say so). Logs contain
-exception classes only — never ids, names, texts or exception messages.
+"""``/deletedata``: delete the user's record, only after an explicit confirmation.
+
+Flow: ``/deletedata`` (or "Delete my data" in settings) → what will be deleted and two
+buttons, "Yes, delete" and "Cancel". Only "Yes, delete" deletes (``UsersService.delete``).
+
+Safety:
+* The confirm button carries only a random one-time nonce. Its meaning (which user,
+  which record, until when) is kept server-side in ``DeletionRequests``: valid once,
+  for 10 minutes by the server's clock, only for the user it was issued to and only
+  for the record they were asked about. Asking again, cancelling, using it or a bot
+  restart makes it void. Nothing the client sends is trusted as proof of freshness.
+* The user id always comes from Telegram (``effective_user``), never from callback
+  data, so a forged button can only ever touch the sender's own record.
+* Nothing here creates a user record or records activity (``stored_user`` is
+  read-only): asking, cancelling or confirming never registers the user again.
+* The callback query is answered before any work, so the button never keeps loading.
+* A database error and a Telegram error after a successful deletion are told apart:
+  the first reports "could not delete", the second never claims that deletion failed
+  (the result is sent as a new message if the old one cannot be edited).
+* After deletion the message keeps no buttons. Only ``/start`` registers again (the
+  texts point to Telegram's own Start button, never to a typed command).
+* Telegram's own chat history is not deleted by this (the texts and ``/privacy`` say so).
+* Logs contain exception classes only — never ids, names, texts or exception messages.
 """
 
 from __future__ import annotations
 
 import logging
 
-from telegram import CallbackQuery, Update
+from telegram import CallbackQuery, InlineKeyboardMarkup, Update
 from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
-from app.bot import callbacks, keyboards
+from app.bot import callbacks, keyboards, search_drafts
 from app.bot.deletion_requests import NONCE_PATTERN, DeletionRequests
 from app.bot.handlers.common import (
     answer_callback,
@@ -137,8 +143,11 @@ async def _confirm(
         return
     # Unknown, used, cancelled, replaced, expired or another user's nonce; or a
     # confirmation issued for an earlier record of this user (re-registered since).
+    # The record exists in both cases below, so the menu button is not dead: it is the
+    # way to try again (Settings -> Delete my data) without typing a command.
+    menu = keyboards.back_to_menu_keyboard(t, lang)
     if pending is None or pending.record_id != profile.id:
-        await _show_result(update, t.t("deletedata.expired", lang))
+        await _show_result(update, t.t("deletedata.expired", lang), menu)
         return
 
     # Updates are processed one at a time (no concurrent_updates), so the record checked
@@ -147,20 +156,32 @@ async def _confirm(
         deleted = await run_sync(services.users.delete, user_id)
     except Exception as exc:  # noqa: BLE001 - any storage failure: report, never echo it
         logger.error("Data deletion failed: %s", type(exc).__name__)
-        await _show_result(update, t.t("deletedata.failed", lang))
+        await _show_result(update, t.t("deletedata.failed", lang), menu)
         return
     if deleted:
+        # Only after the record is gone: also no search draft of this user is left in
+        # memory (normally there is none: opening the settings or sending a command has
+        # already closed the search).
+        search_drafts.drop_draft(context, user_id)
         logger.info("User data deleted on request")
     await _show_result(update, t.t("deletedata.done" if deleted else "deletedata.nothing", lang))
 
 
-async def _show_result(update: Update, text: str) -> None:
-    """The confirmation message is edited; if Telegram refuses, the text is sent as a new
+async def _show_result(
+    update: Update, text: str, markup: InlineKeyboardMarkup | None = None
+) -> None:
+    """Show the outcome; never raises.
+
+    No buttons when the record is gone (done, nothing): a menu button would be dead.
+    The menu button only when the record still exists (expired, failed).
+
+    The confirmation message is edited; if Telegram refuses, the text is sent as a new
     message; if that fails too, it is only logged. A Telegram failure here must not reach
     the global error handler: its "something went wrong" would suggest that the deletion
-    itself failed."""
+    itself failed.
+    """
     try:
-        await edit_or_reply(update, text)
+        await edit_or_reply(update, text, markup)
         return
     except TelegramError as exc:
         logger.warning("Could not edit the deletion message: %s", type(exc).__name__)
@@ -168,7 +189,7 @@ async def _show_result(update: Update, text: str) -> None:
     if message is None:
         return
     try:
-        await message.reply_text(text)
+        await message.reply_text(text, reply_markup=markup)
     except TelegramError as exc:
         logger.warning("Could not send the deletion result: %s", type(exc).__name__)
 

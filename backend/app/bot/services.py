@@ -19,6 +19,8 @@ from app.modules.users.schemas import UserProfile, UserSettings, UserSettingsUpd
 
 SERVICES_KEY = "travel_assistant.services"
 
+MINIAPP_READY: bool = False
+
 
 class UsersPort(Protocol):
     """Subset of ``app.modules.users.UsersService`` used by the bot."""
@@ -82,6 +84,17 @@ class BotServices:
     # ``None`` until the places service exists: the bot then offers no search
     # and says so honestly instead of guessing places.
     places: PlacesPort | None = None
+    # See ``MINIAPP_READY``. Tests of the Mini App button mechanism set it explicitly.
+    miniapp_ready: bool = MINIAPP_READY
+
+    @property
+    def miniapp_url(self) -> str | None:
+        """The Mini App URL for the menu button, or ``None`` while the app is not ready.
+
+        Both conditions are required: the app is declared ready in code *and*
+        ``MINIAPP_URL`` (validated at start-up) is configured.
+        """
+        return self.settings.miniapp_url if self.miniapp_ready else None
 
 
 def get_services(context: ContextTypes.DEFAULT_TYPE) -> BotServices:

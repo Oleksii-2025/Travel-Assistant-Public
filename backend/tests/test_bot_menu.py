@@ -137,7 +137,7 @@ def bot() -> Iterator[Bot]:
 
 
 @contextmanager
-def make_bot(miniapp_url: str | None = None) -> Iterator[Bot]:
+def make_bot(miniapp_url: str | None = None, *, miniapp_ready: bool = False) -> Iterator[Bot]:
     """Application with the real handlers, real UsersService and a mocked Bot API."""
     clock = Clock()
     db = FakeDatabase(clock)
@@ -146,7 +146,10 @@ def make_bot(miniapp_url: str | None = None) -> Iterator[Bot]:
     settings = load_settings(
         _env_file=None, app_env="test", miniapp_url=miniapp_url, **FAKE_SECRETS
     )
-    application = build_application(BotServices(settings=settings, users=users, translator=t))
+    services = BotServices(
+        settings=settings, users=users, translator=t, miniapp_ready=miniapp_ready
+    )
+    application = build_application(services)
     telegram = Telegram(AsyncMock(), AsyncMock(), AsyncMock())
 
     async def get_me(self: ExtBot, *args: object, **kwargs: object) -> User:  # type: ignore[type-arg]
@@ -158,6 +161,14 @@ def make_bot(miniapp_url: str | None = None) -> Iterator[Bot]:
         for name in ("send_message", "edit_message_text", "answer_callback_query"):
             stack.enter_context(patch.object(ExtBot, name, getattr(telegram, name)))
         yield Bot(application, telegram, db, users, t)
+
+
+def expected_help(t: Translator, language: str, *, search: bool = False) -> str:
+    lines = [t.t("help.text", language)]
+    if search:
+        lines.append(t.t("help.search", language))
+    lines.append(t.t("help.buttons", language))
+    return "\n".join(lines)
 
 
 def _buttons(markup: object) -> list[tuple[str, str]]:
@@ -251,7 +262,7 @@ def test_language_choice_is_saved_and_confirmed(bot: Bot, language: str) -> None
 
 def test_language_persists_for_later_messages(bot: Bot) -> None:
     bot.run(bot.message("/start", language_code="en"), bot.press("lang:ru"), bot.message("/help"))
-    assert bot.telegram.sent_texts()[-1] == bot.t.t("help.text", "ru")
+    assert bot.telegram.sent_texts()[-1] == expected_help(bot.t, "ru")
 
 
 def test_repeated_press_is_harmless(bot: Bot) -> None:
@@ -314,7 +325,7 @@ def test_menu_help_and_back_to_main(bot: Bot) -> None:
         bot.message("/start", language_code="en"), bot.press("menu:help"), bot.press("menu:main")
     )
 
-    assert bot.telegram.edited_texts() == [bot.t.t("help.text", "en"), bot.t.t("menu.title", "en")]
+    assert bot.telegram.edited_texts() == [expected_help(bot.t, "en"), bot.t.t("menu.title", "en")]
     assert bot.telegram.answer_callback_query.await_count == 2
 
 
@@ -324,8 +335,22 @@ def test_commands_help_and_settings(bot: Bot) -> None:
     )
 
     texts = bot.telegram.sent_texts()
-    assert texts[1] == bot.t.t("help.text", "fr")
+    assert texts[1] == expected_help(bot.t, "fr")
     assert bot.t.t("settings.title", "fr") in texts[2]
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_help_describes_buttons_not_commands(bot: Bot, language: str) -> None:
+    bot.run(bot.message("/start", language_code=language), bot.message("/help"))
+
+    text = bot.telegram.sent_texts()[-1]
+    # Navigation is described by the real button labels, without slash commands.
+    for key in ("menu.settings", "menu.help", "menu.back"):
+        assert bot.t.t(key, language) in text
+    assert "/" not in text
+    # Without the places service there is no search button, so help does not offer it.
+    assert bot.t.t("menu.search", language) not in text
+    assert [d for _, d in _buttons(_last_markup(bot.telegram.send_message))] == ["menu:main"]
 
 
 # --- unknown input ---------------------------------------------------------------------
@@ -380,6 +405,9 @@ def test_unknown_command_and_free_text(bot: Bot) -> None:
     texts = bot.telegram.sent_texts()
     assert texts[1] == bot.t.t("errors.unknown_command", "en")
     assert texts[2] == bot.t.t("menu.title", "en")
+    # The unknown-command reply carries the main menu: the way on is a button.
+    first_reply = bot.telegram.send_message.await_args_list[1].kwargs["reply_markup"]
+    assert [d for _, d in _buttons(first_reply)] == ["menu:settings", "menu:help"]
 
 
 @pytest.mark.parametrize("chat_type", ["group", "supergroup"])
@@ -403,6 +431,25 @@ def test_service_failure_gets_generic_reply(bot: Bot) -> None:
         bot.run(bot.message("/start", language_code="it"))
 
     assert bot.telegram.sent_texts() == [bot.t.t("errors.generic", "it")]
+    # A way back to the menu without typing a command.
+    assert _buttons(_last_markup(bot.telegram.send_message)) == [
+        (bot.t.t("menu.back", "it"), "menu:main")
+    ]
+
+
+def test_menu_button_after_an_error_leads_to_the_main_menu(bot: Bot) -> None:
+    bot.run(bot.message("/start", language_code="en"))
+    with patch.object(UsersService, "get", side_effect=RuntimeError("db down")):
+        bot.run(bot.message("/settings", language_code="en"))
+    assert bot.telegram.sent_texts()[-1] == bot.t.t("errors.generic", "en")
+
+    bot.run(bot.press("menu:main", language_code="en"))  # the database works again
+
+    assert bot.telegram.edited_texts() == [bot.t.t("menu.title", "en")]
+    assert [d for _, d in _buttons(_last_markup(bot.telegram.edit_message_text))] == [
+        "menu:settings",
+        "menu:help",
+    ]
 
 
 def test_logs_never_contain_private_data(bot: Bot) -> None:

@@ -13,6 +13,7 @@ import traceback
 from telegram import Chat, Update
 from telegram.ext import ApplicationHandlerStop, ContextTypes
 
+from app.bot import keyboards
 from app.bot.services import get_services
 from app.modules.i18n.languages import DEFAULT_LANGUAGE, normalize_language_code
 
@@ -62,7 +63,11 @@ async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     # No database call here: the database may be the failing part.
     language = normalize_language_code(user.language_code if user else None) or DEFAULT_LANGUAGE
     try:
-        text = get_services(context).translator.t("errors.generic", language)
-        await message.reply_text(text)
+        translator = get_services(context).translator
+        text = translator.t("errors.generic", language)
+        # A way back without typing a command. The button needs no database here; when
+        # pressed it is handled like any menu button (no record -> "start again").
+        markup = keyboards.back_to_menu_keyboard(translator, language)
+        await message.reply_text(text, reply_markup=markup)
     except Exception as exc:  # noqa: BLE001 - the error handler must never raise
         logger.warning("Could not send the error reply: %s", type(exc).__name__)
