@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+
 import { totalPassengers, type Passengers } from "../features/flights/passengers";
 import type { Cabin } from "../features/flights/searchForm";
 import { useI18n } from "../i18n/i18n";
@@ -13,13 +15,15 @@ interface PassengersFieldProps {
   passengers: Passengers;
   cabin: Cabin;
   onPick: () => void;
+  /** The button, for focus to come back here when the sheet closes. */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /**
  * The passengers and class of the search, opening `PassengersSheet`. The
  * summary is neutral, "Passengers: 3 · Economy" (project decision: no declension).
  */
-export function PassengersField({ passengers, cabin, onPick }: PassengersFieldProps) {
+export function PassengersField({ passengers, cabin, onPick, ref }: PassengersFieldProps) {
   const { t } = useI18n();
   const label = t("passengers.title");
   const summary = t("passengers.summary", {
@@ -27,7 +31,13 @@ export function PassengersField({ passengers, cabin, onPick }: PassengersFieldPr
     cabin: t(CABIN_LABELS[cabin]),
   });
   return (
-    <button type="button" className="place-field passengers-field" onClick={onPick} aria-label={`${label}: ${summary}`}>
+    <button
+      ref={ref}
+      type="button"
+      className="place-field passengers-field"
+      onClick={onPick}
+      aria-label={`${label}: ${summary}`}
+    >
       <span className="place-field__icon">
         <PersonIcon />
       </span>

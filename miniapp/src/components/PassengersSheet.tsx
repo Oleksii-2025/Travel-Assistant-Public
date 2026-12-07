@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent } from "react";
+import { useId } from "react";
 
 import {
   MAX_PASSENGERS,
@@ -9,6 +9,7 @@ import {
   type Passengers,
 } from "../features/flights/passengers";
 import { CABINS, type Cabin } from "../features/flights/searchForm";
+import { useRadioKeys } from "../hooks/useRadioKeys";
 import { useI18n } from "../i18n/i18n";
 import type { MessageKey } from "../i18n/messages";
 import { BottomSheet } from "./BottomSheet";
@@ -88,35 +89,8 @@ export function PassengersSheet({ passengers, cabin, onCount, onCabin, onClose }
   const { t } = useI18n();
   const atMaximum = totalPassengers(passengers) >= MAX_PASSENGERS;
   const infantsAtLimit = passengers.infants > 0 && passengers.infants >= passengers.adults;
-  const cabinButtons = useRef<Partial<Record<Cabin, HTMLButtonElement | null>>>({});
-
-  function onCabinKey(event: KeyboardEvent<HTMLButtonElement>, current: Cabin) {
-    const index = CABINS.indexOf(current);
-    let target: number;
-    switch (event.key) {
-      case "ArrowRight":
-      case "ArrowDown":
-        target = (index + 1) % CABINS.length;
-        break;
-      case "ArrowLeft":
-      case "ArrowUp":
-        target = (index - 1 + CABINS.length) % CABINS.length;
-        break;
-      case "Home":
-        target = 0;
-        break;
-      case "End":
-        target = CABINS.length - 1;
-        break;
-      default:
-        return;
-    }
-    const next = CABINS[target];
-    if (next === undefined) return;
-    event.preventDefault();
-    onCabin(next);
-    cabinButtons.current[next]?.focus();
-  }
+  // Arrows, Home and End with a roving tabindex (the shared radiogroup keyboard).
+  const cabinKeys = useRadioKeys(CABINS, onCabin);
 
   return (
     <BottomSheet title={t("passengers.title")} onClose={onClose}>
@@ -135,16 +109,14 @@ export function PassengersSheet({ passengers, cabin, onCount, onCabin, onClose }
         {CABINS.map((option) => (
           <button
             key={option}
-            ref={(element) => {
-              cabinButtons.current[option] = element;
-            }}
+            ref={cabinKeys.register(option)}
             type="button"
             role="radio"
             aria-checked={cabin === option}
             tabIndex={cabin === option ? 0 : -1}
             className={cabin === option ? "segmented__item segmented__item--active" : "segmented__item"}
             onClick={() => onCabin(option)}
-            onKeyDown={(event) => onCabinKey(event, option)}
+            onKeyDown={(event) => cabinKeys.onKeyDown(event, option)}
           >
             {t(CABIN_LABELS[option])}
           </button>

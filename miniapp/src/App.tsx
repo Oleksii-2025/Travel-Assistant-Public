@@ -2,32 +2,19 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import type { ApiClient } from "./api/client";
 import { ApiError, isAbortError, type ApiErrorKind } from "./api/errors";
-import type { Me, Place } from "./api/types";
+import type { Me } from "./api/types";
+import { FlightSearchScreen, type SwissList } from "./components/FlightSearchScreen";
 import { SettingsIcon } from "./components/Icons";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
-import { PlacePicker } from "./components/PlacePicker";
-import { RouteCard } from "./components/RouteCard";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { StatusScreen, type StatusKind } from "./components/StatusScreen";
-import { SwissAirportChoice } from "./components/SwissAirportChoice";
-import { CalendarSheet } from "./components/CalendarSheet";
-import { DateFields } from "./components/DateFields";
-import { PassengersField } from "./components/PassengersField";
-import { PassengersSheet } from "./components/PassengersSheet";
-import { TripTypeToggle } from "./components/TripTypeToggle";
-import { departureRange, returnRange, todayInZurich } from "./features/flights/dates";
 import { homeSwissAirport } from "./features/flights/places";
 import { initialSearchState, searchReducer } from "./features/flights/searchForm";
+import { useZurichToday } from "./hooks/useZurichToday";
 import { useI18n } from "./i18n/i18n";
 import type { TelegramWebApp } from "./telegram/webapp";
 
 type AuthState = { status: "ready" } | { status: StatusKind };
-
-/** The backend's Swiss departure airports (GET /api/v1/places/swiss-departures). */
-type SwissList =
-  | { status: "loading" }
-  | { status: "ready"; airports: Place[] }
-  | { status: "error"; kind: ApiErrorKind };
 
 const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "not_registered"]);
 
@@ -149,10 +136,23 @@ export function App({ webApp, hasInitData, client, now = Date.now }: AppProps) {
     };
   }, [webApp, overlayOpen]);
 
-  const { form, panel } = search;
-  const closePanel = () => dispatch({ type: "close_panel" });
-  const today = todayInZurich(now());
-  const datePanel = panel === "departure_date" || panel === "return_date";
+  // Today in Zurich: read on every render and moved on by a timer at local midnight,
+  // so past dates show their error and the calendar starts at the new day.
+  const today = useZurichToday(now);
+
+  // Focus back to the Settings button when the Settings screen closes. The
+  // button is hidden while the screen is open, so it is found again through its ref.
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const settingsWasOpen = useRef(false);
+  useEffect(() => {
+    if (settingsOpen) {
+      settingsWasOpen.current = true;
+      return;
+    }
+    if (!settingsWasOpen.current) return;
+    settingsWasOpen.current = false;
+    settingsButton.current?.focus();
+  }, [settingsOpen]);
 
   return (
     <div className="app">
@@ -165,6 +165,7 @@ export function App({ webApp, hasInitData, client, now = Date.now }: AppProps) {
           <LanguageSwitcher onChoose={onHeaderChoice} />
           {ready && !overlayOpen ? (
             <button
+              ref={settingsButton}
               type="button"
               className="header-button"
               onClick={() => setSettingsOpen(true)}
@@ -187,76 +188,17 @@ export function App({ webApp, hasInitData, client, now = Date.now }: AppProps) {
             onSessionError={onSessionError}
             onSaved={onSaved}
           />
-        ) : panel === "swiss_airport" && swissAirports !== null ? (
-          <SwissAirportChoice
-            airports={swissAirports}
-            selected={form.swissAirport}
-            onSelect={(place) => dispatch({ type: "choose_swiss_airport", place })}
-            onClose={closePanel}
-          />
-        ) : panel === "other_place" ? (
-          <PlacePicker
-            endpoint={form.direction === "from_switzerland" ? "to" : "from"}
+        ) : (
+          <FlightSearchScreen
+            search={search}
+            dispatch={dispatch}
+            today={today}
+            swissList={swissList}
             client={client}
-            onSelect={(place) => dispatch({ type: "choose_other_place", place })}
-            onClose={closePanel}
+            onRetrySwissList={() => setSwissAttempt((n) => n + 1)}
             onSessionError={onSessionError}
           />
-        ) : (
-          <RouteCard
-            form={form}
-            swissList={swissList}
-            onDirection={(direction) => dispatch({ type: "set_direction", direction })}
-            onReverse={() => dispatch({ type: "reverse_direction" })}
-            onPickSwiss={() => dispatch({ type: "open_panel", panel: "swiss_airport" })}
-            onPickOther={() => dispatch({ type: "open_panel", panel: "other_place" })}
-            onRetrySwissList={() => setSwissAttempt((n) => n + 1)}
-          >
-            <TripTypeToggle
-              value={form.tripType}
-              onChange={(tripType) => dispatch({ type: "set_trip_type", tripType, today })}
-            />
-            <DateFields
-              tripType={form.tripType}
-              departureDate={form.departureDate}
-              returnDate={form.returnDate}
-              onPickDeparture={() => dispatch({ type: "open_panel", panel: "departure_date" })}
-              onPickReturn={() => dispatch({ type: "open_panel", panel: "return_date" })}
-            />
-            <PassengersField
-              passengers={form.passengers}
-              cabin={form.cabin}
-              onPick={() => dispatch({ type: "open_panel", panel: "passengers" })}
-            />
-          </RouteCard>
         )}
-        {ready && !settingsOpen && datePanel ? (
-          <CalendarSheet
-            key={panel}
-            title={t(panel === "departure_date" ? "dates.departure" : "dates.return")}
-            range={panel === "departure_date" ? departureRange(today) : returnRange(today, form.departureDate)}
-            selected={panel === "departure_date" ? form.departureDate : form.returnDate}
-            today={today}
-            departure={panel === "return_date" ? form.departureDate : null}
-            onSelect={(date) =>
-              dispatch(
-                panel === "departure_date"
-                  ? { type: "set_departure_date", date }
-                  : { type: "set_return_date", date },
-              )
-            }
-            onClose={closePanel}
-          />
-        ) : null}
-        {ready && !settingsOpen && panel === "passengers" ? (
-          <PassengersSheet
-            passengers={form.passengers}
-            cabin={form.cabin}
-            onCount={(category, count) => dispatch({ type: "set_passengers", category, count })}
-            onCabin={(cabin) => dispatch({ type: "set_cabin", cabin })}
-            onClose={closePanel}
-          />
-        ) : null}
       </main>
     </div>
   );

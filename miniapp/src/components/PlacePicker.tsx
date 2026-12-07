@@ -4,7 +4,9 @@ import type { ApiClient } from "../api/client";
 import { ApiError, isAbortError, type ApiErrorKind } from "../api/errors";
 import { MAX_LIMIT, MAX_QUERY_LENGTH, type Place, type PlaceKind } from "../api/types";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { useRadioKeys } from "../hooks/useRadioKeys";
 import { useI18n } from "../i18n/i18n";
+import type { MessageKey } from "../i18n/messages";
 import type { Endpoint } from "./RouteCard";
 import { BackIcon, CityIcon, PlaneIcon, SearchIcon } from "./Icons";
 
@@ -12,6 +14,14 @@ import { BackIcon, CityIcon, PlaneIcon, SearchIcon } from "./Icons";
 export const SEARCH_DEBOUNCE_MS = 250;
 
 type KindFilter = "all" | PlaceKind;
+
+const KIND_FILTERS: readonly KindFilter[] = ["all", "city", "airport"];
+
+const KIND_LABELS: Record<KindFilter, MessageKey> = {
+  all: "picker.kind_all",
+  city: "picker.kind_city",
+  airport: "picker.kind_airport",
+};
 
 type SearchState =
   | { status: "idle" }
@@ -87,11 +97,8 @@ export function PlacePicker({
 
   const title =
     titleOverride ?? (endpoint === "from" ? t("picker.title_from") : t("picker.title_to"));
-  const kinds: { value: KindFilter; label: string }[] = [
-    { value: "all", label: t("picker.kind_all") },
-    { value: "city", label: t("picker.kind_city") },
-    { value: "airport", label: t("picker.kind_airport") },
-  ];
+  // Arrows, Home and End on the filter's buttons only (the search box keeps its own keys).
+  const kindKeys = useRadioKeys(KIND_FILTERS, setKind);
 
   return (
     <section className="picker" aria-labelledby={`${inputId}-title`}>
@@ -132,16 +139,19 @@ export function PlacePicker({
         aria-label={t("picker.kind_label")}
         hidden={onlyKind !== undefined}
       >
-        {kinds.map((option) => (
+        {KIND_FILTERS.map((option) => (
           <button
-            key={option.value}
+            key={option}
+            ref={kindKeys.register(option)}
             type="button"
             role="radio"
-            aria-checked={kind === option.value}
-            className={kind === option.value ? "segmented__item segmented__item--active" : "segmented__item"}
-            onClick={() => setKind(option.value)}
+            aria-checked={kind === option}
+            tabIndex={kind === option ? 0 : -1}
+            className={kind === option ? "segmented__item segmented__item--active" : "segmented__item"}
+            onClick={() => setKind(option)}
+            onKeyDown={(event) => kindKeys.onKeyDown(event, option)}
           >
-            {option.label}
+            {t(KIND_LABELS[option])}
           </button>
         ))}
       </div>

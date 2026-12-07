@@ -12,6 +12,7 @@ import {
   isIsoDate,
   monthOf,
   monthWeeks,
+  nextZurichMidnight,
   returnRange,
   todayInZurich,
   weekdayMondayFirst,
@@ -47,6 +48,55 @@ describe("today in Zurich", () => {
   it("does not depend on the device's time zone: UTC midnight is already the next day only in Zurich", () => {
     expect(todayInZurich(at("2027-01-15T23:30:00Z"))).toBe("2027-01-16");
     expect(todayInZurich(at("2027-01-15T00:30:00Z"))).toBe("2027-01-15");
+  });
+});
+
+describe("next midnight in Zurich", () => {
+  const HOUR = 3_600_000;
+
+  it.each([
+    // [now, the next midnight in Zurich (UTC)]
+    ["2027-01-15T12:00:00Z", "2027-01-15T23:00:00.000Z"], // an ordinary winter day (CET)
+    ["2027-07-15T12:00:00Z", "2027-07-15T22:00:00.000Z"], // an ordinary summer day (CEST)
+    ["2027-03-27T12:00:00Z", "2027-03-27T23:00:00.000Z"], // 27 → 28 March 2027 (still CET)
+    ["2027-03-28T12:00:00Z", "2027-03-28T22:00:00.000Z"], // 28 → 29 March 2027 (now CEST)
+    ["2027-03-28T00:59:59Z", "2027-03-28T22:00:00.000Z"], // before the spring change
+    ["2027-03-28T01:00:00Z", "2027-03-28T22:00:00.000Z"], // after it
+    ["2026-10-24T12:00:00Z", "2026-10-24T22:00:00.000Z"], // 24 → 25 October 2026 (still CEST)
+    ["2026-10-25T12:00:00Z", "2026-10-25T23:00:00.000Z"], // 25 → 26 October 2026 (now CET)
+    ["2026-10-25T00:30:00Z", "2026-10-25T23:00:00.000Z"], // before the autumn change
+    ["2026-10-25T01:30:00Z", "2026-10-25T23:00:00.000Z"], // after it
+    ["2026-12-31T12:00:00Z", "2026-12-31T23:00:00.000Z"], // 31 December → 1 January
+    ["2027-02-28T12:00:00Z", "2027-02-28T23:00:00.000Z"], // end of February
+    ["2028-02-28T12:00:00Z", "2028-02-28T23:00:00.000Z"], // a leap year: → 29 February
+    ["2026-12-07T22:59:59Z", "2026-12-07T23:00:00.000Z"], // one second before
+    ["2026-12-07T22:59:59.999Z", "2026-12-07T23:00:00.000Z"], // one millisecond before
+    ["2026-12-07T23:00:00Z", "2026-12-08T23:00:00.000Z"], // exactly at midnight: the next one
+  ])("from %s it is %s", (instant, expected) => {
+    const now = at(instant);
+    const midnight = nextZurichMidnight(now);
+    expect(new Date(midnight).toISOString()).toBe(expected);
+    expect(midnight).toBeGreaterThan(now);
+    // The first millisecond of the new day: the one before is still today.
+    expect(todayInZurich(midnight - 1)).toBe(todayInZurich(now));
+    expect(todayInZurich(midnight)).toBe(addDays(todayInZurich(now), 1));
+  });
+
+  it.each([
+    ["2027-03-26", [24, 24, 23, 24, 24]], // the spring change: a 23-hour day
+    ["2026-10-23", [24, 24, 25, 24, 24]], // the autumn change: a 25-hour day
+    ["2026-12-29", [24, 24, 24, 24, 24]], // across the new year
+  ] as const)("days from %s last %j hours: no fixed 24-hour step", (first, hours) => {
+    // The midnight that starts `first`, then each next one.
+    let midnight = nextZurichMidnight(at(`${addDays(first, -1)}T12:00:00Z`));
+    expect(todayInZurich(midnight)).toBe(first);
+    const lengths: number[] = [];
+    for (let day = 0; day < hours.length; day += 1) {
+      const next = nextZurichMidnight(midnight);
+      lengths.push((next - midnight) / HOUR);
+      midnight = next;
+    }
+    expect(lengths).toEqual(hours);
   });
 });
 

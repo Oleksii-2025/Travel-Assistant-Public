@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "./api/client";
 import type { Place } from "./api/types";
@@ -66,22 +66,33 @@ const NOW = Date.parse("2026-12-07T10:00:00Z");
 
 function renderApp(
   handler: Handler,
-  options: { inTelegram?: boolean; language?: Language; now?: number } = {},
+  options: {
+    inTelegram?: boolean;
+    language?: Language;
+    now?: number;
+    /** A clock the test moves (midnight). The test installs fake timers
+     * (`setTimeout`/`clearTimeout`, advancing on their own) before rendering; user-event
+     * then advances them too. Without it, the clock is fixed and timers are real. */
+    clock?: { now: number };
+  } = {},
 ) {
   const inTelegram = options.inTelegram ?? true;
-  const now = options.now ?? NOW;
+  const fixed = options.now ?? NOW;
+  const clock = options.clock;
   const fake = fakeFetch(handler);
   const webApp = inTelegram ? fakeWebApp() : null;
   const client = createApiClient({
     getInitData: () => (inTelegram ? INIT_DATA : null),
     fetchImpl: fake.fetchImpl,
   });
-  render(
+  const now = clock ? () => clock.now : () => fixed;
+  const view = render(
     <I18nProvider initialLanguage={options.language ?? "en"}>
-      <App webApp={webApp} hasInitData={inTelegram} client={client} now={() => now} />
+      <App webApp={webApp} hasInitData={inTelegram} client={client} now={now} />
     </I18nProvider>,
   );
-  return { calls: fake.calls, webApp, user: userEvent.setup() };
+  const user = clock ? userEvent.setup({ advanceTimers: vi.advanceTimersByTime }) : userEvent.setup();
+  return { calls: fake.calls, webApp, user, unmount: view.unmount };
 }
 
 const catalog = (q: string): Place[] => {
@@ -813,6 +824,613 @@ describe("Route as in the bot", () => {
       renderApp(backend(catalog, { swiss: () => apiError(401, "unauthorized") }));
 
       expect(await screen.findByRole("heading", { name: "Session expired" })).toBeInTheDocument();
+    });
+  });
+
+  describe("the whole form", () => {
+    const HINT = {
+      swiss: "Required: the Swiss airport of the trip.",
+      other: "Required: the other city or airport of the trip.",
+      departure: "Required: the departure date.",
+      return: "Required: the return date of the round trip.",
+    };
+    const PAST = "This date is in the past. Please choose another date.";
+    const NOT_SWISS = "This airport is not one of the Swiss airports. Please choose one from the list.";
+    const SAME = "Departure and destination must be different.";
+
+    const field = (name: RegExp) => screen.getByRole("button", { name });
+
+    /** No button of the form carries `aria-invalid` (it does not fit the button role). */
+    function expectNoAriaInvalid() {
+      for (const button of screen.getAllByRole("button")) expect(button).not.toHaveAttribute("aria-invalid");
+    }
+
+    async function chooseDay(user: User, fieldName: RegExp, dayName: string) {
+      await user.click(await screen.findByRole("button", { name: fieldName }));
+      await user.click(screen.getByRole("button", { name: dayName }));
+    }
+
+    it("the whole form survives the pickers, the sheets, Settings and a language switch", async () => {
+      const { user, webApp } = renderApp(backend(catalog));
+
+      await user.click(await screen.findByRole("radio", { name: "To Switzerland" }));
+      await chooseSwiss(user, "To", /Geneva Airport/);
+      await pick(user, /^From:/, "Paris", /^Paris\s*City/);
+      await user.click(screen.getByRole("radio", { name: "Round trip" }));
+      await chooseDay(user, /^Departure date/, "Thursday, 10 December 2026");
+      await chooseDay(user, /^Return date/, "Tuesday, 15 December 2026");
+      await user.click(field(/^Passengers and class/));
+      for (const name of ["Add: Adults", "Add: Children", "Add: Infants"]) {
+        await user.click(screen.getByRole("button", { name }));
+      }
+      await user.click(screen.getByRole("radio", { name: "Business" }));
+      await user.click(screen.getByRole("button", { name: "Done" }));
+
+      const expectForm = () => {
+        expect(screen.getByRole("radio", { name: "To Switzerland" })).toHaveAttribute("aria-checked", "true");
+        expect(field(/^From:/)).toHaveAccessibleName("From: Paris (PAR), City");
+        expect(field(/^To:/)).toHaveAccessibleName("To: Geneva Airport (GVA), Airport");
+        expect(screen.getByRole("radio", { name: "Round trip" })).toHaveAttribute("aria-checked", "true");
+        expect(field(/^Departure date/)).toHaveAccessibleName("Departure date: Thursday, 10 December 2026");
+        expect(field(/^Return date/)).toHaveAccessibleName("Return date: Tuesday, 15 December 2026");
+        expect(field(/^Passengers and class/)).toHaveAccessibleName("Passengers and class: Passengers: 4 · Business");
+      };
+      expectForm();
+
+      // The place picker, closed with its Back button.
+      await user.click(field(/^From:/));
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      expectForm();
+      // The calendar, closed with Escape.
+      await user.click(field(/^Return date/));
+      await user.keyboard("{Escape}");
+      expectForm();
+      // The passengers sheet, closed with Telegram's back button.
+      await user.click(field(/^Passengers and class/));
+      act(() => vi.mocked(webApp!.BackButton!.onClick).mock.calls.at(-1)?.[0]?.());
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expectForm();
+      // Settings.
+      await user.click(screen.getByRole("button", { name: "Settings" }));
+      await screen.findByRole("heading", { name: "Settings" });
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      expectForm();
+      // A language switch there and back.
+      await user.click(screen.getByRole("button", { name: "FR" }));
+      expect(screen.getByRole("heading", { name: "Votre voyage" })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "EN" }));
+      expectForm();
+
+      // A complete, valid form: no hint, no error; the search stays honestly disabled.
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(document.querySelector(".field-note")).toBeNull();
+      expect(screen.getByRole("button", { name: "Search flights" })).toBeDisabled();
+      expect(screen.getByText("Fare search is not available yet. No prices are shown in this version.")).toBeInTheDocument();
+      expect(screen.queryByText(/CHF|€|\$/)).not.toBeInTheDocument();
+    });
+
+    describe("hints for empty required fields", () => {
+      it("each empty field has its own neutral hint: no alert, no aria-invalid", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        expect(await swissField("From")).toHaveAccessibleDescription(HINT.swiss);
+        expect(field(/^To:/)).toHaveAccessibleDescription(HINT.other);
+        expect(field(/^Departure date/)).toHaveAccessibleDescription(HINT.departure);
+        expect(screen.queryByText(HINT.return)).not.toBeInTheDocument(); // one way: no return field
+        expect(field(/^Passengers and class/)).not.toHaveAttribute("aria-describedby");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expectNoAriaInvalid();
+
+        await user.click(screen.getByRole("radio", { name: "Round trip" }));
+        expect(field(/^Return date/)).toHaveAccessibleDescription(HINT.return);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      });
+
+      it("a hint goes away once its field is filled", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        await chooseSwiss(user, "From", /Geneva Airport/);
+        expect(field(/^From:/)).not.toHaveAttribute("aria-describedby");
+        expect(screen.queryByText(HINT.swiss)).not.toBeInTheDocument();
+
+        await pick(user, /^To:/, "Paris", /^Paris\s*City/);
+        expect(field(/^To:/)).not.toHaveAttribute("aria-describedby");
+
+        await chooseDay(user, /^Departure date/, "Thursday, 10 December 2026");
+        expect(field(/^Departure date/)).not.toHaveAttribute("aria-describedby");
+        expect(screen.queryByText(HINT.departure)).not.toBeInTheDocument();
+      });
+
+      it.each([
+        ["FR", "Obligatoire : la date de départ.", /^Date de départ/],
+        ["DE", "Erforderlich: das Abflugdatum.", /^Abflugdatum/],
+        ["IT", "Obbligatorio: la data di partenza.", /^Data di partenza/],
+        ["RU", "Обязательно: дата вылета.", /^Дата вылета/],
+      ])("%s: the hints are translated", async (code, departureHint, departureField) => {
+        const { user } = renderApp(backend(catalog));
+
+        await swissField("From");
+        await user.click(screen.getByRole("button", { name: code }));
+        expect(field(departureField)).toHaveAccessibleDescription(departureHint);
+      });
+
+      it("while the Swiss list loads, its field has no hint and no error; afterwards the hint comes", async () => {
+        let release: (() => void) | undefined;
+        const usual = backend(catalog);
+        renderApp((url, init) =>
+          url === SWISS_URL
+            ? new Promise<Response>((resolve) => {
+                release = () => resolve(places(...SWISS_DEPARTURES));
+              })
+            : usual(url, init),
+        );
+
+        const loading = await screen.findByRole("button", { name: "From: Loading Swiss airports…" });
+        expect(loading).not.toHaveAttribute("aria-describedby");
+        expect(screen.queryByText(HINT.swiss)).not.toBeInTheDocument();
+        expect(field(/^To:/)).toHaveAccessibleDescription(HINT.other);
+
+        act(() => release?.());
+        expect(await swissField("From")).toHaveAccessibleDescription(HINT.swiss);
+      });
+
+      it.each([
+        ["an empty list", () => places()],
+        ["a 503", () => apiError(503, "service_unavailable", true)],
+        ["a 429", () => apiError(429, "rate_limited", true)],
+      ])("after %s the Swiss field has no hint; the load error is said as before", async (_case, swiss) => {
+        renderApp(backend(catalog, { swiss }));
+
+        const alert = await screen.findByRole("alert");
+        expect(alert).toHaveTextContent("Swiss airports could not be loaded.");
+        expect(screen.getAllByRole("alert")).toHaveLength(1);
+        expect(field(/^From:/)).toBeDisabled();
+        expect(field(/^From:/)).not.toHaveAttribute("aria-describedby");
+        expect(screen.queryByText(HINT.swiss)).not.toBeInTheDocument();
+        expect(screen.queryByText(NOT_SWISS)).not.toBeInTheDocument();
+      });
+    });
+
+    describe("conflicts are errors at once", () => {
+      it("ZRH → ZRH: one alert, `route.same`, describing the other place only", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        await chooseSwiss(user, "From", /Zurich Airport/);
+        await pick(user, /^To:/, "ZRH", /Zurich Airport/);
+
+        const alerts = screen.getAllByRole("alert");
+        expect(alerts).toHaveLength(1);
+        expect(alerts[0]).toHaveTextContent(SAME);
+        expect(screen.getAllByText(SAME)).toHaveLength(1);
+        expect(field(/^To:/)).toHaveAccessibleDescription(SAME);
+        expect(field(/^From:/)).not.toHaveAttribute("aria-describedby");
+        expectNoAriaInvalid();
+
+        // Fixed: the error goes away.
+        await pick(user, /^To:/, "Geneva", /Geneva Airport/);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(field(/^To:/)).not.toHaveAttribute("aria-describedby");
+      });
+
+      it("a Swiss airport missing from a reloaded list is an error, never while the list loads", async () => {
+        let swissAnswers = 0;
+        let release: (() => void) | undefined;
+        const usual = backend(() => apiError(403, "user_not_registered"), { home: GVA });
+        const { user } = renderApp((url, init) => {
+          if (url !== SWISS_URL) return usual(url, init);
+          swissAnswers += 1;
+          if (swissAnswers === 1) return places(...SWISS_DEPARTURES);
+          // After "Try again": GVA is no longer in the list, and the answer is slow.
+          return new Promise<Response>((resolve) => {
+            release = () => resolve(places(...SWISS_DEPARTURES.filter((place) => place.code !== "GVA")));
+          });
+        });
+
+        await screen.findByRole("button", { name: "From: Geneva Airport (GVA), Airport" });
+        // A search that ends the session (403), then "Try again".
+        await user.click(field(/^To:/));
+        await user.type(screen.getByRole("searchbox"), "par");
+        await screen.findByRole("heading", { name: "Start the bot first" });
+        await user.click(screen.getByRole("button", { name: "Try again" }));
+
+        // The list is loading again: the kept airport is not judged yet.
+        const kept = await screen.findByRole("button", { name: "From: Geneva Airport (GVA), Airport" });
+        expect(kept).toBeDisabled();
+        expect(kept).not.toHaveAttribute("aria-describedby");
+        expect(screen.queryByText(NOT_SWISS)).not.toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+        act(() => release?.());
+        const alert = await screen.findByRole("alert");
+        expect(alert).toHaveTextContent(NOT_SWISS);
+        expect(await swissField("From")).toHaveAccessibleDescription(NOT_SWISS);
+        expectNoAriaInvalid();
+
+        // Choosing one of the listed airports fixes it.
+        await chooseSwiss(user, "From", /Zurich Airport/);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      });
+    });
+
+    describe("midnight in Zurich", () => {
+      afterEach(() => {
+        vi.clearAllTimers();
+        vi.useRealTimers();
+      });
+
+      it.each([
+        // [a minute before midnight in Zurich, midnight, today's calendar label, tomorrow's]
+        ["2026-12-07T22:59:00Z", "2026-12-07T23:00:00Z", "Monday, 7 December 2026", "Tuesday, 8 December 2026"],
+        // 27 → 28 March 2027: the night before the spring change (still CET).
+        ["2027-03-27T22:59:00Z", "2027-03-27T23:00:00Z", "Saturday, 27 March 2027", "Sunday, 28 March 2027"],
+        // 24 → 25 October 2026: the night before the autumn change (still CEST).
+        ["2026-10-24T21:59:00Z", "2026-10-24T22:00:00Z", "Saturday, 24 October 2026", "Sunday, 25 October 2026"],
+      ])("at %s → %s today's dates become past dates, with their error", async (before, midnight, today, tomorrow) => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+        const clock = { now: Date.parse(before) };
+        const { user } = renderApp(backend(catalog), { clock });
+
+        await user.click(await screen.findByRole("radio", { name: "Round trip" }));
+        await chooseDay(user, /^Departure date/, today);
+        await chooseDay(user, /^Return date/, today);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+        clock.now = Date.parse(midnight);
+        act(() => vi.advanceTimersByTime(60_000));
+
+        await waitFor(() => expect(field(/^Departure date/)).toHaveAccessibleDescription(PAST));
+        expect(field(/^Return date/)).toHaveAccessibleDescription(PAST);
+        expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([PAST, PAST]);
+        // The dates are kept (nothing is cleared by itself), and the calendar moved on.
+        expect(field(/^Departure date/)).toHaveAccessibleName(`Departure date: ${today}`);
+        await user.click(field(/^Departure date/));
+        expect(screen.getByRole("button", { name: today })).toBeDisabled();
+        expect(screen.getByRole("button", { name: tomorrow })).toHaveAttribute("aria-current", "date");
+        expectNoAriaInvalid();
+      });
+
+      it("an open calendar stops offering yesterday at midnight", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+        const clock = { now: Date.parse("2026-12-07T22:59:00Z") };
+        const { user } = renderApp(backend(catalog), { clock });
+
+        await user.click(await screen.findByRole("button", { name: /^Departure date/ }));
+        expect(screen.getByRole("button", { name: "Monday, 7 December 2026" })).toBeEnabled();
+
+        clock.now = Date.parse("2026-12-07T23:00:00Z");
+        act(() => vi.advanceTimersByTime(60_000));
+
+        await waitFor(() => expect(screen.getByRole("button", { name: "Monday, 7 December 2026" })).toBeDisabled());
+        expect(screen.getByRole("button", { name: "Tuesday, 8 December 2026" })).toHaveAttribute("aria-current", "date");
+        expect(screen.getByRole("button", { name: "Tuesday, 8 December 2026" })).toBeEnabled();
+      });
+
+      it("FR, DE, IT, RU: the past-date error is translated", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+        const clock = { now: Date.parse("2026-12-07T22:59:00Z") };
+        const { user } = renderApp(backend(catalog), { clock });
+
+        await chooseDay(user, /^Departure date/, "Monday, 7 December 2026");
+        clock.now = Date.parse("2026-12-07T23:00:00Z");
+        act(() => vi.advanceTimersByTime(60_000));
+        await screen.findByRole("alert");
+
+        for (const [code, text] of [
+          ["FR", "Cette date est passée. Choisissez une autre date."],
+          ["DE", "Dieses Datum liegt in der Vergangenheit. Bitte ein anderes Datum wählen."],
+          ["IT", "Questa data è nel passato. Scegli un’altra data."],
+          ["RU", "Эта дата уже прошла. Выберите другую дату."],
+        ] as const) {
+          await user.click(screen.getByRole("button", { name: code }));
+          expect(screen.getByRole("alert")).toHaveTextContent(text);
+        }
+      });
+    });
+
+    describe("focus goes back to the field that opened a panel", () => {
+      it("the calendar: after a choice, Escape, the backdrop, the close button and Telegram's back button", async () => {
+        const { user, webApp } = renderApp(backend(catalog));
+
+        await chooseDay(user, /^Departure date/, "Thursday, 10 December 2026");
+        expect(field(/^Departure date/)).toHaveFocus();
+
+        await user.click(field(/^Departure date/));
+        await user.keyboard("{Escape}");
+        expect(field(/^Departure date/)).toHaveFocus();
+
+        await user.click(field(/^Departure date/));
+        await user.click(document.querySelector(".sheet-backdrop")!);
+        expect(field(/^Departure date/)).toHaveFocus();
+
+        await user.click(field(/^Departure date/));
+        await user.click(screen.getByRole("button", { name: "Close" }));
+        expect(field(/^Departure date/)).toHaveFocus();
+
+        await user.click(screen.getByRole("radio", { name: "Round trip" }));
+        await user.click(field(/^Return date/));
+        act(() => vi.mocked(webApp!.BackButton!.onClick).mock.calls.at(-1)?.[0]?.());
+        await waitFor(() => expect(field(/^Return date/)).toHaveFocus());
+      });
+
+      it("the passengers sheet: after Done and Escape", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        await user.click(await screen.findByRole("button", { name: /^Passengers and class/ }));
+        await user.click(screen.getByRole("button", { name: "Done" }));
+        expect(field(/^Passengers and class/)).toHaveFocus();
+
+        await user.click(field(/^Passengers and class/));
+        await user.keyboard("{Escape}");
+        expect(field(/^Passengers and class/)).toHaveFocus();
+      });
+
+      it("the place choices replace the form: focus comes back to the field mounted anew", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        await chooseSwiss(user, "From", /Geneva Airport/);
+        expect(field(/^From:/)).toHaveFocus();
+
+        await user.click(field(/^From:/));
+        await user.click(screen.getByRole("button", { name: "Back" }));
+        expect(field(/^From:/)).toHaveFocus();
+
+        await pick(user, /^To:/, "Paris", /^Paris\s*City/);
+        expect(field(/^To:/)).toHaveFocus();
+        expect(field(/^To:/)).toHaveAccessibleName("To: Paris (PAR), City");
+
+        await user.click(field(/^To:/));
+        await user.click(screen.getByRole("button", { name: "Back" }));
+        expect(field(/^To:/)).toHaveFocus();
+      });
+
+      it("Settings: back to the Settings button", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        await user.click(await screen.findByRole("button", { name: "Settings" }));
+        await screen.findByRole("heading", { name: "Settings" });
+        await user.click(screen.getByRole("button", { name: "Back" }));
+
+        expect(screen.getByRole("button", { name: "Settings" })).toHaveFocus();
+      });
+
+      it("focus stays inside an open sheet: Tab from the last control goes to the first", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        await user.click(await screen.findByRole("button", { name: /^Passengers and class/ }));
+        const sheet = screen.getByRole("dialog", { name: "Passengers and class" });
+        within(sheet).getByRole("button", { name: "Done" }).focus();
+        await user.tab();
+        expect(within(sheet).getByRole("button", { name: "Close" })).toHaveFocus();
+        await user.tab({ shift: true });
+        expect(within(sheet).getByRole("button", { name: "Done" })).toHaveFocus();
+      });
+    });
+
+    describe("keyboard of the direction switch", () => {
+      it("arrows, Home and End change the direction and keep both places; focus follows", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        await chooseSwiss(user, "From", /Geneva Airport/);
+        await pick(user, /^To:/, "Paris", /^Paris\s*City/);
+        const from = screen.getByRole("radio", { name: "From Switzerland" });
+        const to = screen.getByRole("radio", { name: "To Switzerland" });
+        expect(from).toHaveAttribute("tabindex", "0");
+        expect(to).toHaveAttribute("tabindex", "-1");
+
+        from.focus();
+        await user.keyboard("{ArrowRight}");
+        expect(to).toHaveAttribute("aria-checked", "true");
+        expect(to).toHaveFocus();
+        expect(to).toHaveAttribute("tabindex", "0");
+        expect(from).toHaveAttribute("tabindex", "-1");
+        expect(field(/^From:/)).toHaveAccessibleName("From: Paris (PAR), City");
+        expect(field(/^To:/)).toHaveAccessibleName("To: Geneva Airport (GVA), Airport");
+
+        await user.keyboard("{ArrowDown}"); // wraps around
+        expect(from).toHaveAttribute("aria-checked", "true");
+        expect(from).toHaveFocus();
+        await user.keyboard("{ArrowLeft}");
+        expect(to).toHaveAttribute("aria-checked", "true");
+        await user.keyboard("{ArrowUp}");
+        expect(from).toHaveAttribute("aria-checked", "true");
+        await user.keyboard("{End}");
+        expect(to).toHaveAttribute("aria-checked", "true");
+        expect(to).toHaveFocus();
+        await user.keyboard("{Home}");
+        expect(from).toHaveAttribute("aria-checked", "true");
+        expect(from).toHaveFocus();
+        expect(field(/^From:/)).toHaveAccessibleName("From: Geneva Airport (GVA), Airport");
+      });
+
+      it("Space and Enter select the focused direction; the mouse still works", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        const to = await screen.findByRole("radio", { name: "To Switzerland" });
+        const from = screen.getByRole("radio", { name: "From Switzerland" });
+        to.focus();
+        await user.keyboard("[Space]");
+        expect(to).toHaveAttribute("aria-checked", "true");
+        from.focus();
+        await user.keyboard("{Enter}");
+        expect(from).toHaveAttribute("aria-checked", "true");
+        await user.click(to);
+        expect(to).toHaveAttribute("aria-checked", "true");
+        expect(to).toHaveAttribute("tabindex", "0");
+      });
+    });
+
+    describe("keyboard of the place-kind filter", () => {
+      /** Every place search the picker sends: its kind (null: all). */
+      function kindBackend() {
+        const kinds: (string | null)[] = [];
+        const handler = backend((q, kind) => {
+          kinds.push(kind);
+          if (kind === "city") return [PAR];
+          if (kind === "airport") return [CDG];
+          return catalog(q);
+        });
+        return { kinds, handler };
+      }
+
+      async function openPicker(user: User) {
+        await user.click(await screen.findByRole("button", { name: /^To:/ }));
+        const group = screen.getByRole("radiogroup", { name: "Show" });
+        const option = (name: "All" | "Cities" | "Airports") => within(group).getByRole("radio", { name });
+        return { group, option };
+      }
+
+      it("is a radiogroup of three radios, exactly one checked; only the checked one is in the Tab order", async () => {
+        const { user } = renderApp(backend(catalog));
+        const { group, option } = await openPicker(user);
+
+        expect(within(group).getAllByRole("radio")).toHaveLength(3);
+        expect(within(group).getAllByRole("radio", { checked: true })).toEqual([option("All")]);
+        expect(option("All")).toHaveAttribute("tabindex", "0");
+        expect(option("Cities")).toHaveAttribute("tabindex", "-1");
+        expect(option("Airports")).toHaveAttribute("tabindex", "-1");
+
+        expect(screen.getByRole("searchbox")).toHaveFocus();
+        await user.tab();
+        expect(option("All")).toHaveFocus();
+        await user.tab();
+        expect(group).not.toContainElement(document.activeElement as HTMLElement);
+      });
+
+      it.each(["ArrowRight", "ArrowDown"])("%s goes All → Cities → Airports → All, searching each kind once", async (key) => {
+        const { kinds, handler } = kindBackend();
+        const { user } = renderApp(handler);
+        const { option } = await openPicker(user);
+        await user.type(screen.getByRole("searchbox"), "par");
+        await screen.findByRole("button", { name: /Charles de Gaulle/ });
+        const before = kinds.length;
+
+        option("All").focus();
+        await user.keyboard(`{${key}}`);
+        expect(option("Cities")).toHaveAttribute("aria-checked", "true");
+        expect(option("Cities")).toHaveFocus();
+        expect(option("Cities")).toHaveAttribute("tabindex", "0");
+        await screen.findByRole("button", { name: /^Paris\s*City/ });
+        await user.keyboard(`{${key}}`);
+        expect(option("Airports")).toHaveAttribute("aria-checked", "true");
+        expect(option("Airports")).toHaveFocus();
+        await waitFor(() => expect(screen.queryByRole("button", { name: /^Paris\s*City/ })).not.toBeInTheDocument());
+        await user.keyboard(`{${key}}`);
+        expect(option("All")).toHaveAttribute("aria-checked", "true");
+        expect(option("All")).toHaveFocus();
+        await screen.findByRole("button", { name: /^Paris\s*City/ });
+
+        expect(kinds.slice(before)).toEqual(["city", "airport", null]);
+        expect(screen.getByRole("searchbox")).toHaveValue("par");
+      });
+
+      it.each(["ArrowLeft", "ArrowUp"])("%s goes All → Airports → Cities → All", async (key) => {
+        const { user } = renderApp(backend(catalog));
+        const { option } = await openPicker(user);
+
+        option("All").focus();
+        for (const expected of ["Airports", "Cities", "All"] as const) {
+          await user.keyboard(`{${key}}`);
+          expect(option(expected)).toHaveAttribute("aria-checked", "true");
+          expect(option(expected)).toHaveFocus();
+          expect(option(expected)).toHaveAttribute("tabindex", "0");
+        }
+      });
+
+      it("Home selects All and End selects Airports, with focus", async () => {
+        const { user } = renderApp(backend(catalog));
+        const { option } = await openPicker(user);
+
+        option("All").focus();
+        await user.keyboard("{End}");
+        expect(option("Airports")).toHaveAttribute("aria-checked", "true");
+        expect(option("Airports")).toHaveFocus();
+        await user.keyboard("{End}");
+        expect(option("Airports")).toHaveAttribute("aria-checked", "true");
+        await user.keyboard("{Home}");
+        expect(option("All")).toHaveAttribute("aria-checked", "true");
+        expect(option("All")).toHaveFocus();
+        await user.keyboard("{Home}");
+        expect(option("All")).toHaveAttribute("aria-checked", "true");
+      });
+
+      it.each([
+        ["Space", "[Space]"],
+        ["Enter", "{Enter}"],
+      ])("%s selects the focused kind with exactly one search", async (_name, keys) => {
+        const { kinds, handler } = kindBackend();
+        const { user } = renderApp(handler);
+        const { option } = await openPicker(user);
+        await user.type(screen.getByRole("searchbox"), "par");
+        await screen.findByRole("button", { name: /Charles de Gaulle/ });
+        const before = kinds.length;
+
+        option("Cities").focus();
+        await user.keyboard(keys);
+        expect(option("Cities")).toHaveAttribute("aria-checked", "true");
+        expect(option("Cities")).toHaveFocus();
+        await screen.findByRole("button", { name: /^Paris\s*City/ });
+        expect(kinds.slice(before)).toEqual(["city"]);
+      });
+
+      it("keys in the search box and other keys on the filter do not change it", async () => {
+        const { kinds, handler } = kindBackend();
+        const { user } = renderApp(handler);
+        const { option } = await openPicker(user);
+        await user.type(screen.getByRole("searchbox"), "par");
+        await screen.findByRole("button", { name: /Charles de Gaulle/ });
+        const before = kinds.length;
+
+        await user.keyboard("{ArrowRight}{ArrowLeft}{ArrowDown}{ArrowUp}{Home}{End}");
+        expect(screen.getByRole("searchbox")).toHaveFocus();
+        option("All").focus();
+        await user.keyboard("a{PageDown}");
+        expect(option("All")).toHaveAttribute("aria-checked", "true");
+        expect(option("Cities")).toHaveAttribute("tabindex", "-1");
+        expect(kinds.slice(before)).toEqual([]);
+        expect(screen.getByRole("searchbox")).toHaveValue("par");
+      });
+
+      it("the mouse still selects and moves the Tab stop", async () => {
+        const { user } = renderApp(backend(catalog));
+        const { option } = await openPicker(user);
+
+        await user.click(option("Airports"));
+        expect(option("Airports")).toHaveAttribute("aria-checked", "true");
+        expect(option("Airports")).toHaveAttribute("tabindex", "0");
+        expect(option("All")).toHaveAttribute("tabindex", "-1");
+      });
+
+      it.each([
+        ["FR", "Afficher", ["Tout", "Villes", "Aéroports"]],
+        ["DE", "Anzeigen", ["Alle", "Städte", "Flughäfen"]],
+        ["IT", "Mostra", ["Tutti", "Città", "Aeroporti"]],
+        ["RU", "Показать", ["Все", "Города", "Аэропорты"]],
+      ] as const)("%s: the filter and its options are named in the language", async (code, label, names) => {
+        const { user } = renderApp(backend(catalog));
+        await openPicker(user);
+
+        await user.click(screen.getByRole("button", { name: code }));
+        const group = screen.getByRole("radiogroup", { name: label });
+        expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual([...names]);
+        screen.getByRole("searchbox").focus();
+        await user.keyboard("{Tab}{ArrowRight}");
+        const second = within(group).getByRole("radio", { name: names[1] });
+        expect(second).toHaveAttribute("aria-checked", "true");
+        expect(second).toHaveFocus();
+      });
+
+      it("in Settings (airports only) the filter is hidden and out of the Tab order", async () => {
+        const { user } = renderApp(backend(catalog));
+
+        await user.click(await screen.findByRole("button", { name: "Settings" }));
+        await user.click(await screen.findByRole("button", { name: "Choose an airport" }));
+        expect(screen.getByRole("heading", { name: "Home airport" })).toBeInTheDocument();
+        expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+
+        screen.getByRole("searchbox").focus();
+        await user.tab();
+        expect(document.activeElement).not.toHaveAttribute("role", "radio");
+      });
     });
   });
 });

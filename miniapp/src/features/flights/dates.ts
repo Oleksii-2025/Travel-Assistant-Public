@@ -70,6 +70,29 @@ export function todayInZurich(now: number | Date = Date.now()): IsoDate {
   return `${pad(part("year"), 4)}-${pad(part("month"), 2)}-${pad(part("day"), 2)}`;
 }
 
+/** How far ahead the next day in Zurich is looked for (a local day lasts 23–25 hours). */
+const NEXT_DAY_SEARCH_MS = 48 * 3_600_000;
+
+/**
+ * The first millisecond (since the epoch) after `now` whose date in Zurich is no longer
+ * `todayInZurich(now)`: the next local midnight. Found by a binary search over
+ * `todayInZurich`, so it relies only on the platform's time-zone data for Europe/Zurich —
+ * no UTC offsets or daylight-saving rules are written here, and a 23- or 25-hour day
+ * needs no special case. Always later than `now`.
+ */
+export function nextZurichMidnight(now: number): number {
+  const today = todayInZurich(now);
+  let before = now;
+  let after = now + NEXT_DAY_SEARCH_MS;
+  if (todayInZurich(after) === today) throw new RangeError("no new day in Zurich within 48 hours");
+  while (after - before > 1) {
+    const middle = Math.floor((before + after) / 2);
+    if (todayInZurich(middle) === today) before = middle;
+    else after = middle;
+  }
+  return after;
+}
+
 /** `value` moved by `count` days (negative: backwards). Throws on an invalid date. */
 export function addDays(value: IsoDate, count: number): IsoDate {
   if (!Number.isSafeInteger(count)) throw new RangeError("count must be a whole number");
