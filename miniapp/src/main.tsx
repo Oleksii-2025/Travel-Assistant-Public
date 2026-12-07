@@ -9,14 +9,15 @@ import "./styles.css";
 import {
   announceReady,
   getWebApp,
-  readColorScheme,
   readInitData,
   readLanguageHint,
+  watchTelegramEnvironment,
 } from "./telegram/webapp";
 
 const webApp = getWebApp();
 announceReady(webApp);
-document.documentElement.dataset.theme = readColorScheme(webApp);
+// Theme and height follow Telegram for the page's lifetime (handlers live as long as the page).
+watchTelegramEnvironment(webApp);
 
 const client = createApiClient({ getInitData: () => readInitData(getWebApp()) });
 const initialLanguage = normalizeLanguage(readLanguageHint(webApp)) ?? DEFAULT_LANGUAGE;

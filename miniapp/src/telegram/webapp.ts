@@ -18,12 +18,39 @@ export interface TelegramBackButton {
   offClick(callback: () => void): void;
 }
 
+/**
+ * The ThemeParams fields the app reads (core.telegram.org/bots/webapps#themeparams).
+ * Every field is optional and, when present, a "#RRGGBB" colour; older clients send fewer
+ * fields (secondary_bg_color — Bot API 6.1, section_bg_color and subtitle_text_color — 7.0).
+ */
+export interface TelegramThemeParams {
+  bg_color?: string;
+  text_color?: string;
+  hint_color?: string;
+  secondary_bg_color?: string;
+  section_bg_color?: string;
+  subtitle_text_color?: string;
+}
+
+/** The Web App events the app listens to. */
+export type TelegramEventType = "themeChanged" | "viewportChanged";
+
 export interface TelegramWebApp {
   initData: string;
   initDataUnsafe: { user?: TelegramWebAppUser };
   colorScheme?: "light" | "dark";
+  /** Optional: absent in test doubles and treated as "no Telegram colours". */
+  themeParams?: TelegramThemeParams;
+  /**
+   * Height of the visible area in its last stable state, in CSS pixels. The official script
+   * keeps it `false` until the client reports a size, so anything but a positive number is
+   * ignored.
+   */
+  viewportStableHeight?: number | false;
   ready(): void;
   expand(): void;
+  onEvent?(eventType: TelegramEventType, handler: () => void): void;
+  offEvent?(eventType: TelegramEventType, handler: () => void): void;
   BackButton?: TelegramBackButton;
 }
 
@@ -62,4 +89,82 @@ export function announceReady(app: TelegramWebApp | null): void {
   if (!app) return;
   app.ready();
   app.expand();
+}
+
+/**
+ * The first valid field wins; with none, the stylesheet palette for the current `data-theme`
+ * applies. The brand gradient, accents, errors and the focus colour always stay the app's own.
+ */
+const THEME_VARIABLES: ReadonlyArray<readonly [string, ReadonlyArray<keyof TelegramThemeParams>]> =
+  [
+    ["--bg", ["secondary_bg_color", "bg_color"]],
+    ["--surface", ["section_bg_color", "bg_color"]],
+    ["--surface-muted", ["secondary_bg_color"]],
+    ["--text", ["text_color"]],
+    ["--text-muted", ["subtitle_text_color", "hint_color"]],
+  ];
+
+/** The CSS variable with Telegram's stable viewport height ("123px"); CSS falls back to 100vh. */
+export const APP_HEIGHT_VARIABLE = "--app-height";
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+function themeColor(
+  params: TelegramThemeParams | undefined,
+  keys: ReadonlyArray<keyof TelegramThemeParams>,
+): string | null {
+  if (typeof params !== "object" || params === null) return null;
+  for (const key of keys) {
+    const value: unknown = params[key];
+    if (typeof value === "string" && HEX_COLOR.test(value)) return value;
+  }
+  return null;
+}
+
+/**
+ * Apply the colour scheme and Telegram's colours to `root`. Values go through CSSOM
+ * (`style.setProperty`), which the CSP `style-src 'self'` allows; a colour that is missing
+ * or invalid is removed so the stylesheet value applies again. Outside Telegram: light.
+ */
+export function applyTelegramTheme(app: TelegramWebApp | null, root: HTMLElement): void {
+  root.dataset.theme = readColorScheme(app);
+  for (const [variable, keys] of THEME_VARIABLES) {
+    const color = themeColor(app?.themeParams, keys);
+    if (color === null) root.style.removeProperty(variable);
+    else root.style.setProperty(variable, color);
+  }
+}
+
+/** Apply Telegram's stable viewport height to `root`, or fall back to the CSS default. */
+export function applyViewportHeight(app: TelegramWebApp | null, root: HTMLElement): void {
+  const height = app?.viewportStableHeight;
+  if (typeof height === "number" && Number.isFinite(height) && height > 0) {
+    root.style.setProperty(APP_HEIGHT_VARIABLE, `${height}px`);
+  } else {
+    root.style.removeProperty(APP_HEIGHT_VARIABLE);
+  }
+}
+
+/**
+ * Apply the theme and height now and follow `themeChanged` / `viewportChanged`. Returns the
+ * function that removes both handlers (`offEvent`). Safe without Telegram and on clients
+ * without `onEvent` / `offEvent`.
+ */
+export function watchTelegramEnvironment(
+  app: TelegramWebApp | null,
+  root: HTMLElement = document.documentElement,
+): () => void {
+  applyTelegramTheme(app, root);
+  applyViewportHeight(app, root);
+  if (!app || typeof app.onEvent !== "function") return () => {};
+
+  const onTheme = () => applyTelegramTheme(app, root);
+  const onViewport = () => applyViewportHeight(app, root);
+  app.onEvent("themeChanged", onTheme);
+  app.onEvent("viewportChanged", onViewport);
+  return () => {
+    if (typeof app.offEvent !== "function") return;
+    app.offEvent("themeChanged", onTheme);
+    app.offEvent("viewportChanged", onViewport);
+  };
 }
