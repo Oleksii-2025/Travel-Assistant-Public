@@ -3977,6 +3977,8 @@ def test_real_catalog_gains_ber_cgn_str_and_loses_nothing(
 REAL_MANUAL = REPO / "data" / "places" / "manual_names.json"
 REAL_PLACES = REPO / "data" / "places" / "places.json"
 REAL_REPORT = REPO / "data" / "places" / "extract_report.md"
+# Project-approved: exactly these 22 names for 20 places and two search aliases;
+# later three French search aliases were added (CAI, CPT, LED).
 APPROVED_NAMES = {
     "CAG": {"ru": "Аэропорт Кальяри-Эльмас"},
     "CEB": {"ru": "Международный аэропорт Мактан-Себу"},
@@ -4002,7 +4004,15 @@ APPROVED_NAMES = {
     },
     "ZQN": {"it": "Aeroporto di Queenstown"},
 }
-APPROVED_ALIASES = {"CTG": {"ru": ("Картахена",)}, "ZNZ": {"ru": ("Занзибар",)}}
+APPROVED_ALIASES = {
+    "CAI": {"fr": ("Le Caire",)},
+    "CPT": {"fr": ("Le Cap",)},
+    "CTG": {"ru": ("Картахена",)},
+    "LED": {"fr": ("Saint-Pétersbourg",)},
+    "ZNZ": {"ru": ("Занзибар",)},
+}
+# SHA-256 of the canonical content of the approved manual file (recorded in places.json).
+APPROVED_MANUAL_SHA256 = "e35c39334b7282cf7a43a29aa32eff190512708f5a42137e8d9117aab090109d"
 
 
 def _manual(**changes: Any) -> dict[str, Any]:
@@ -4306,7 +4316,9 @@ def test_real_manual_file_is_exactly_the_approved_list() -> None:
     assert names == APPROVED_NAMES
     assert sum(len(langs) for langs in names.values()) == 22 and len(names) == 20
     assert aliases == APPROVED_ALIASES
-    assert (manual.approved_by, manual.approved_at) == ("project", "2026-12-05")
+    assert sum(len(items) for langs in aliases.values() for items in langs.values()) == 5
+    assert (manual.approved_by, manual.approved_at) == ("project", "2026-12-07")
+    assert manual.content_sha256() == APPROVED_MANUAL_SHA256
 
 
 def test_real_build_with_manual_texts_is_the_committed_catalog_and_report() -> None:
@@ -4332,6 +4344,20 @@ def test_real_build_with_manual_texts_is_the_committed_catalog_and_report() -> N
         for lang, name in langs.items():
             assert places[code]["names"][lang] == name
     assert {p["code"] for p in places.values() if "manual_names" in p} == set(APPROVED_NAMES)
-    assert {p["code"] for p in places.values() if "manual_aliases" in p} == {"CTG", "ZNZ"}
+    assert {p["code"] for p in places.values() if "manual_aliases" in p} == {
+        "CAI",
+        "CPT",
+        "CTG",
+        "LED",
+        "ZNZ",
+    }
     assert places["CTG"]["aliases"]["ru"] == ["Картахена"]
     assert places["ZNZ"]["aliases"]["ru"] == ["Занзибар"]
+    # The French aliases are appended after the Wikidata aliases, which stay as they were.
+    for code, alias in (("CAI", "Le Caire"), ("CPT", "Le Cap"), ("LED", "Saint-Pétersbourg")):
+        assert places[code]["manual_aliases"] == ["fr"], code
+        assert places[code]["aliases"]["fr"][-1] == alias, code
+        assert places[code]["aliases"]["fr"].count(alias) == 1, code
+    assert catalog["as_of"] == "2026-11-30"
+    assert catalog["source"]["manual"]["approved_at"] == "2026-12-07"
+    assert catalog["source"]["manual"]["content_sha256"] == APPROVED_MANUAL_SHA256

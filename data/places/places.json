@@ -3920,7 +3920,8 @@
           "Cairo",
           "Cairo Egypt Cairo International Airport",
           "Cairo International Airport",
-          "HECA"
+          "HECA",
+          "Le Caire"
         ],
         "it": [
           "Aeroporto de Il Cairo",
@@ -3937,6 +3938,9 @@
       "code": "CAI",
       "country": "EG",
       "kind": "airport",
+      "manual_aliases": [
+        "fr"
+      ],
       "names": {
         "de": "Flughafen Kairo-International",
         "en": "Cairo International Airport",
@@ -4975,7 +4979,8 @@
           "CPT",
           "D.F. Malan",
           "DF Malan Airport",
-          "FACT"
+          "FACT",
+          "Le Cap"
         ],
         "it": [
           "Aeroporto di Cape Town",
@@ -4993,6 +4998,9 @@
       "code": "CPT",
       "country": "ZA",
       "kind": "airport",
+      "manual_aliases": [
+        "fr"
+      ],
       "names": {
         "de": "Flughafen Kapstadt",
         "en": "Cape Town International Airport",
@@ -8963,7 +8971,8 @@
           "ULLI",
           "Пулково",
           "Санкт-Петербург(Пулково)",
-          "СанктПетербург(Пулково)"
+          "СанктПетербург(Пулково)",
+          "Saint-Pétersbourg"
         ],
         "it": [
           "Aeroporto di Pulkovo"
@@ -8982,6 +8991,9 @@
       "code": "LED",
       "country": "RU",
       "kind": "airport",
+      "manual_aliases": [
+        "fr"
+      ],
       "names": {
         "de": "Flughafen Pulkowo",
         "en": "Pulkovo Airport",
@@ -15967,9 +15979,9 @@
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "licensing_policy": "https://www.wikidata.org/wiki/Wikidata:Licensing",
     "manual": {
-      "approved_at": "2026-12-05",
+      "approved_at": "2026-12-07",
       "approved_by": "project",
-      "content_sha256": "0494408c6247c6d982f61a23a6e2322ef3b602d09b71b3ae185a00faa449a85b",
+      "content_sha256": "e35c39334b7282cf7a43a29aa32eff190512708f5a42137e8d9117aab090109d",
       "file": "data/places/manual_names.json",
       "note": "manually approved names and search aliases of the project; not Wikidata"
     },

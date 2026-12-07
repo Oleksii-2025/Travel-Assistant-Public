@@ -396,6 +396,7 @@ def test_every_place_of_the_real_catalog_has_all_five_names(service: PlacesServi
         assert set(place.names) == set(LANGUAGES), place.code
 
 
+# --- manual names and search aliases (project-approved, manual_names.json) ----
 
 APPROVED_MANUAL_NAMES = [
     ("GPS", "de", "Flughafen Seymour (Baltra)"),
@@ -421,7 +422,14 @@ APPROVED_MANUAL_NAMES = [
     ("YTZ", "ru", "Аэропорт Торонто-Сити имени Билли Бишопа"),
     ("ZNZ", "ru", "Международный аэропорт Занзибара имени Абейда Амани Каруме"),
 ]
-MANUAL_SEARCH_ALIASES = [("Картахена", "CTG"), ("Занзибар", "ZNZ")]
+MANUAL_SEARCH_ALIASES = [
+    ("Картахена", "CTG"),
+    ("Занзибар", "ZNZ"),
+    # project-approved: French search aliases
+    ("Le Caire", "CAI"),
+    ("Le Cap", "CPT"),
+    ("Saint-Pétersbourg", "LED"),
+]
 
 
 def test_the_approved_list_has_22_names_for_20_places() -> None:
@@ -466,7 +474,49 @@ def test_manual_aliases_are_catalog_aliases_and_the_project_alias_is_unchanged()
     catalog = load_catalog()
     assert catalog.by_code["CTG"].aliases["ru"] == ("Картахена",)
     assert catalog.by_code["ZNZ"].aliases["ru"] == ("Занзибар",)
+    assert catalog.by_code["CAI"].aliases["fr"][-1] == "Le Caire"
+    assert catalog.by_code["CPT"].aliases["fr"][-1] == "Le Cap"
+    assert catalog.by_code["LED"].aliases["fr"][-1] == "Saint-Pétersbourg"
     assert dict(PROJECT_SEARCH_ALIASES) == {"GVA": ("Женева",)}
+
+
+# French city names approved as search aliases.
+FRENCH_ALIAS_QUERIES = [
+    ("Le Caire", "CAI"),
+    ("le caire", "CAI"),
+    ("LE CAIRE", "CAI"),
+    ("Le Cap", "CPT"),
+    ("le cap", "CPT"),
+    ("Saint-Pétersbourg", "LED"),
+    ("saint-pétersbourg", "LED"),
+    ("saint petersbourg", "LED"),  # the existing normalization drops accents and hyphens
+    ("Saint Pétersbourg", "LED"),
+]
+
+
+@pytest.mark.parametrize(("query", "code"), FRENCH_ALIAS_QUERIES)
+def test_french_search_alias_finds_exactly_its_airport(
+    service: PlacesService, query: str, code: str
+) -> None:
+    assert _codes(service.find(query, "fr")) == [code]
+
+
+@pytest.mark.parametrize(("query", "code"), [("Caire", "CAI"), ("Cap", "CPT")])
+def test_french_single_word_queries_still_find_their_airport(
+    service: PlacesService, query: str, code: str
+) -> None:
+    assert _codes(service.find(query, "fr")) == [code]
+
+
+@pytest.mark.parametrize(("query", "code"), [("Картахена", "CTG"), ("Занзибар", "ZNZ")])
+def test_earlier_manual_aliases_still_work(service: PlacesService, query: str, code: str) -> None:
+    for language in ("fr", "ru", "en"):
+        assert _codes(service.find(query, language)) == [code]
+
+
+def test_french_aliases_do_not_reveal_additional_swiss_airports(service: PlacesService) -> None:
+    for query, _ in FRENCH_ALIAS_QUERIES:
+        assert not {"BRN", "LUG", "SIR"} & set(_codes(service.find(query, "fr"))), query
 
 
 @pytest.mark.parametrize(

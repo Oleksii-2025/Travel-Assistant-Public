@@ -1,5 +1,5 @@
 {
-  "approved_at": "2026-12-05",
+  "approved_at": "2026-12-07",
   "approved_by": "project",
   "kind": "manual_place_texts",
   "names": {
@@ -69,9 +69,24 @@
   "note": "Names and search aliases of the project, approved one by one. Not Wikidata data; no machine translation or transliteration. A manual name only fills a language Wikidata has no label for; search aliases are searched, never displayed. Read by scripts/places/extract.py build.",
   "schema_version": 1,
   "search_aliases": {
+    "CAI": {
+      "fr": [
+        "Le Caire"
+      ]
+    },
+    "CPT": {
+      "fr": [
+        "Le Cap"
+      ]
+    },
     "CTG": {
       "ru": [
         "Картахена"
+      ]
+    },
+    "LED": {
+      "fr": [
+        "Saint-Pétersbourg"
       ]
     },
     "ZNZ": {

@@ -95,7 +95,10 @@ none
 - ZNZ it: Aeroporto Internazionale Abeid Amani Karume
 - ZNZ ru: Международный аэропорт Занзибара имени Абейда Амани Каруме
 - ZQN it: Aeroporto di Queenstown
+- CAI fr search alias: Le Caire
+- CPT fr search alias: Le Cap
 - CTG ru search alias: Картахена
+- LED fr search alias: Saint-Pétersbourg
 - ZNZ ru search alias: Занзибар
 
 ## Other IATA codes on the same item (not offered as separate places)
