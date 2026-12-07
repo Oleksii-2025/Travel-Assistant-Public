@@ -24,6 +24,8 @@ api_v1_router = APIRouter(prefix=API_V1_PREFIX)
 api_v1_router.include_router(health.router)
 # Public: exchanges initData for a session.
 api_v1_router.include_router(auth_router)
+# Private (not in PUBLIC_API_V1_ROUTES): place autocomplete and the Swiss
+# departure airports (GET /places/swiss-departures).
 api_v1_router.include_router(places_router)
 # Private: the user's own language and home airport (GET/PATCH /me).
 api_v1_router.include_router(me_router)

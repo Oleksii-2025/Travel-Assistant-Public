@@ -420,3 +420,121 @@ def test_injected_service_is_used(
         response = test_client.get(URL, params={"q": "Foo", "kind": "city"}, headers=auth(db))
 
     assert codes(response) == ["CCC"]
+
+
+# --- GET /api/v1/places/swiss-departures ---------------------------------------
+
+SWISS_URL = "/api/v1/places/swiss-departures"
+
+
+def test_swiss_departures_are_zrh_gva_bsl_in_the_bot_order(
+    client: TestClient, db: FakeDatabase, catalog_service: PlacesService
+) -> None:
+    response = client.get(SWISS_URL, headers=auth(db, "en"))
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert set(response.json()) == {"items"}
+    assert codes(response) == ["ZRH", "GVA", "BSL"]
+    # The same list as the bot's dialog: PlacesService.swiss_airports, one source of truth.
+    assert codes(response) == [p.code for p in catalog_service.swiss_airports("en")]
+    for item in response.json()["items"]:
+        assert set(item) == ITEM_KEYS  # the /places item format, field for field
+        assert item["kind"] == "airport"
+
+
+def test_swiss_departures_include_bsl_although_its_country_is_france(
+    client: TestClient, db: FakeDatabase
+) -> None:
+    items = {item["code"]: item for item in client.get(SWISS_URL, headers=auth(db)).json()["items"]}
+
+    assert items["BSL"]["country"] == "FR"  # the catalog's country is not the criterion
+    assert {items["ZRH"]["country"], items["GVA"]["country"]} == {"CH"}
+
+
+@pytest.mark.parametrize("language", list(USERS))
+def test_swiss_departures_follow_the_user_language(
+    client: TestClient, db: FakeDatabase, catalog_service: PlacesService, language: str
+) -> None:
+    response = client.get(SWISS_URL, headers=auth(db, language))
+
+    assert response.json()["items"] == [
+        {
+            "code": p.code,
+            "kind": p.kind.value,
+            "name": p.name,
+            "display_name": p.display_name,
+            "display_lang": p.display_lang,
+            "country": p.country,
+            "city_code": p.city_code,
+            "airports": list(p.airports),
+        }
+        for p in catalog_service.swiss_airports(language)
+    ]
+    assert {item["display_lang"] for item in response.json()["items"]} == {language}
+
+
+def test_swiss_departures_need_a_session(client: TestClient, db: FakeDatabase) -> None:
+    for headers in ({}, {"Authorization": "Bearer garbage"}):
+        response = client.get(SWISS_URL, headers=headers)
+        assert response.status_code == 401
+        assert response.json() == error_body("unauthorized")
+        assert response.headers["www-authenticate"] == "Bearer"
+    assert client.post(SWISS_URL).status_code == 401
+    assert client.post(SWISS_URL, headers=auth(db)).status_code == 405
+
+
+def test_swiss_departures_use_the_injected_service(
+    settings: Settings, users: UsersService, db: FakeDatabase
+) -> None:
+    service = PlacesService(
+        parse_catalog(
+            _catalog(
+                _airport(
+                    "BSL",
+                    category="swiss_departure",
+                    country="FR",
+                    swiss_departure="main",
+                    swiss_offered=True,
+                ),
+                _airport(
+                    "ZRH",
+                    category="swiss_departure",
+                    country="CH",
+                    swiss_departure="main",
+                    swiss_offered=True,
+                ),
+                _airport("CDG"),
+            )
+        )
+    )
+    with TestClient(build(settings, users, places=service)) as test_client:
+        response = test_client.get(SWISS_URL, headers=auth(db))
+
+    assert codes(response) == ["ZRH", "BSL"]  # approved order, not catalog order
+
+
+def test_swiss_departures_without_a_catalog_are_503(
+    tmp_path: Path, users: UsersService, db: FakeDatabase
+) -> None:
+    settings = load_settings(
+        _env_file=None,
+        app_env="test",
+        travelpayouts_marker=FAKE_MARKER,
+        places_catalog_path=str(tmp_path / "missing.json"),
+        **FAKE_SECRETS,
+    )
+    with TestClient(build(settings, users), raise_server_exceptions=False) as test_client:
+        response = test_client.get(SWISS_URL, headers=auth(db))
+        without_token = test_client.get(SWISS_URL)
+
+    assert response.status_code == 503
+    assert response.json() == error_body("service_unavailable", retryable=True)
+    assert without_token.status_code == 401
+
+
+def test_openapi_documents_swiss_departures_without_parameters(client: TestClient) -> None:
+    operation = client.get("/openapi.json").json()["paths"][SWISS_URL]
+
+    assert set(operation) == {"get"}
+    assert operation["get"].get("parameters", []) == []

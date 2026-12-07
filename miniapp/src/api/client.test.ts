@@ -4,6 +4,7 @@ import {
   CDG,
   INIT_DATA,
   PAR,
+  SWISS_DEPARTURES,
   TOKEN,
   apiError,
   fakeFetch,
@@ -15,7 +16,7 @@ import {
   session,
 } from "../test/fakeBackend";
 import { createApiClient } from "./client";
-import { ApiError } from "./errors";
+import { ApiError, MAX_RETRY_AFTER_SECONDS, parseRetryAfter } from "./errors";
 
 const NOW = 1_800_000_000_000;
 
@@ -340,4 +341,158 @@ describe("places", () => {
 
     expect(calls.filter((c) => c.url.startsWith("/api/v1/auth"))).toHaveLength(2);
   });
+});
+
+describe("Swiss departures", () => {
+  it("reads the list with the Bearer token, in the backend's order", async () => {
+    const { api, calls } = client((url) =>
+      url.startsWith("/api/v1/auth") ? session() : places(...SWISS_DEPARTURES),
+    );
+
+    const found = await api.getSwissDepartures();
+
+    expect(found.map((p) => p.code)).toEqual(["ZRH", "GVA", "BSL"]);
+    const request = calls[1];
+    expect(request?.url).toBe("/api/v1/places/swiss-departures");
+    expect(request?.init.method).toBe("GET");
+    expect(header(request!, "Authorization")).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("rejects a list with a city instead of guessing", async () => {
+    const { api } = client((url) => (url.startsWith("/api/v1/auth") ? session() : places(ZRH, PAR)));
+
+    expect((await failure(api.getSwissDepartures())).kind).toBe("server");
+  });
+
+  it("an empty list is a loading failure that can be retried, not an empty choice", async () => {
+    const { api } = client((url) => (url.startsWith("/api/v1/auth") ? session() : places()));
+
+    const error = await failure(api.getSwissDepartures());
+
+    expect(error.kind).toBe("unavailable");
+    expect(error.code).toBe("no_swiss_departures");
+    expect(error.retryable).toBe(true);
+  });
+
+  it.each([[{}], [{ items: [{ code: "ZRH" }] }], [[]]])("rejects a malformed answer %#", async (body) => {
+    const { api } = client((url) => (url.startsWith("/api/v1/auth") ? session() : json(200, body)));
+
+    expect((await failure(api.getSwissDepartures())).kind).toBe("server");
+  });
+});
+
+describe("rate limiting (429)", () => {
+  function limited(headers: Record<string, string>) {
+    return json(429, { error: { code: "rate_limited", message_key: "errors.rate_limited", retryable: true } }, headers);
+  }
+
+  it("is its own kind, retryable, with the seconds of Retry-After", async () => {
+    const { api } = client((url) => (url.startsWith("/api/v1/auth") ? session() : limited({ "Retry-After": "7" })));
+
+    const error = await failure(api.searchPlaces({ q: "GVA" }));
+
+    expect(error.kind).toBe("rate_limited");
+    expect(error.status).toBe(429);
+    expect(error.code).toBe("rate_limited");
+    expect(error.retryable).toBe(true);
+    expect(error.retryAfter).toBe(7);
+    expect(error.message).toBe("API error: rate_limited");
+  });
+
+  it("is not repeated automatically", async () => {
+    const { api, calls } = client((url) =>
+      url.startsWith("/api/v1/auth") ? session() : limited({ "Retry-After": "3" }),
+    );
+
+    await failure(api.getMe());
+
+    expect(calls.filter((c) => c.url === "/api/v1/me")).toHaveLength(1);
+  });
+
+  it("from the auth endpoint too (limit by IP before initData is checked)", async () => {
+    const { api } = client(() => limited({ "Retry-After": "60" }));
+
+    const error = await failure(api.authenticate());
+
+    expect(error.kind).toBe("rate_limited");
+    expect(error.retryAfter).toBe(60);
+  });
+
+  it("without Retry-After keeps the kind and gives no delay", async () => {
+    const { api } = client(() => limited({}));
+
+    const error = await failure(api.authenticate());
+
+    expect(error.kind).toBe("rate_limited");
+    expect(error.retryAfter).toBeNull();
+  });
+
+  it("is still recognised when the body is not JSON (a proxy page)", async () => {
+    const { api } = client(
+      () => new Response("Too Many Requests", { status: 429, headers: { "Retry-After": "5" } }),
+    );
+
+    const error = await failure(api.authenticate());
+
+    expect(error.kind).toBe("rate_limited");
+    expect(error.retryable).toBe(true);
+    expect(error.retryAfter).toBe(5);
+  });
+
+  it("reads an HTTP-date Retry-After against the client's clock", async () => {
+    const date = new Date(NOW + 30_000).toUTCString(); // e.g. "Fri, 15 Jan 2027 08:00:30 GMT"
+    const { api } = client(() => limited({ "Retry-After": date }));
+
+    expect((await failure(api.authenticate())).retryAfter).toBe(30);
+  });
+
+  it("the other errors are unchanged and carry no delay", async () => {
+    const { api } = client(() => apiError(503, "service_unavailable", true));
+
+    const error = await failure(api.authenticate());
+
+    expect(error.kind).toBe("unavailable");
+    expect(error.retryAfter).toBeNull();
+  });
+});
+
+describe("parseRetryAfter", () => {
+  it.each([
+    ["0", 0],
+    ["1", 1],
+    [" 120 ", 120],
+    ["Thu, 01 Jan 1970 00:00:10 GMT", 10],
+    ["Thu, 01 Jan 1970 00:00:00 GMT", 0], // a date in the past: no wait
+    ["3600", 3600],
+    ["3601", 3600], // capped at one hour
+    ["9999999999", 3600],
+    ["Fri, 01 Jan 2100 00:00:00 GMT", 3600], // a date years ahead is capped too
+  ])("%s → %s s", (value, seconds) => {
+    expect(parseRetryAfter(value, 0)).toBe(seconds);
+  });
+
+  it("the cap is one hour", () => {
+    expect(MAX_RETRY_AFTER_SECONDS).toBe(3600);
+  });
+
+  it.each([
+    null,
+    "",
+    "-1",
+    "1.5",
+    "+5",
+    "soon",
+    "2027-01-01",
+    "1e3",
+    "Thursday, 01-Jan-70 00:00:10 GMT",
+    "12345678901",
+    "Mon, 31 Feb 2027 00:00:00 GMT", // no such date (Date.parse would roll it to 3 March)
+    "Fri, 01 Jan 1970 00:00:10 GMT", // 1 January 1970 was a Thursday
+    "Thu, 01 Jan 1970 24:00:00 GMT",
+  ])(
+    "%s → no delay",
+    (value) => {
+      expect(parseRetryAfter(value, 0)).toBeNull();
+    },
+  );
 });

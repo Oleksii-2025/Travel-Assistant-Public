@@ -11,6 +11,7 @@ export type ApiErrorKind =
   | "unauthorized" // 401: initData invalid or expired, or no valid session after a retry
   | "not_registered" // 403 user_not_registered: start the bot with /start first
   | "validation" // 422: invalid parameters
+  | "rate_limited" // 429 rate_limited: too many requests, wait `retryAfter` seconds
   | "unavailable" // 503, or 502/504 from a failed or slow upstream source (timetable)
   | "network" // no response (offline, DNS, connection reset)
   | "server"; // 5xx, other statuses, or a response of an unexpected shape
@@ -20,14 +21,24 @@ export class ApiError extends Error {
   readonly status: number | null;
   readonly code: string | null;
   readonly retryable: boolean;
+  /** Seconds to wait before trying again (the `Retry-After` header), or null if the
+   * response gave none or an unreadable one. */
+  readonly retryAfter: number | null;
 
-  constructor(kind: ApiErrorKind, status: number | null, code: string | null, retryable: boolean) {
+  constructor(
+    kind: ApiErrorKind,
+    status: number | null,
+    code: string | null,
+    retryable: boolean,
+    retryAfter: number | null = null,
+  ) {
     super(`API error: ${kind}`);
     this.name = "ApiError";
     this.kind = kind;
     this.status = status;
     this.code = code;
     this.retryable = retryable;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -55,6 +66,8 @@ export function kindForStatus(status: number, code: string | null): ApiErrorKind
       return code === "user_not_registered" ? "not_registered" : "server";
     case 422:
       return "validation";
+    case 429: // rate_limited, with Retry-After
+      return "rate_limited";
     case 502: // upstream_error (e.g. the timetable source failed)
     case 503:
     case 504: // upstream_timeout
@@ -64,8 +77,38 @@ export function kindForStatus(status: number, code: string | null): ApiErrorKind
   }
 }
 
+/** The longest wait the app accepts from `Retry-After` (one hour): a larger or absurd
+ * value (a misconfigured proxy, a date years ahead) is cut to this, never trusted as is. */
+export const MAX_RETRY_AFTER_SECONDS = 3600;
+
+const DELAY_SECONDS = /^\d{1,10}$/;
+// IMF-fixdate, the only HTTP-date form senders may use (RFC 9110 §5.6.7).
+const HTTP_DATE = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+
+/**
+ * Seconds to wait from a `Retry-After` value (RFC 9110 §10.2.3): delay-seconds (what
+ * the backend sends, at least 1) or an HTTP-date, counted from `nowMs`; at most
+ * `MAX_RETRY_AFTER_SECONDS`. Null when the header is missing or not one of these forms
+ * (including an impossible date such as 31 February, which `Date.parse` would roll
+ * over); a date in the past gives 0.
+ */
+export function parseRetryAfter(value: string | null, nowMs: number): number | null {
+  if (value === null) return null;
+  const text = value.trim();
+  if (DELAY_SECONDS.test(text)) return Math.min(Number(text), MAX_RETRY_AFTER_SECONDS);
+  if (!HTTP_DATE.test(text)) return null;
+  const at = Date.parse(text);
+  // Writing the parsed instant back must give the same text: rejects rolled-over dates,
+  // out-of-range times and a weekday that does not match the date.
+  if (Number.isNaN(at) || new Date(at).toUTCString() !== text) return null;
+  return Math.min(Math.max(0, Math.ceil((at - nowMs) / 1000)), MAX_RETRY_AFTER_SECONDS);
+}
+
 /** An ApiError for a non-2xx response (reads the body, which may not be JSON). */
-export async function errorFromResponse(response: Response): Promise<ApiError> {
+export async function errorFromResponse(
+  response: Response,
+  nowMs: number = Date.now(),
+): Promise<ApiError> {
   let code: string | null = null;
   let retryable = false;
   try {
@@ -78,7 +121,13 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
     // Not JSON (e.g. a proxy error page): the status alone decides.
   }
   const kind = kindForStatus(response.status, code);
-  return new ApiError(kind, response.status, code, retryable || kind === "unavailable");
+  return new ApiError(
+    kind,
+    response.status,
+    code,
+    retryable || kind === "unavailable" || kind === "rate_limited",
+    parseRetryAfter(response.headers.get("Retry-After"), nowMs),
+  );
 }
 
 export function networkError(): ApiError {

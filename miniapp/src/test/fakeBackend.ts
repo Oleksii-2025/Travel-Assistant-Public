@@ -1,6 +1,7 @@
 /**
- * Responses follow the real contracts; the place items are copied from the real catalog's
- * fields, but the tests only check how the app shows whatever the backend returns.
+ * A fake of the backend endpoints for tests. Responses follow the real contracts;
+ * the place items are copied from the real catalog's fields, but
+ * the tests only check how the app shows whatever the backend returns.
  */
 
 import type { Place } from "../api/types";
@@ -66,6 +67,32 @@ export const ZRH: Place = {
   city_code: null,
   airports: [],
 };
+
+export const ORY: Place = {
+  code: "ORY",
+  kind: "airport",
+  name: "Paris Orly Airport",
+  display_name: "Paris Orly Airport (ORY)",
+  display_lang: "en",
+  country: "FR",
+  city_code: "PAR",
+  airports: [],
+};
+
+/** In the real catalog BSL is a Swiss departure airport with country FR. */
+export const BSL: Place = {
+  code: "BSL",
+  kind: "airport",
+  name: "EuroAirport Basel-Mulhouse-Freiburg",
+  display_name: "EuroAirport Basel-Mulhouse-Freiburg (BSL)",
+  display_lang: "en",
+  country: "FR",
+  city_code: null,
+  airports: [],
+};
+
+/** GET /api/v1/places/swiss-departures of the real catalog (same order). */
+export const SWISS_DEPARTURES: readonly Place[] = [ZRH, GVA, BSL];
 
 /** A GET/PATCH /api/v1/me answer. */
 export function me(language = "en", airport: Place | null = null) {

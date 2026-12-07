@@ -26,6 +26,10 @@ export interface ApiClientOptions {
 export interface ApiClient {
   authenticate(): Promise<void>;
   searchPlaces(query: PlacesQuery): Promise<Place[]>;
+  /** GET /api/v1/places/swiss-departures: the Swiss departure airports (ZRH, GVA, BSL)
+   * in the approved order — the only source of that list in the app. An empty list is
+   * an "unavailable" error (code `no_swiss_departures`, retryable). */
+  getSwissDepartures(signal?: AbortSignal): Promise<Place[]>;
   /** GET /api/v1/me: the user's language and home airport. */
   getMe(signal?: AbortSignal): Promise<Me>;
   /** PATCH /api/v1/me: change the language and/or the home airport (null clears it). */
@@ -36,6 +40,7 @@ export interface ApiClient {
 
 const AUTH_PATH = "/api/v1/auth/telegram";
 const PLACES_PATH = "/api/v1/places";
+const SWISS_DEPARTURES_PATH = "/api/v1/places/swiss-departures";
 const ME_PATH = "/api/v1/me";
 
 function isMe(value: unknown): value is Me {
@@ -82,6 +87,20 @@ function malformed(status: number): ApiError {
   return new ApiError("server", status, "unexpected_response", false);
 }
 
+/** The `items` of a places response ({"items": [Place, ...]}), checked item by item. */
+function placesFrom(body: unknown): Place[] {
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !Array.isArray((body as { items?: unknown }).items)
+  ) {
+    throw malformed(200);
+  }
+  const items = (body as { items: unknown[] }).items;
+  if (!items.every(isPlace)) throw malformed(200);
+  return items;
+}
+
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const now = options.now ?? (() => Date.now());
@@ -106,7 +125,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     } catch {
       throw networkError();
     }
-    if (!response.ok) throw await errorFromResponse(response);
+    if (!response.ok) throw await errorFromResponse(response, now());
     let body: unknown;
     try {
       body = await response.json();
@@ -155,7 +174,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         session.clear();
         continue;
       }
-      if (!response.ok) throw await errorFromResponse(response);
+      if (!response.ok) throw await errorFromResponse(response, now());
       try {
         return await response.json();
       } catch (error) {
@@ -178,16 +197,17 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const body = await authorizedRequest("GET", `${PLACES_PATH}?${params.toString()}`, {
         signal,
       });
-      if (
-        typeof body !== "object" ||
-        body === null ||
-        !Array.isArray((body as { items?: unknown }).items)
-      ) {
-        throw malformed(200);
-      }
-      const items = (body as { items: unknown[] }).items;
-      if (!items.every(isPlace)) throw malformed(200);
-      return items;
+      return placesFrom(body);
+    },
+
+    async getSwissDepartures(signal) {
+      const places = placesFrom(await authorizedRequest("GET", SWISS_DEPARTURES_PATH, { signal }));
+      // One side of every route: only airports can be offered there.
+      if (!places.every((place) => place.kind === "airport")) throw malformed(200);
+      // Without them no route can be built: a failure to load (retryable), never an
+      // empty choice.
+      if (places.length === 0) throw new ApiError("unavailable", 200, "no_swiss_departures", true);
+      return places;
     },
 
     async getMe(signal) {

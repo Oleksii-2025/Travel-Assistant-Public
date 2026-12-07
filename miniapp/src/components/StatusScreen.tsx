@@ -28,6 +28,8 @@ export function statusTexts(kind: Exclude<StatusKind, "loading">): Texts {
       return { title: "status.unavailable.title", body: "status.unavailable.body", retry: true };
     case "network":
       return { title: "status.network.title", body: "status.network.body", retry: true };
+    case "rate_limited":
+      return { title: "status.rate_limited.title", body: "status.rate_limited.body", retry: true };
     default:
       return { title: "status.error.title", body: "status.error.body", retry: true };
   }

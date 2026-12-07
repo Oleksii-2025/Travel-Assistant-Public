@@ -389,6 +389,15 @@ svg {
   color: var(--text-muted);
 }
 
+.place-field:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.segmented.route-card__direction {
+  margin-top: 0;
+}
+
 .swap-button {
   position: absolute;
   right: 14px;
@@ -540,6 +549,11 @@ svg {
   background: var(--surface-muted);
 }
 
+.place-row[aria-pressed="true"] {
+  border-color: var(--blue-600);
+  background: var(--blue-100);
+}
+
 .place-row--nested {
   padding-left: 28px;
 }
@@ -592,6 +606,207 @@ svg {
 
 .inline-error p {
   margin: 0;
+}
+
+/* --- Trip type, dates, bottom sheet, calendar ------------------------------ */
+
+.segmented.segmented--two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.date-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.place-field.date-field {
+  padding-right: 14px;
+}
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(16, 42, 67, 0.45);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow);
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.sheet__title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.calendar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calendar__month {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.calendar__grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-top: 8px;
+}
+
+.calendar__grid th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 4px 0;
+  text-transform: capitalize;
+}
+
+.calendar__grid td {
+  padding: 2px;
+  text-align: center;
+}
+
+.calendar__day {
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.calendar__day:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.calendar__day:disabled {
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.calendar__day[aria-current="date"] {
+  border-color: var(--border);
+  font-weight: 700;
+}
+
+.calendar__day--departure {
+  background: var(--blue-100);
+}
+
+/* --- Passengers and class --------------------------------------------------- */
+
+.place-field.passengers-field {
+  padding-right: 14px;
+  margin-bottom: 12px;
+}
+
+.counters {
+  display: flex;
+  flex-direction: column;
+}
+
+.counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.counter__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.counter__name {
+  font-weight: 600;
+}
+
+.counter__age {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.counter__controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.counter__button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--blue-600);
+  background: var(--surface);
+  color: var(--blue-600);
+  cursor: pointer;
+}
+
+.counter__button:disabled {
+  border-color: var(--border);
+  color: var(--text-muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.counter__value {
+  min-width: 2ch;
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.counters__limits {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.calendar__day--selected,
+.calendar__day--selected:hover:not(:disabled) {
+  background: var(--blue-600);
+  color: #fff;
+  font-weight: 700;
 }
 
 /* --- Status screens ---------------------------------------------------------------- */

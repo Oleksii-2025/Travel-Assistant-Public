@@ -13,6 +13,9 @@ interface SettingsScreenProps {
   onClose: () => void;
   /** Errors that end the session (401 after a retry, 403): handled by the app. */
   onSessionError: (kind: ApiErrorKind) => void;
+  /**
+   * Called with the saved settings when the save included the language (the app applies it).
+   */
   onSaved: (me: Me) => void;
 }
 
@@ -89,7 +92,7 @@ export function SettingsScreen({ client, onClose, onSessionError, onSaved }: Set
         setLanguage(me.language);
         setAirport(airportOf(me));
         setSave({ status: "saved" });
-        onSaved(me);
+        if (update.language !== undefined) onSaved(me);
       })
       .catch((error: unknown) => {
         const kind = errorKind(error);

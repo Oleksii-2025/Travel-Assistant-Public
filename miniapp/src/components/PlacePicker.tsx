@@ -158,7 +158,13 @@ export function PlacePicker({
             <p>
               {state.kind === "validation" || state.kind === "bad_request"
                 ? t("picker.invalid")
-                : t(state.kind === "network" ? "status.network.body" : "status.unavailable.body")}
+                : t(
+                    state.kind === "network"
+                      ? "status.network.body"
+                      : state.kind === "rate_limited"
+                        ? "status.rate_limited.body"
+                        : "status.unavailable.body",
+                  )}
             </p>
             <button type="button" className="button button--ghost" onClick={() => setAttempt((n) => n + 1)}>
               {t("action.retry")}

@@ -1,4 +1,12 @@
-"""Private:"""
+"""``GET /api/v1/places``: place autocomplete for the Mini App, and ``GET
+/api/v1/places/swiss-departures``: the Swiss departure airports. Private: Data come only
+from the local catalog. ``/places`` uses ``PlacesService.find``:
+``/places/swiss-departures`` uses ``PlacesService.swiss_airports`` — the same list and order
+as the bot's search dialog (ZRH, GVA, BSL), so the Mini App has one source of truth and
+never decides by ``country`` (BSL is in France). Both answer with the same item format. The
+catalog is loaded once when the app is built; if it is missing or invalid the app still
+starts and these endpoints answer 503.
+"""
 
 from __future__ import annotations
 
@@ -85,9 +93,31 @@ def search_places(
     kind: Annotated[PlaceKind | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_RESULTS)] = DEFAULT_LIMIT,
 ) -> JSONResponse:
+    found = _service(request).find(q, user.language, limit=limit, kind=kind)
+    return _answer(found)
+
+
+@router.get(
+    "/swiss-departures",
+    response_model=PlacesResponse,
+    responses={
+        401: {"description": "No valid session"},
+        503: {"description": "The places catalog or Mini App auth is unavailable"},
+    },
+)
+def swiss_departures(request: Request, user: SessionUser) -> JSONResponse:
+    """The Swiss departure airports offered to users, in the approved order (ZRH, GVA,
+    BSL): one side of every Mini App route, as in the bot. No parameters."""
+    return _answer(_service(request).swiss_airports(user.language))
+
+
+def _service(request: Request) -> PlacesService:
     places: PlacesService | None = request.app.state.places
     if places is None:
         raise ApiError(503, "service_unavailable", retryable=True)
-    found = places.find(q, user.language, limit=limit, kind=kind)
+    return places
+
+
+def _answer(found: list[LocalizedPlace]) -> JSONResponse:
     body = PlacesResponse(items=[place_item(place) for place in found])
     return JSONResponse(content=body.model_dump(), headers=NO_STORE)
