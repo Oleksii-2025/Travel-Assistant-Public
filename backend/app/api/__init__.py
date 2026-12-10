@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api import health
 from app.modules.auth.router import router as auth_router
 from app.modules.places.router import router as places_router
+from app.modules.trains.router import router as trains_router
 from app.modules.users.router import router as me_router
 
 API_V1_PREFIX = "/api/v1"
@@ -29,5 +30,8 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(places_router)
 # Private: the user's own language and home airport (GET/PATCH /me).
 api_v1_router.include_router(me_router)
+# Private: station and connection search through OJP 2.0 (GET
+# /trains/stations, GET /trains/connections).
+api_v1_router.include_router(trains_router)
 
 __all__ = ["API_V1_PREFIX", "PUBLIC_API_V1_ROUTES", "api_v1_router", "health"]

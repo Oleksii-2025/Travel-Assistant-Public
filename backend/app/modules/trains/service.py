@@ -13,8 +13,16 @@ the gap (03:00); - a time that exists twice (fall back, 02:00–02:59) is the ea
 (summer time), and ``RequestedDeparture`` reports ``ambiguous_time=True`` with the chosen
 UTC offset, next to the time the user entered; - any other time is used as entered.
 **Errors** of ``OjpClient`` and of the budget (``ProviderError`` subclasses) pass through
-unchanged. Search by arrival time is not offered: the request form is not verified
-(``ojp_requests``).
+unchanged. ``cache.py``). ``from_settings`` gives the service a ``TrainsCache`` of its own
+process: identical station searches are answered from memory for 10 minutes, identical
+connection searches for 60 seconds, and identical concurrent searches share one request. The
+key is built from the validated parameters that are sent to OJP (``StationKey``,
+``ConnectionKey``: departure as the UTC instant), so it is checked after the input and
+before the budget. A cached answer uses no budget slot — also while PostgreSQL is down; on a
+miss the budget is asked as before and ``budget_unavailable`` still stops the request.
+Results with ``problem_codes`` and failures are not kept. ``TrainsService(client)`` without
+``cache`` does not cache. Search by arrival time is not offered: the request form is not
+verified (``ojp_requests``).
 """
 
 from __future__ import annotations
@@ -30,6 +38,7 @@ import httpx
 from app.core.config import ConfigurationError, Feature, Settings
 from app.db.session import Database
 from app.modules.trains.budget import PostgresOjpBudget
+from app.modules.trains.cache import ConnectionKey, StationKey, TrainsCache
 from app.modules.trains.models import ZURICH, StationSearchResult, TripSearchResult
 from app.modules.trains.providers.ojp import OjpClient
 from app.modules.trains.providers.ojp_requests import MAX_RESULTS, OjpRequestError
@@ -79,8 +88,9 @@ class ConnectionSearch:
 class TrainsService:
     """Station and connection search through ``OjpClient`` (and so the shared budget)."""
 
-    def __init__(self, client: OjpClient) -> None:
+    def __init__(self, client: OjpClient, *, cache: TrainsCache | None = None) -> None:
         self._client = client
+        self._cache = cache
 
     @classmethod
     def from_settings(
@@ -102,7 +112,7 @@ class TrainsService:
         client = OjpClient.from_settings(
             settings, budget=PostgresOjpBudget(database), transport=transport
         )
-        return cls(client) if client is not None else None
+        return cls(client, cache=TrainsCache()) if client is not None else None
 
     def __repr__(self) -> str:
         return "TrainsService()"
@@ -122,10 +132,17 @@ class TrainsService:
         text = _text(query, MAX_QUERY, "invalid_query")
         ojp_language = _language(language)
         count = _count(limit)
-        try:
+        key = StationKey(query=text, language=ojp_language, number_of_results=count)
+
+        async def load() -> StationSearchResult:
             return await self._client.search_stations(
-                text, language=ojp_language, number_of_results=count
+                key.query, language=key.language, number_of_results=key.number_of_results
             )
+
+        try:
+            if self._cache is None:
+                return await load()
+            return await self._cache.stations.get_or_load(key, load, cacheable=_complete)
         except OjpRequestError:  # pragma: no cover - the checks above are stricter
             raise TrainSearchInputError("invalid_parameters") from None
 
@@ -150,19 +167,40 @@ class TrainsService:
         requested = zurich_departure(local_date, local_time)
         ojp_language = _language(language)
         count = _count(limit)
-        try:
-            result = await self._client.search_trips(
-                origin_ref=origin,
-                origin_name=origin_label,
-                destination_ref=destination,
-                destination_name=destination_label,
+        key = ConnectionKey(
+            origin_ref=origin,
+            origin_name=origin_label,
+            destination_ref=destination,
+            destination_name=destination_label,
+            departure=requested.departure,
+            language=ojp_language,
+            number_of_results=count,
+        )
+
+        async def load() -> TripSearchResult:
+            return await self._client.search_trips(
+                origin_ref=key.origin_ref,
+                origin_name=key.origin_name,
+                destination_ref=key.destination_ref,
+                destination_name=key.destination_name,
                 departure=requested.departure,
-                language=ojp_language,
-                number_of_results=count,
+                language=key.language,
+                number_of_results=key.number_of_results,
             )
+
+        try:
+            if self._cache is None:
+                result = await load()
+            else:
+                result = await self._cache.connections.get_or_load(key, load, cacheable=_complete)
         except OjpRequestError:  # pragma: no cover - the checks above are stricter
             raise TrainSearchInputError("invalid_parameters") from None
         return ConnectionSearch(requested=requested, result=result)
+
+
+def _complete(result: StationSearchResult | TripSearchResult) -> bool:
+    """Only answers OJP gave without reporting a problem are kept."""
+    return not result.problem_codes
 
 
 def zurich_departure(local_date: date, local_time: clock_time) -> RequestedDeparture:
@@ -173,7 +211,13 @@ def zurich_departure(local_date: date, local_time: clock_time) -> RequestedDepar
         raise TrainSearchInputError("invalid_datetime")
     wall = datetime.combine(local_date, local_time)
     earlier = wall.replace(tzinfo=ZURICH, fold=0)
-    if not _exists(wall, earlier):
+    try:
+        exists = _exists(wall, earlier)
+    except OverflowError:
+        # The instant lies outside the range datetime can hold in UTC (the first minutes of
+        # 0001-01-01, local mean time +00:34:08): it cannot be searched or sent to OJP.
+        raise TrainSearchInputError("invalid_datetime") from None
+    if not exists:
         raise TrainSearchInputError("nonexistent_local_time", suggested_local_time=_after_gap(wall))
     later = wall.replace(tzinfo=ZURICH, fold=1)
     offset = earlier.utcoffset()

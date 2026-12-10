@@ -144,6 +144,13 @@ class Settings(BaseSettings):
     travelpayouts_api_token: SecretStr | None = None
     travelpayouts_marker: str | None = None
 
+    # --- Train search ---
+    # Off by default: a missing or empty TRAINS_ENABLED means false. While off, no
+    # TrainsService (OJP client, request budget) is built and every /api/v1/trains/*
+    # endpoint answers 503 service_unavailable (retryable: false). On: unchanged behaviour,
+    # with OJP_* settings and a database still required.
+    trains_enabled: bool = False
+
     # --- OJP 2.0, opentransportdata.swiss ---
     # API key from the API Manager (one key per API); sent only as "Authorization: Bearer".
     ojp_api_key: SecretStr | None = None

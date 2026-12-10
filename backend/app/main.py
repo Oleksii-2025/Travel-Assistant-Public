@@ -28,6 +28,9 @@ from app.modules.outbound.router import router as outbound_router
 from app.modules.outbound.signing import outbound_signer_from_settings
 from app.modules.places.router import load_places
 from app.modules.places.service import PlacesService
+from app.modules.trains.no_store import install_no_store
+from app.modules.trains.router import router as trains_router
+from app.modules.trains.service import TrainsService
 from app.modules.users.service import UsersService
 
 
@@ -39,6 +42,7 @@ def create_app(
     clock: Callable[[], float] | None = None,
     places: PlacesService | None = None,
     rate_limits: RateLimits | None = None,
+    trains: TrainsService | None = None,
 ) -> FastAPI:
     """Build the app.
 
@@ -54,6 +58,14 @@ def create_app(
     ``places`` lets tests inject a service; by default the local catalog is loaded once
     here (``PLACES_CATALOG_PATH``). If it is missing or invalid the app still starts and
     ``GET /api/v1/places`` answers 503.
+
+    ``trains`` lets tests inject a service (its OJP client on a mock transport). By
+    default it comes from ``TrainsService.from_settings`` — the only factory, with the
+    shared PostgreSQL request budget and this process's cache; without trains settings or
+    a database the app still starts and ``/api/v1/trains/*`` answer 503. With
+    ``TRAINS_ENABLED`` off (the default) no service is built and the endpoints answer 503
+    even if one is injected. A service built here is closed on shutdown; an injected one
+    belongs to the caller.
     """
     if settings is None:
         settings = get_settings()
@@ -67,14 +79,23 @@ def create_app(
         users = UsersService.from_database(database, settings)
     if places is None:
         places = load_places(settings)
+    owned_trains: TrainsService | None = None
+    # TRAINS_ENABLED off (the default): no service at all, so nothing can reach OJP.
+    if trains is None and settings.trains_enabled and isinstance(database, Database):
+        owned_trains = TrainsService.from_settings(settings, database)
+        trains = owned_trains
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
-            if owned_database is not None:
-                owned_database.dispose()
+            try:
+                if owned_trains is not None:
+                    await owned_trains.aclose()
+            finally:
+                if owned_database is not None:
+                    owned_database.dispose()
 
     # Interactive docs are useful locally but are not exposed in production.
     docs_enabled = not settings.is_production
@@ -92,6 +113,7 @@ def create_app(
     app.state.miniapp_auth = miniapp_auth_from_settings(settings)
     app.state.clock = clock if clock is not None else time.time
     app.state.places = places
+    app.state.trains = trains
     # Shared signed redirect GET /out: needs only OUTBOUND_SIGNING_KEY; without
     # it the app still starts and /out answers 503. Links need MINIAPP_URL as well.
     app.state.outbound_signer = outbound_signer_from_settings(settings)
@@ -125,5 +147,6 @@ def create_app(
         app.router.default = site
     app.state.miniapp = site
 
+    install_no_store(app, f"{API_V1_PREFIX}{trains_router.prefix}")
     install_security_headers(app, settings)
     return app

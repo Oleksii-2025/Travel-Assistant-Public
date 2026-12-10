@@ -31,6 +31,7 @@ from app.core.errors import (
 from app.db.session import Database
 from app.modules.i18n.languages import SUPPORTED_LANGUAGES
 from app.modules.trains.budget import PostgresOjpBudget
+from app.modules.trains.cache import TrainsCache
 from app.modules.trains.models import ZURICH
 from app.modules.trains.providers.ojp import OjpClient
 from app.modules.trains.service import (
@@ -386,3 +387,130 @@ def test_unreachable_database_fails_closed(caplog: pytest.LogCaptureFixture) -> 
     assert ojp.bodies == []
     for text in (str(caught.value), caplog.text):
         assert FAKE_DB_PASSWORD not in text and "127.0.0.1" not in text and "Bern" not in text
+
+
+
+
+def run_cached[T](
+    call: Callable[[TrainsService], Awaitable[T]], ojp: Ojp, budget: FakeBudget, cache: TrainsCache
+) -> T:
+    async def main() -> T:
+        client = OjpClient(
+            SecretStr(KEY),
+            FAKE_OJP_REQUESTOR_REF,
+            budget=budget,
+            transport=httpx.MockTransport(ojp),
+        )
+        async with TrainsService(client, cache=cache) as service:
+            return await call(service)
+
+    return asyncio.run(main())
+
+
+def test_factory_gives_the_service_a_cache() -> None:
+    settings = _settings()
+    database = Database.from_settings(settings)  # lazy: no connection is opened
+    try:
+        service = TrainsService.from_settings(settings, database)
+        assert service is not None
+        assert isinstance(service._cache, TrainsCache)
+        asyncio.run(service.aclose())
+    finally:
+        database.dispose()
+
+
+def test_without_a_cache_every_search_asks_ojp() -> None:
+    ojp, budget = Ojp(), FakeBudget()
+
+    async def twice(service: TrainsService) -> None:
+        await service.search_stations("Bern", language="de")
+        await service.search_stations("Bern", language="de")
+
+    run(twice, ojp, budget)
+    assert (len(ojp.bodies), budget.acquired) == (2, 2)
+
+
+def test_identical_concurrent_searches_share_one_request() -> None:
+    ojp, budget = Ojp(), FakeBudget()
+
+    async def together(service: TrainsService) -> list[ConnectionSearch]:
+        return list(await asyncio.gather(*(connections()(service) for _ in range(5))))
+
+    found = run_cached(together, ojp, budget, TrainsCache())
+
+    assert (len(ojp.bodies), budget.acquired) == (1, 1)
+    assert all(search.result is found[0].result for search in found)
+
+
+def test_the_cache_key_is_the_validated_input() -> None:
+    ojp, budget = Ojp(), FakeBudget()
+    cache = TrainsCache()
+
+    async def variants(service: TrainsService) -> None:
+        await connections()(service)
+        await connections(origin_ref=" 8503000 ", destination_name="Bern ")(service)  # trimmed
+        await connections(language="en")(service)
+        await connections(language="ru")(service)  # ru searches in en: same entry
+        await stations(query="Bern")(service)
+        await stations(query=" Bern")(service)
+        await stations(query="bern")(service)  # case is not assumed to be irrelevant
+
+    run_cached(variants, ojp, budget, cache)
+    assert (len(ojp.bodies), budget.acquired) == (4, 4)
+    assert (len(cache.connections), len(cache.stations)) == (2, 2)
+
+
+def test_invalid_input_is_refused_before_the_cache() -> None:
+    ojp, budget = Ojp(), FakeBudget()
+    cache = TrainsCache()
+
+    async def invalid(service: TrainsService) -> None:
+        with pytest.raises(TrainSearchInputError):
+            await connections(local_time=time(2, 30), local_date=date(2026, 3, 29))(service)
+        with pytest.raises(TrainSearchInputError):
+            await stations(query="   ")(service)
+
+    run_cached(invalid, ojp, budget, cache)
+    assert (len(ojp.bodies), budget.acquired, len(cache.connections), len(cache.stations)) == (
+        0,
+        0,
+        0,
+        0,
+    )
+
+
+def test_a_cached_search_does_not_need_the_budget() -> None:
+    ojp, budget = Ojp(), FakeBudget()
+
+    async def search_then_lose_the_database(service: TrainsService) -> None:
+        await connections()(service)
+        budget.error = ProviderUnavailable("ojp", "budget_unavailable")
+        await connections()(service)  # cached
+        with pytest.raises(ProviderUnavailable):
+            await connections(limit=4)(service)  # not cached: the budget still decides
+
+    run_cached(search_then_lose_the_database, ojp, budget, TrainsCache())
+    assert len(ojp.bodies) == 1
+
+
+# --- Instants outside the UTC range of datetime ---
+
+
+@pytest.mark.parametrize("wall", [time(0, 0), time(0, 34), time(0, 34, 7, 999_999)])
+def test_a_time_without_a_representable_utc_instant_is_invalid(wall: time) -> None:
+    # 0001-01-01 Europe/Zurich is local mean time +00:34:08: the UTC instant would be in
+    # year 0. A controlled input error, not an OverflowError.
+    with pytest.raises(TrainSearchInputError) as caught:
+        zurich_departure(date(1, 1, 1), wall)
+    assert caught.value.reason == "invalid_datetime"
+    assert caught.value.__cause__ is None and caught.value.__suppress_context__
+
+
+def test_the_first_representable_instant_is_accepted() -> None:
+    requested = zurich_departure(date(1, 1, 1), time(0, 34, 8))
+    assert requested.departure.astimezone(UTC) == datetime(1, 1, 1, tzinfo=UTC)
+
+
+def test_the_last_date_is_accepted() -> None:
+    requested = zurich_departure(date(9999, 12, 31), time(23, 59, 59))
+    assert requested.departure.astimezone(UTC) == datetime(9999, 12, 31, 22, 59, 59, tzinfo=UTC)
