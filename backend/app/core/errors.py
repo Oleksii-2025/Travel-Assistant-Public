@@ -48,6 +48,49 @@ class ApiError(Exception):
         self.headers = headers
 
 
+class ProviderError(Exception):
+    """An external provider call failed. ``reason`` is a fixed code,
+    never response text, request data or a secret; API layers map these to responses."""
+
+    retryable: bool = False
+
+    def __init__(self, provider: str, reason: str) -> None:
+        self.provider = provider
+        self.reason = reason
+        super().__init__(f"{provider}: {type(self).__name__} ({reason})")
+
+
+class ProviderTimeout(ProviderError):
+    retryable = True
+
+
+class ProviderUnavailable(ProviderError):
+    """5xx answers and network errors."""
+
+    retryable = True
+
+
+class ProviderRateLimited(ProviderError):
+    """429: not retried at once; ``retry_after`` in seconds when the provider sent one."""
+
+    def __init__(self, provider: str, reason: str, retry_after: int | None = None) -> None:
+        super().__init__(provider, reason)
+        self.retry_after = retry_after
+
+
+class ProviderAuthError(ProviderError):
+    """401/403: missing, wrong or blocked key — never retried."""
+
+
+class ProviderBadResponse(ProviderError):
+    """Unusable answer: unexpected status, invalid or unexpected XML/JSON, or an error the
+    provider reported in its answer (``problem_codes``: fixed codes only)."""
+
+    def __init__(self, provider: str, reason: str, problem_codes: tuple[str, ...] = ()) -> None:
+        super().__init__(provider, reason)
+        self.problem_codes = problem_codes
+
+
 def error_body(code: str, *, retryable: bool = False) -> dict[str, dict[str, object]]:
     return {"error": {"code": code, "message_key": f"errors.{code}", "retryable": retryable}}
 

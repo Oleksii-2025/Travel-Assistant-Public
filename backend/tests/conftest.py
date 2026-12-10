@@ -48,18 +48,39 @@ def _no_telegram_network() -> Iterator[None]:
         yield
 
 
+LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
 @pytest.fixture(autouse=True)
-def _no_real_http() -> Iterator[None]:
-    """Tests of HTTP clients use ``httpx.MockTransport``; ``TestClient`` has its own transport.
-    Only loopback servers started by a test itself (``test_access_log.py``) are allowed."""
+def _no_real_http(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Safety net: no test may reach an external HTTP server, sync or async.
+
+    Tests of HTTP clients use ``httpx.MockTransport``; ``TestClient`` has its own transport.
+    Only loopback servers started by a test itself (``test_access_log.py``) are allowed.
+    Manual ``live`` tests (``tests/live``, run only on explicit request) are exempt.
+    """
+    if request.node.get_closest_marker("live") is not None:
+        yield
+        return
     original = httpx.HTTPTransport.handle_request
+    original_async = httpx.AsyncHTTPTransport.handle_async_request
 
     def guarded(self: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
-        if request.url.host not in {"127.0.0.1", "localhost", "::1"}:
+        if request.url.host not in LOOPBACK:
             raise AssertionError(f"real network access in tests: {request.url.host}")
         return original(self, request)
 
-    with patch.object(httpx.HTTPTransport, "handle_request", guarded):
+    async def guarded_async(
+        self: httpx.AsyncHTTPTransport, request: httpx.Request
+    ) -> httpx.Response:
+        if request.url.host not in LOOPBACK:
+            raise AssertionError(f"real network access in tests: {request.url.host}")
+        return await original_async(self, request)
+
+    with (
+        patch.object(httpx.HTTPTransport, "handle_request", guarded),
+        patch.object(httpx.AsyncHTTPTransport, "handle_async_request", guarded_async),
+    ):
         yield
 
 

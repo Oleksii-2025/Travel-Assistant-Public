@@ -29,7 +29,7 @@ keywords = ["postgres"]
 [[rules]]
 id = "travel-assistant-env-secret"
 description = "Project secret variable with a value in an env-style assignment"
-regex = '''(?m)^[ \t]*(?:export[ \t]+)?(?:SESSION_SIGNING_KEY|OUTBOUND_SIGNING_KEY|TELEGRAM_BOT_TOKEN|TELEGRAM_WEBHOOK_SECRET|TRAVELPAYOUTS_API_TOKEN|POSTGRES_PASSWORD)[ \t]*=[ \t]*["']?([^\s"'#]{8,})'''
+regex = '''(?m)^[ \t]*(?:export[ \t]+)?(?:SESSION_SIGNING_KEY|OUTBOUND_SIGNING_KEY|TELEGRAM_BOT_TOKEN|TELEGRAM_WEBHOOK_SECRET|TRAVELPAYOUTS_API_TOKEN|POSTGRES_PASSWORD|OJP_API_KEY)[ \t]*=[ \t]*["']?([^\s"'#]{8,})'''
 secretGroup = 1
 keywords = [
   "signing_key",
@@ -37,6 +37,7 @@ keywords = [
   "webhook_secret",
   "api_token",
   "postgres_password",
+  "ojp_api_key",
 ]
 
   [[rules.allowlists]]
@@ -48,7 +49,7 @@ keywords = [
 [[rules]]
 id = "travel-assistant-literal-secret"
 description = "Project secret variable assigned a quoted string literal"
-regex = '''(?i)\b(?:session_signing_key|outbound_signing_key|telegram_bot_token|telegram_webhook_secret|travelpayouts_api_token|postgres_password)["']?[ \t]*[:=][ \t]*["']([^"'\s]{8,})["']'''
+regex = '''(?i)\b(?:session_signing_key|outbound_signing_key|telegram_bot_token|telegram_webhook_secret|travelpayouts_api_token|postgres_password|ojp_api_key)["']?[ \t]*[:=][ \t]*["']([^"'\s]{8,})["']'''
 secretGroup = 1
 keywords = [
   "signing_key",
@@ -56,6 +57,7 @@ keywords = [
   "webhook_secret",
   "api_token",
   "postgres_password",
+  "ojp_api_key",
 ]
 
 # Clearly fake values used by the test-suite (backend/tests/fakes.py and tests).

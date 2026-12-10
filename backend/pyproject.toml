@@ -39,6 +39,10 @@ dependencies = [
     # images ship no /usr/share/zoneinfo; other packages require tzdata on Windows only.
     # No upper bound: new releases carry time zone rule changes.
     "tzdata>=2026.1",
+    # Safe XML parsing of OJP 2.0 responses: DTDs,
+    # entity declarations and external references are refused. 0.7.1 is the latest stable
+    # release; 0.8 exists only as a release candidate.
+    "defusedxml>=0.7.1,<0.8",
 ]
 
 [project.optional-dependencies]

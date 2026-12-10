@@ -4,10 +4,13 @@ and regains one request every ``60 / per_minute`` seconds. A refused request get
 (``RateLimits``): ``api_user`` — every private ``/api/v1`` request, keyed by ``users.id``
 from the session token, checked right after the token signature (before the database);
 ``auth_ip`` — ``POST /api/v1/auth/telegram``, keyed by the client IP, checked before the
-request body and initData are looked at; Redis) or proxy-level limits are needed then;
-memory is bounded by ``max_keys`` per limiter: fully refilled buckets are swept, and when
-the table is still full the least recently used keys are evicted — under a flood of distinct
-keys (many IPs) an evicted key starts again with a full bucket; IP-based limits only see the
+request body and initData are looked at; ``auth_user`` — the same endpoint, keyed by the
+Telegram user ID, checked right after the initData signature is verified (before the
+database); ``out_ip`` — the public redirect ``GET /out``, keyed by the client IP, checked
+before the query string is looked at. Redis) or proxy-level limits are needed then; memory
+is bounded by ``max_keys`` per limiter: fully refilled buckets are swept, and when the table
+is still full the least recently used keys are evicted — under a flood of distinct keys
+(many IPs) an evicted key starts again with a full bucket; IP-based limits only see the
 address the ASGI server reports; ``X-Forwarded-For`` is used only when the direct peer is in
 ``RATE_LIMIT_TRUSTED_PROXIES`` (see ``client_ip``). Keys are kept in memory only and never
 logged.
@@ -159,6 +162,7 @@ class RateLimits:
     auth_ip: RateLimiter | None
     auth_user: RateLimiter | None
     trusted_proxies: tuple[IPNetwork, ...] = ()
+    out_ip: RateLimiter | None = None
 
     @classmethod
     def from_settings(
@@ -179,7 +183,11 @@ class RateLimits:
                 "auth_user", settings.rate_limit_auth_user_per_minute, clock=clock, max_keys=keys
             ),
             trusted_proxies=proxies,
+            out_ip=RateLimiter(
+                "out_ip", settings.rate_limit_out_ip_per_minute, clock=clock, max_keys=keys
+            ),
         )
 
     def limiters(self) -> Iterable[RateLimiter]:
-        return [lim for lim in (self.api_user, self.auth_ip, self.auth_user) if lim is not None]
+        candidates = (self.api_user, self.auth_ip, self.auth_user, self.out_ip)
+        return [lim for lim in candidates if lim is not None]

@@ -1,0 +1,388 @@
+"""Train search service: input checks, Europe/Zurich times (CET/CEST gaps and
+overlaps), the budget in front of every OJP request, error pass-through and the factory.
+
+``OjpClient`` runs on ``httpx.MockTransport`` with ``FakeBudget`` (order of budget and
+send); the shared PostgreSQL budget itself is tested in
+``tests/integration/test_ojp_budget_postgres.py``. No network.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from pydantic import SecretStr
+
+from app.core.config import load_settings
+from app.core.errors import (
+    ProviderAuthError,
+    ProviderBadResponse,
+    ProviderError,
+    ProviderRateLimited,
+    ProviderTimeout,
+    ProviderUnavailable,
+)
+from app.db.session import Database
+from app.modules.i18n.languages import SUPPORTED_LANGUAGES
+from app.modules.trains.budget import PostgresOjpBudget
+from app.modules.trains.models import ZURICH
+from app.modules.trains.providers.ojp import OjpClient
+from app.modules.trains.service import (
+    MAX_QUERY,
+    OJP_LANGUAGE,
+    ConnectionSearch,
+    TrainSearchInputError,
+    TrainsService,
+    zurich_departure,
+)
+from tests.fakes import FAKE_DB_PASSWORD, FAKE_OJP_REQUESTOR_REF, FAKE_SECRETS, FakeBudget
+
+FIXTURES = Path(__file__).parent / "fixtures" / "ojp"
+LIR_XML = (FIXTURES / "lir-response-be.xml").read_bytes()
+TR_XML = (FIXTURES / "tr-response-zh-be.xml").read_bytes()
+KEY = FAKE_SECRETS["ojp_api_key"]
+CET = timedelta(hours=1)
+CEST = timedelta(hours=2)
+
+Handler = Callable[[httpx.Request], httpx.Response]
+Call = Callable[[TrainsService], Awaitable[Any]]
+
+
+class Ojp:
+    """A mock OJP endpoint that records the bodies it received."""
+
+    def __init__(self, handler: Handler | None = None) -> None:
+        self.bodies: list[bytes] = []
+        self._handler = handler
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.bodies.append(request.content)
+        if self._handler is not None:
+            return self._handler(request)
+        xml = TR_XML if b"<OJPTripRequest>" in request.content else LIR_XML
+        return httpx.Response(200, content=xml)
+
+
+def run[T](call: Callable[[TrainsService], Awaitable[T]], ojp: Ojp, budget: FakeBudget) -> T:
+    async def main() -> T:
+        client = OjpClient(
+            SecretStr(KEY),
+            FAKE_OJP_REQUESTOR_REF,
+            budget=budget,
+            transport=httpx.MockTransport(ojp),
+        )
+        async with TrainsService(client) as service:
+            return await call(service)
+
+    return asyncio.run(main())
+
+
+def stations(**overrides: Any) -> Call:
+    params: dict[str, Any] = {"language": "de"} | overrides
+    query = params.pop("query", "Bern")
+    return lambda service: service.search_stations(query, **params)
+
+
+def connections(**overrides: Any) -> Call:
+    params: dict[str, Any] = {
+        "origin_ref": "8503000",
+        "origin_name": "Zürich HB",
+        "destination_ref": "8507000",
+        "destination_name": "Bern",
+        "local_date": date(2026, 12, 9),
+        "local_time": time(8, 0),
+        "language": "fr",
+    } | overrides
+    return lambda service: service.search_connections(**params)
+
+
+# --- Success and language ---
+
+
+def test_station_search() -> None:
+    ojp, budget = Ojp(), FakeBudget()
+    result = run(stations(query="  Bern  "), ojp, budget)
+    assert len(result.stations) == 9
+    (body,) = ojp.bodies
+    assert b"<Name>Bern</Name>" in body
+    assert b"<siri:Language>de</siri:Language>" in body
+    assert b"<NumberOfResults>10</NumberOfResults>" in body
+    assert budget.acquired == 1
+
+
+def test_connection_search_returns_result_and_departure() -> None:
+    ojp, budget = Ojp(), FakeBudget()
+    search = run(connections(limit=3), ojp, budget)
+    assert isinstance(search, ConnectionSearch)
+    assert search.result.connections
+    requested = search.requested
+    assert (requested.local_date, requested.local_time) == (date(2026, 12, 9), time(8, 0))
+    assert requested.utc_offset == CET and requested.ambiguous_time is False
+    assert requested.departure == datetime(2026, 12, 9, 8, 0, tzinfo=ZURICH)
+    (body,) = ojp.bodies
+    assert b"<DepArrTime>2026-12-09T07:00:00Z</DepArrTime>" in body
+    assert b"<siri:Language>fr</siri:Language>" in body
+    assert b"<NumberOfResults>3</NumberOfResults>" in body
+    assert budget.acquired == 1
+
+
+def test_every_interface_language_has_an_ojp_language() -> None:
+    assert set(OJP_LANGUAGE) == set(SUPPORTED_LANGUAGES)
+    assert OJP_LANGUAGE["ru"] == "en"
+
+
+@pytest.mark.parametrize(("language", "sent"), [("ru", b"en"), ("it", b"it"), ("en", b"en")])
+def test_language_mapping_is_sent(language: str, sent: bytes) -> None:
+    ojp = Ojp()
+    run(stations(language=language), ojp, FakeBudget())
+    assert b"<siri:Language>" + sent + b"</siri:Language>" in ojp.bodies[0]
+
+
+# --- Input checks (before any budget or request) ---
+
+
+@pytest.mark.parametrize(
+    ("call", "reason"),
+    [
+        (stations(query=""), "invalid_query"),
+        (stations(query="   "), "invalid_query"),
+        (stations(query="x" * (MAX_QUERY + 1)), "invalid_query"),
+        (stations(query="Be\nrn"), "invalid_query"),
+        (stations(query="Be\x00rn"), "invalid_query"),
+        (stations(query="Be\ud800rn"), "invalid_query"),
+        (stations(query=None), "invalid_query"),
+        (stations(language="es"), "invalid_language"),
+        (stations(language="RU"), "invalid_language"),
+        (stations(language=None), "invalid_language"),
+        (stations(limit=0), "invalid_limit"),
+        (stations(limit=21), "invalid_limit"),
+        (stations(limit=True), "invalid_limit"),
+        (connections(origin_ref=""), "invalid_station"),
+        (connections(destination_ref="85\n07000"), "invalid_station"),
+        (connections(destination_ref="8503000"), "same_station"),
+        (connections(origin_name="  "), "invalid_station"),
+        (connections(destination_name=1), "invalid_station"),
+        (connections(local_date=datetime(2026, 12, 9, 8, 0)), "invalid_datetime"),
+        (connections(local_date="2026-12-09"), "invalid_datetime"),
+        (connections(local_time="08:00"), "invalid_datetime"),
+        (connections(local_time=time(8, 0, tzinfo=UTC)), "invalid_datetime"),
+        (
+            connections(local_date=date(2026, 3, 29), local_time=time(2, 30)),
+            "nonexistent_local_time",
+        ),
+        (connections(language="xx"), "invalid_language"),
+        (connections(limit=50), "invalid_limit"),
+    ],
+)
+def test_invalid_input_is_refused_before_budget_and_ojp(call: Call, reason: str) -> None:
+    ojp, budget = Ojp(), FakeBudget()
+    with pytest.raises(TrainSearchInputError) as caught:
+        run(call, ojp, budget)
+    assert caught.value.reason == reason and str(caught.value) == reason
+    assert ojp.bodies == [] and budget.acquired == 0
+
+
+def test_query_of_max_length_is_accepted() -> None:
+    run(stations(query="x" * MAX_QUERY), Ojp(), FakeBudget())
+
+
+# --- Europe/Zurich ---
+
+
+@pytest.mark.parametrize(
+    ("day", "wall", "offset", "utc"),
+    [
+        (date(2026, 12, 9), time(8, 0), CET, "2026-12-09T07:00:00Z"),
+        (date(2026, 7, 1), time(8, 0), CEST, "2026-07-01T06:00:00Z"),
+        # Around the gap of 2026-03-29 (02:00-02:59 does not exist).
+        (date(2026, 3, 29), time(1, 59), CET, "2026-03-29T00:59:00Z"),
+        (date(2026, 3, 29), time(3, 0), CEST, "2026-03-29T01:00:00Z"),
+        # Around the overlap of 2026-10-25 (02:00-02:59 occurs twice).
+        (date(2026, 10, 25), time(1, 59), CEST, "2026-10-24T23:59:00Z"),
+        (date(2026, 10, 25), time(3, 0), CET, "2026-10-25T02:00:00Z"),
+    ],
+)
+def test_ordinary_times_are_used_as_entered(
+    day: date, wall: time, offset: timedelta, utc: str
+) -> None:
+    requested = zurich_departure(day, wall)
+    assert requested.ambiguous_time is False and requested.utc_offset == offset
+    assert requested.departure.replace(tzinfo=None) == datetime.combine(day, wall)
+    assert requested.departure.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") == utc
+    ojp = Ojp()
+    run(connections(local_date=day, local_time=wall), ojp, FakeBudget())
+    assert f"<DepArrTime>{utc}</DepArrTime>".encode() in ojp.bodies[0]
+
+
+@pytest.mark.parametrize("wall", [time(2, 0), time(2, 30), time(2, 59), time(2, 59, 30)])
+def test_nonexistent_time_is_refused_with_a_suggestion(wall: time) -> None:
+    with pytest.raises(TrainSearchInputError) as caught:
+        zurich_departure(date(2026, 3, 29), wall)
+    assert caught.value.reason == "nonexistent_local_time"
+    assert caught.value.suggested_local_time == time(3, 0)
+    assert str(caught.value) == "nonexistent_local_time"  # the time is not echoed
+
+
+@pytest.mark.parametrize("wall", [time(2, 0), time(2, 30), time(2, 59)])
+def test_ambiguous_time_is_the_earlier_instant_and_reported(wall: time) -> None:
+    ojp = Ojp()
+    search = run(connections(local_date=date(2026, 10, 25), local_time=wall), ojp, FakeBudget())
+    requested = search.requested
+    assert requested.ambiguous_time is True
+    assert requested.utc_offset == CEST  # the earlier of the two instants
+    assert (requested.local_date, requested.local_time) == (date(2026, 10, 25), wall)
+    assert requested.departure.utcoffset() == CEST
+    utc = datetime(2026, 10, 25, wall.hour - 2, wall.minute, tzinfo=UTC)
+    # PEP 495: an ambiguous time never equals a time in another zone; compare in UTC.
+    assert requested.departure.astimezone(UTC) == utc
+    assert f"<DepArrTime>{utc:%Y-%m-%dT%H:%M:%SZ}</DepArrTime>".encode() in ojp.bodies[0]
+
+
+def test_seconds_are_kept_as_entered() -> None:
+    requested = zurich_departure(date(2026, 12, 9), time(8, 15, 42))
+    assert requested.departure.time() == time(8, 15, 42)
+
+
+def test_every_day_of_a_year_resolves_at_noon() -> None:
+    for offset in range(366):
+        requested = zurich_departure(date(2026, 1, 1) + timedelta(days=offset), time(12, 0))
+        assert requested.utc_offset in (CET, CEST) and not requested.ambiguous_time
+
+
+# --- Budget and errors ---
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ProviderRateLimited("ojp", "budget_minute", 12),
+        ProviderRateLimited("ojp", "budget_day", 7_200),
+        ProviderUnavailable("ojp", "budget_unavailable"),
+    ],
+)
+@pytest.mark.parametrize("call", [stations(), connections()])
+def test_refused_budget_reaches_no_ojp_and_passes_through(error: ProviderError, call: Call) -> None:
+    ojp = Ojp()
+    with pytest.raises(ProviderError) as caught:
+        run(call, ojp, FakeBudget(error))
+    assert caught.value is error and ojp.bodies == []
+
+
+def _raise(exc: Exception) -> Handler:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise exc
+
+    return handler
+
+
+@pytest.mark.parametrize(
+    ("handler", "error_type", "reason"),
+    [
+        (lambda r: httpx.Response(401), ProviderAuthError, "http_401"),
+        (lambda r: httpx.Response(503), ProviderUnavailable, "http_503"),
+        (_raise(httpx.ReadTimeout("t")), ProviderTimeout, "timeout"),
+        (_raise(httpx.ConnectError("x")), ProviderUnavailable, "network"),
+        (lambda r: httpx.Response(200, content=b"<OJP"), ProviderBadResponse, "malformed_xml"),
+        (
+            lambda r: httpx.Response(302, headers={"location": "/x"}),
+            ProviderBadResponse,
+            "http_302",
+        ),
+    ],
+)
+@pytest.mark.parametrize("call", [stations(), connections()])
+def test_client_errors_pass_through(
+    handler: Handler, error_type: type[ProviderError], reason: str, call: Call
+) -> None:
+    budget = FakeBudget()
+    with pytest.raises(ProviderError) as caught:
+        run(call, Ojp(handler), budget)
+    assert type(caught.value) is error_type and caught.value.reason == reason
+    assert budget.acquired == 1  # a failed request still counts
+
+
+def test_ojp_rate_limit_keeps_retry_after() -> None:
+    ojp = Ojp(lambda request: httpx.Response(429, headers={"retry-after": "7"}))
+    with pytest.raises(ProviderRateLimited) as caught:
+        run(stations(), ojp, FakeBudget())
+    assert caught.value.reason == "http_429" and caught.value.retry_after == 7
+
+
+# --- Factory: one way in, always with the PostgreSQL budget ---
+
+
+def _settings(**overrides: Any) -> Any:
+    values: dict[str, Any] = {
+        "ojp_api_key": KEY,
+        "ojp_requestor_ref": FAKE_OJP_REQUESTOR_REF,
+        "database_url": FAKE_SECRETS["database_url"],
+    } | overrides
+    return load_settings(**values)
+
+
+def test_factory_uses_the_postgres_budget() -> None:
+    settings = _settings()
+    database = Database.from_settings(settings)  # lazy: no connection is opened
+    try:
+        service = TrainsService.from_settings(settings, database)
+        assert service is not None
+        assert isinstance(service._client._budget, PostgresOjpBudget)
+        assert repr(service) == "TrainsService()" and KEY not in repr(vars(service))
+        asyncio.run(service.aclose())
+    finally:
+        database.dispose()
+
+
+def test_factory_without_database_is_disabled(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.WARNING)
+    assert TrainsService.from_settings(_settings(), None) is None
+    assert "DATABASE_URL" in caplog.text and KEY not in caplog.text
+
+
+@pytest.mark.parametrize("missing", ["ojp_api_key", "ojp_requestor_ref"])
+def test_factory_without_trains_settings_is_disabled(
+    missing: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING)
+    settings = _settings(**{missing: None})
+    database = Database.from_settings(settings)
+    try:
+        assert TrainsService.from_settings(settings, database) is None
+    finally:
+        database.dispose()
+    assert missing.upper() in caplog.text
+    assert KEY not in caplog.text and FAKE_DB_PASSWORD not in caplog.text
+
+
+def test_unreachable_database_fails_closed(caplog: pytest.LogCaptureFixture) -> None:
+    """PostgreSQL down → no request to OJP, a fixed error, nothing about the database."""
+    caplog.set_level(logging.DEBUG)
+    url = f"postgresql://user:{FAKE_DB_PASSWORD}@127.0.0.1:1/db"
+    settings = _settings(database_url=url, db_connect_timeout=2)
+    database = Database.from_settings(settings)
+    ojp = Ojp()
+
+    async def main() -> None:
+        service = TrainsService.from_settings(
+            settings, database, transport=httpx.MockTransport(ojp)
+        )
+        assert service is not None
+        async with service:
+            await service.search_stations("Bern", language="de")
+
+    try:
+        with pytest.raises(ProviderUnavailable) as caught:
+            asyncio.run(main())
+    finally:
+        database.dispose()
+    assert caught.value.reason == "budget_unavailable"
+    assert caught.value.__cause__ is None and caught.value.__suppress_context__
+    assert ojp.bodies == []
+    for text in (str(caught.value), caplog.text):
+        assert FAKE_DB_PASSWORD not in text and "127.0.0.1" not in text and "Bern" not in text

@@ -14,9 +14,13 @@ from app.core.config import (
     get_settings,
     load_settings,
 )
-from tests.fakes import FAKE_DB_PASSWORD, FAKE_MARKER, FAKE_SECRETS
+from tests.fakes import FAKE_DB_PASSWORD, FAKE_MARKER, FAKE_OJP_REQUESTOR_REF, FAKE_SECRETS
 
-ALL_VALUES = {**FAKE_SECRETS, "travelpayouts_marker": FAKE_MARKER}
+ALL_VALUES = {
+    **FAKE_SECRETS,
+    "travelpayouts_marker": FAKE_MARKER,
+    "ojp_requestor_ref": FAKE_OJP_REQUESTOR_REF,
+}
 
 
 # --- Isolation from the real .env -----------------------------------------------------
@@ -200,6 +204,43 @@ def test_feature_refuses_weak_signing_key_in_any_environment() -> None:
 
     assert "OUTBOUND_SIGNING_KEY" in str(excinfo.value)
     assert weak_key not in str(excinfo.value)
+
+
+def test_outbound_redirect_needs_only_its_signing_key() -> None:
+    # /out is independent of every TRAVELPAYOUTS_* setting.
+    assert FEATURE_REQUIREMENTS[Feature.OUTBOUND_REDIRECT] == ("outbound_signing_key",)
+    settings = load_settings(
+        _env_file=None,
+        app_env="production",
+        outbound_signing_key=FAKE_SECRETS["outbound_signing_key"],
+    )
+
+    settings.require(Feature.OUTBOUND_REDIRECT)
+    with pytest.raises(ConfigurationError) as excinfo:
+        settings.require(Feature.OUTBOUND_LINKS)  # the aviation feature still needs its marker
+    assert "TRAVELPAYOUTS_MARKER" in str(excinfo.value)
+
+
+def test_outbound_redirect_refuses_a_missing_or_weak_key_without_naming_travelpayouts() -> None:
+    weak_key = "short-dev-key"
+
+    for settings in (
+        load_settings(_env_file=None),
+        load_settings(_env_file=None, outbound_signing_key=weak_key),
+    ):
+        with pytest.raises(ConfigurationError) as excinfo:
+            settings.require(Feature.OUTBOUND_REDIRECT)
+        message = str(excinfo.value)
+        assert "OUTBOUND_SIGNING_KEY" in message
+        assert "TRAVELPAYOUTS" not in message
+        assert weak_key not in message
+
+
+def test_env_example_lists_the_out_limit_with_its_default() -> None:
+    example = (ENV_FILE.parent / ".env.example").read_text(encoding="utf-8")
+
+    assert "# RATE_LIMIT_OUT_IP_PER_MINUTE=60\n" in example
+    assert load_settings(_env_file=None).rate_limit_out_ip_per_minute == 60
 
 
 # --- Masking support --------------------------------------------------------------------

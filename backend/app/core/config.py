@@ -40,6 +40,9 @@ _HTTPS_ORIGIN = re.compile(
 )
 
 
+_REQUESTOR_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,58}_(?:test|int|prod)")
+
+
 class Environment(StrEnum):
     DEVELOPMENT = "development"
     TEST = "test"
@@ -54,6 +57,11 @@ class Feature(StrEnum):
     MINIAPP_AUTH = "miniapp_auth"
     FLIGHTS = "flights"
     OUTBOUND_LINKS = "outbound_links"
+    # The shared signed redirect GET /out. Independent of Travelpayouts: it
+    # needs only its signing key, never TRAVELPAYOUTS_* or an aviation marker.
+    OUTBOUND_REDIRECT = "outbound_redirect"
+    # Station and connection search through OJP 2.0.
+    TRAINS = "trains"
     DATABASE = "database"
 
 
@@ -63,6 +71,8 @@ FEATURE_REQUIREMENTS: dict[Feature, tuple[str, ...]] = {
     Feature.MINIAPP_AUTH: ("telegram_bot_token", "session_signing_key"),
     Feature.FLIGHTS: ("travelpayouts_api_token",),
     Feature.OUTBOUND_LINKS: ("travelpayouts_marker", "outbound_signing_key"),
+    Feature.OUTBOUND_REDIRECT: ("outbound_signing_key",),
+    Feature.TRAINS: ("ojp_api_key", "ojp_requestor_ref"),
     Feature.DATABASE: ("database_url",),
 }
 
@@ -123,6 +133,7 @@ class Settings(BaseSettings):
     rate_limit_api_per_minute: int = Field(default=120, ge=1, le=100_000)  # per users.id
     rate_limit_auth_ip_per_minute: int = Field(default=30, ge=1, le=100_000)  # per client IP
     rate_limit_auth_user_per_minute: int = Field(default=10, ge=1, le=100_000)  # per Telegram ID
+    rate_limit_out_ip_per_minute: int = Field(default=60, ge=1, le=100_000)  # GET /out, per IP
     # Bound on the keys each limiter keeps in memory (least recently used are evicted).
     rate_limit_max_keys: int = Field(default=10_000, ge=100, le=1_000_000)
     # Proxies whose X-Forwarded-For is trusted for the client IP: IPs or CIDRs separated
@@ -132,6 +143,13 @@ class Settings(BaseSettings):
     # --- Travelpayouts ---
     travelpayouts_api_token: SecretStr | None = None
     travelpayouts_marker: str | None = None
+
+    # --- OJP 2.0, opentransportdata.swiss ---
+    # API key from the API Manager (one key per API); sent only as "Authorization: Bearer".
+    ojp_api_key: SecretStr | None = None
+    # siri:RequestorRef of every request (not a secret). The operator asks for a suffix
+    # "_test", "_int" or "_prod".
+    ojp_requestor_ref: str | None = None
 
     # --- Signing keys ---
     session_signing_key: SecretStr | None = None
@@ -170,6 +188,19 @@ class Settings(BaseSettings):
             raise ValueError("must not contain credentials")
         if parts.query or parts.fragment:
             raise ValueError("must not contain a query string or fragment")
+        return value
+
+    @field_validator("ojp_requestor_ref")
+    @classmethod
+    def _validate_ojp_requestor_ref(cls, value: str | None) -> str | None:
+        # Messages never echo the value.
+        if value is None:
+            return None
+        value = value.strip()
+        if not _REQUESTOR_REF.fullmatch(value):
+            raise ValueError(
+                "must be letters, digits, '.', '-' or '_' ending in _test, _int or _prod"
+            )
         return value
 
     @field_validator("csp_frame_ancestors")

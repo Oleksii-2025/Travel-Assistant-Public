@@ -23,6 +23,9 @@ from app.core.security_headers import install_security_headers
 from app.db.session import Database, DatabaseProbe
 from app.modules.auth.middleware import SessionAuthMiddleware
 from app.modules.auth.router import UserLookup, miniapp_auth_from_settings
+from app.modules.outbound.links import OutboundLinkBuilder
+from app.modules.outbound.router import router as outbound_router
+from app.modules.outbound.signing import outbound_signer_from_settings
 from app.modules.places.router import load_places
 from app.modules.places.service import PlacesService
 from app.modules.users.service import UsersService
@@ -89,6 +92,12 @@ def create_app(
     app.state.miniapp_auth = miniapp_auth_from_settings(settings)
     app.state.clock = clock if clock is not None else time.time
     app.state.places = places
+    # Shared signed redirect GET /out: needs only OUTBOUND_SIGNING_KEY; without
+    # it the app still starts and /out answers 503. Links need MINIAPP_URL as well.
+    app.state.outbound_signer = outbound_signer_from_settings(settings)
+    app.state.outbound_links = OutboundLinkBuilder.from_settings(
+        settings, app.state.outbound_signer
+    )
     # In-memory, per process; tests may inject limiters with their own clock.
     app.state.rate_limits = (
         rate_limits if rate_limits is not None else RateLimits.from_settings(settings)
@@ -106,6 +115,7 @@ def create_app(
     #
     app.include_router(health.router)
     app.include_router(api_v1_router)
+    app.include_router(outbound_router)
 
     # The built Mini App (MINIAPP_DIST_PATH), same origin as the API. It is
     # the router's "no route matched" handler, so every route above keeps priority and
