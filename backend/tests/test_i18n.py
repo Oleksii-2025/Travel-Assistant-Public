@@ -241,6 +241,7 @@ def test_swiss_german_spelling_without_eszett() -> None:
 
 
 def test_no_misleading_price_wording() -> None:
+    # Honest wording: no "best price", "guaranteed price", "from X CHF".
     forbidden = re.compile(
         r"best price|guarantee|meilleur prix|garanti|bester preis|garantiert|"
         r"miglior prezzo|garantit|лучш\w* цен|гарантир|\b(from|dès|ab|da|от) \d+ ?CHF",
@@ -266,6 +267,7 @@ def test_translate_every_key_in_every_language(translator: Translator, language:
         "trip_type": "T",  # 6.6
         "minutes": 10,
         "value": "V",  # search.keep (Back / targeted editing)
+        "session_hours": 12,  # privacy.miniapp
     }
     for key in translator.keys:
         text = translator.t(key, language, **params)

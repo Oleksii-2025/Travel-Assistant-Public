@@ -7,9 +7,10 @@ it carries the Mini App button when ``MINIAPP_URL`` is set.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
-from telegram import InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardMarkup, Message, Update
 from telegram.ext import ContextTypes
 
 from app.bot import callbacks, keyboards
@@ -31,11 +32,16 @@ View = Callable[[BotServices, UserProfile], tuple[str, InlineKeyboardMarkup]]
 # --- views (text + keyboard) -----------------------------------------------------------
 
 
+def miniapp_button_shown(services: BotServices) -> bool:
+    """Whether the main menu carries the Mini App button."""
+    return bool(services.miniapp_url)
+
+
 def main_menu_markup(services: BotServices, lang: str) -> InlineKeyboardMarkup:
     return keyboards.main_menu_keyboard(
         services.translator,
         lang,
-        services.miniapp_url,
+        services.miniapp_url if miniapp_button_shown(services) else None,
         search=services.places is not None,
     )
 
@@ -51,6 +57,8 @@ def help_text(services: BotServices, lang: str) -> str:
     lines = [t.t("help.text", lang)]
     if services.places is not None:
         lines.append(t.t("help.search", lang))
+    if miniapp_button_shown(services):
+        lines.append(t.t("help.miniapp", lang))
     lines.append(t.t("help.buttons", lang))
     return "\n".join(lines)
 
@@ -90,13 +98,23 @@ def language_view(services: BotServices, profile: UserProfile) -> tuple[str, Inl
     return t.t("language.prompt", lang), keyboards.language_keyboard(t, lang)
 
 
-def privacy_text(services: BotServices, lang: str) -> str:
-    return services.translator.t("privacy.text", lang)
+def privacy_texts(services: BotServices, lang: str) -> tuple[str, str]:
+    t = services.translator
+    session_hours = max(1, math.ceil(services.settings.session_ttl / 3600))
+    app = [t.t("privacy.miniapp", lang, session_hours=session_hours)]
+    if services.settings.trains_enabled:
+        app.append(t.t("privacy.trains", lang))
+    return t.t("privacy.text", lang), "\n\n".join(app)
 
 
-def privacy_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineKeyboardMarkup]:
-    t, lang = services.translator, profile.language
-    return privacy_text(services, lang), keyboards.back_to_menu_keyboard(t, lang)
+async def _send_privacy(
+    update: Update, services: BotServices, lang: str, markup: InlineKeyboardMarkup | None
+) -> None:
+    first, second = privacy_texts(services, lang)
+    await edit_or_reply(update, first)
+    message: Message | None = update.effective_message
+    if message is not None:
+        await reply(message, second, markup)
 
 
 _MENU_VIEWS: dict[str, View] = {
@@ -104,7 +122,6 @@ _MENU_VIEWS: dict[str, View] = {
     callbacks.MENU_HELP: help_view,
     callbacks.MENU_SETTINGS: settings_view,
     callbacks.MENU_LANGUAGE: language_view,
-    callbacks.MENU_PRIVACY: privacy_view,
 }
 
 # --- commands --------------------------------------------------------------------------
@@ -131,10 +148,11 @@ async def privacy_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     profile = await stored_user(update, context)
     services = get_services(context)
     if profile is None:
-        await reply(message, privacy_text(services, display_language(update, context, None)))
+        await _send_privacy(update, services, display_language(update, context, None), None)
         return
-    text, markup = privacy_view(services, profile)
-    await reply(message, text, markup)
+    lang = profile.language
+    markup = keyboards.back_to_menu_keyboard(services.translator, lang)
+    await _send_privacy(update, services, lang, markup)
 
 
 async def unknown_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -164,7 +182,8 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     if query is None:
         return
     data = callbacks.decode(query.data)
-    if data is None or data.namespace != callbacks.MENU or data.value not in _MENU_VIEWS:
+    menu_values = (*_MENU_VIEWS, callbacks.MENU_PRIVACY)
+    if data is None or data.namespace != callbacks.MENU or data.value not in menu_values:
         await unknown_callback(update, context)
         return
     profile = await current_user(update, context)
@@ -172,7 +191,13 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         await no_record_callback(update, context)
         return
     await answer_callback(query)
-    text, markup = _MENU_VIEWS[data.value](get_services(context), profile)
+    services = get_services(context)
+    if data.value == callbacks.MENU_PRIVACY:
+        lang = profile.language
+        markup = keyboards.back_to_menu_keyboard(services.translator, lang)
+        await _send_privacy(update, services, lang, markup)
+        return
+    text, markup = _MENU_VIEWS[data.value](services, profile)
     await edit_or_reply(update, text, markup)
 
 

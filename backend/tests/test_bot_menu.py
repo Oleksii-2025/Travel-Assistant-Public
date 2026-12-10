@@ -137,14 +137,20 @@ def bot() -> Iterator[Bot]:
 
 
 @contextmanager
-def make_bot(miniapp_url: str | None = None, *, miniapp_ready: bool = False) -> Iterator[Bot]:
+def make_bot(
+    miniapp_url: str | None = None, *, miniapp_ready: bool = False, trains_enabled: bool = False
+) -> Iterator[Bot]:
     """Application with the real handlers, real UsersService and a mocked Bot API."""
     clock = Clock()
     db = FakeDatabase(clock)
     users = UsersService(db.unit_of_work, clock=clock)
     t = Translator(load_catalog(), strict=True)
     settings = load_settings(
-        _env_file=None, app_env="test", miniapp_url=miniapp_url, **FAKE_SECRETS
+        _env_file=None,
+        app_env="test",
+        miniapp_url=miniapp_url,
+        trains_enabled=trains_enabled,
+        **FAKE_SECRETS,
     )
     services = BotServices(
         settings=settings, users=users, translator=t, miniapp_ready=miniapp_ready
@@ -163,12 +169,25 @@ def make_bot(miniapp_url: str | None = None, *, miniapp_ready: bool = False) -> 
         yield Bot(application, telegram, db, users, t)
 
 
-def expected_help(t: Translator, language: str, *, search: bool = False) -> str:
+def expected_help(
+    t: Translator, language: str, *, search: bool = False, miniapp: bool = False
+) -> str:
     lines = [t.t("help.text", language)]
     if search:
         lines.append(t.t("help.search", language))
+    if miniapp:
+        lines.append(t.t("help.miniapp", language))
     lines.append(t.t("help.buttons", language))
     return "\n".join(lines)
+
+
+def expected_privacy(
+    t: Translator, language: str, *, trains: bool = False, session_hours: int = 12
+) -> list[str]:
+    app = t.t("privacy.miniapp", language, session_hours=session_hours)
+    if trains:
+        app += "\n\n" + t.t("privacy.trains", language)
+    return [t.t("privacy.text", language), app]
 
 
 def _buttons(markup: object) -> list[tuple[str, str]]:

@@ -41,6 +41,7 @@ from tests.test_bot_menu import (
     _buttons,
     _last_markup,
     expected_help,
+    expected_privacy,
     make_bot,
 )
 
@@ -133,12 +134,16 @@ def test_privacy_text_in_every_language(bot: Bot, language: str) -> None:
     _registered(bot, language)
     bot.run(bot.message("/privacy"))
 
-    [text] = bot.telegram.sent_texts()
-    assert text == bot.t.t("privacy.text", language)
+    texts = bot.telegram.sent_texts()
+    assert texts == expected_privacy(bot.t, language)
+    text = texts[0]
     # How to delete is named by the real button labels, not by a command (button-only).
     assert bot.t.t("deletedata.button", language) in text and "Telegram" in text
-    assert not re.search(r"/[A-Za-z]", text)
-    assert [d for _, d in _buttons(_last_markup(bot.telegram.send_message))] == ["menu:main"]
+    for part in texts:
+        assert not re.search(r"/[A-Za-z]", part)
+    first_call, last_call = bot.telegram.send_message.await_args_list
+    assert first_call.kwargs.get("reply_markup") is None
+    assert [d for _, d in _buttons(last_call.kwargs["reply_markup"])] == ["menu:main"]
 
 
 def test_privacy_texts_differ_between_languages(bot: Bot) -> None:
@@ -411,15 +416,21 @@ def test_privacy_does_not_register_unknown_user(bot: Bot) -> None:
     bot.run(bot.message("/privacy", language_code="de-CH"))
 
     assert bot.db.users == {}
-    assert bot.telegram.sent_texts() == [bot.t.t("privacy.text", "de")]
-    assert _no_markup(bot.telegram.send_message)  # a menu button would be dead
+    assert bot.telegram.sent_texts() == expected_privacy(bot.t, "de")
+    # A menu button would be dead: none under either message.
+    for call in bot.telegram.send_message.await_args_list:
+        assert call.kwargs.get("reply_markup") is None
 
 
 def test_privacy_from_settings(bot: Bot) -> None:
     _registered(bot, "it")
     bot.run(bot.press("menu:privacy"))
 
-    assert bot.telegram.edited_texts() == [bot.t.t("privacy.text", "it")]
+    # The pressed message becomes the first part; the second follows with the back button.
+    first, second = expected_privacy(bot.t, "it")
+    assert bot.telegram.edited_texts() == [first]
+    assert bot.telegram.sent_texts()[-1] == second
+    assert [d for _, d in _buttons(_last_markup(bot.telegram.send_message))] == ["menu:main"]
 
 
 # --- settings ----------------------------------------------------------------------------
