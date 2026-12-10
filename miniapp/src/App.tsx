@@ -6,10 +6,16 @@ import type { Me } from "./api/types";
 import { FlightSearchScreen, type SwissList } from "./components/FlightSearchScreen";
 import { SettingsIcon } from "./components/Icons";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
+import { ModeToggle, type SearchMode } from "./components/ModeToggle";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { StatusScreen, type StatusKind } from "./components/StatusScreen";
+import { TrainSearchScreen, type TrainResults } from "./components/TrainSearchScreen";
+import { todayInZurich } from "./features/flights/dates";
 import { homeSwissAirport } from "./features/flights/places";
 import { initialSearchState, searchReducer } from "./features/flights/searchForm";
+import { TRAINS_ENABLED } from "./features/trains/flag";
+import { zurichTimeNow } from "./features/trains/format";
+import { initialTrainSearch, trainSearchReducer } from "./features/trains/searchForm";
 import { useZurichToday } from "./hooks/useZurichToday";
 import { useI18n } from "./i18n/i18n";
 import type { TelegramWebApp } from "./telegram/webapp";
@@ -26,9 +32,15 @@ interface AppProps {
   /** Milliseconds since the epoch (tests pass a fixed clock); "today" is its date in
    * Zurich. */
   now?: () => number;
+  /** Whether the train search and the Flights / Trains switch are shown.
+   * Defaults to the build switch `VITE_TRAINS_ENABLED` (off unless "true"); tests pass
+   * it explicitly. Off: the app is exactly the flight search, as before. */
+  trainsEnabled?: boolean;
 }
 
-export function App({ webApp, hasInitData, client, now = Date.now }: AppProps) {
+const NO_TRAIN_RESULTS: TrainResults = { status: "idle" };
+
+export function App({ webApp, hasInitData, client, now = Date.now, trainsEnabled = TRAINS_ENABLED }: AppProps) {
   const { t, setLanguage } = useI18n();
   const [auth, setAuth] = useState<AuthState>(
     hasInitData ? { status: "loading" } : { status: "outside" },
@@ -41,6 +53,15 @@ export function App({ webApp, hasInitData, client, now = Date.now }: AppProps) {
   // Swiss side once, while it is empty.
   const [me, setMe] = useState<Me | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The train search: its form and last results, in memory only, kept while
+  // the user looks at the flight search or the settings. Starts with today and the
+  // current time in Zurich.
+  const [mode, setMode] = useState<SearchMode>("flights");
+  const [trainSearch, trainDispatch] = useReducer(trainSearchReducer, undefined, () =>
+    initialTrainSearch(todayInZurich(now()), zurichTimeNow(now())),
+  );
+  const [trainResults, setTrainResults] = useState<TrainResults>(NO_TRAIN_RESULTS);
+  const trains = trainsEnabled && mode === "trains";
   const headerChoice = useRef(false);
   const onHeaderChoice = useCallback(() => {
     headerChoice.current = true;
@@ -81,6 +102,7 @@ export function App({ webApp, hasInitData, client, now = Date.now }: AppProps) {
 
   const onSessionError = useCallback((kind: ApiErrorKind) => {
     dispatch({ type: "close_panel" });
+    trainDispatch({ type: "close_panel" });
     setSettingsOpen(false);
     setAuth({ status: kind });
   }, []);
@@ -120,12 +142,13 @@ export function App({ webApp, hasInitData, client, now = Date.now }: AppProps) {
   }, [homeAirport, swissAirports]);
 
   // Telegram's own back button closes the picker or the settings (only inside Telegram).
-  const overlayOpen = search.panel !== null || settingsOpen;
+  const overlayOpen = (trains ? trainSearch.panel !== null : search.panel !== null) || settingsOpen;
   useEffect(() => {
     const back = webApp?.BackButton;
     if (!back || !overlayOpen) return;
     const close = () => {
       dispatch({ type: "close_panel" });
+      trainDispatch({ type: "close_panel" });
       setSettingsOpen(false);
     };
     back.onClick(close);
@@ -159,7 +182,7 @@ export function App({ webApp, hasInitData, client, now = Date.now }: AppProps) {
       <header className="app-header">
         <div className="app-header__brand">
           <h1 className="app-header__title">{t("app.title")}</h1>
-          <p className="app-header__subtitle">{t("app.subtitle")}</p>
+          <p className="app-header__subtitle">{t(trains ? "app.subtitle_trains" : "app.subtitle")}</p>
         </div>
         <div className="app-header__tools">
           <LanguageSwitcher onChoose={onHeaderChoice} />
@@ -188,16 +211,32 @@ export function App({ webApp, hasInitData, client, now = Date.now }: AppProps) {
             onSessionError={onSessionError}
             onSaved={onSaved}
           />
+        ) : trains ? (
+          <>
+            {trainSearch.panel === null ? <ModeToggle value={mode} onChange={setMode} /> : null}
+            <TrainSearchScreen
+              search={trainSearch}
+              dispatch={trainDispatch}
+              results={trainResults}
+              onResults={setTrainResults}
+              today={today}
+              client={client}
+              onSessionError={onSessionError}
+            />
+          </>
         ) : (
-          <FlightSearchScreen
-            search={search}
-            dispatch={dispatch}
-            today={today}
-            swissList={swissList}
-            client={client}
-            onRetrySwissList={() => setSwissAttempt((n) => n + 1)}
-            onSessionError={onSessionError}
-          />
+          <>
+            {trainsEnabled && search.panel === null ? <ModeToggle value={mode} onChange={setMode} /> : null}
+            <FlightSearchScreen
+              search={search}
+              dispatch={dispatch}
+              today={today}
+              swissList={swissList}
+              client={client}
+              onRetrySwissList={() => setSwissAttempt((n) => n + 1)}
+              onSessionError={onSessionError}
+            />
+          </>
         )}
       </main>
     </div>

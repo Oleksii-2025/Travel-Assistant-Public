@@ -11,7 +11,24 @@
 import { ApiError, errorFromResponse, isAbortError, networkError } from "./errors";
 import { SessionStore } from "./session";
 import { LANGUAGES } from "../i18n/messages";
-import type { Me, MeUpdate, Place, PlacesQuery, SessionResponse } from "./types";
+import {
+  TRAINS_SOURCE,
+  type ConnectionsQuery,
+  type ConnectionsResult,
+  type LegPlace,
+  type Me,
+  type MeUpdate,
+  type Place,
+  type PlacesQuery,
+  type RequestedDeparture,
+  type SessionResponse,
+  type Station,
+  type StationsQuery,
+  type StopCall,
+  type TrainConnection,
+  type TrainLeg,
+  type TrainTime,
+} from "./types";
 
 export interface ApiClientOptions {
   /** The raw Telegram initData, or null outside Telegram. */
@@ -34,6 +51,10 @@ export interface ApiClient {
   getMe(signal?: AbortSignal): Promise<Me>;
   /** PATCH /api/v1/me: change the language and/or the home airport (null clears it). */
   updateMe(update: MeUpdate): Promise<Me>;
+  /** GET /api/v1/trains/stations: stations matching `q`, in the source's order. */
+  searchStations(query: StationsQuery): Promise<Station[]>;
+  /** GET /api/v1/trains/connections: timetabled connections (no prices, no booking). */
+  searchConnections(query: ConnectionsQuery): Promise<ConnectionsResult>;
   /** Forget the session (e.g. before retrying from scratch). */
   clearSession(): void;
 }
@@ -42,6 +63,8 @@ const AUTH_PATH = "/api/v1/auth/telegram";
 const PLACES_PATH = "/api/v1/places";
 const SWISS_DEPARTURES_PATH = "/api/v1/places/swiss-departures";
 const ME_PATH = "/api/v1/me";
+const STATIONS_PATH = "/api/v1/trains/stations";
+const CONNECTIONS_PATH = "/api/v1/trains/connections";
 
 function isMe(value: unknown): value is Me {
   if (typeof value !== "object" || value === null) return false;
@@ -81,6 +104,159 @@ function isPlace(value: unknown): value is Place {
     Array.isArray(place.airports) &&
     place.airports.every((code) => typeof code === "string")
   );
+}
+
+// --- Train answers, checked field by field: an answer of another shape is an error, never
+// shown in part. Times must be ISO 8601 instants with an offset.
+
+type Json = Record<string, unknown>;
+
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+function isObject(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isInstant(value: unknown): value is string {
+  return typeof value === "string" && ISO_INSTANT.test(value) && !Number.isNaN(Date.parse(value));
+}
+
+const isString = (value: unknown): value is string => typeof value === "string";
+const isBool = (value: unknown): value is boolean => typeof value === "boolean";
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+const orNull =
+  <T,>(check: (value: unknown) => value is T) =>
+  (value: unknown): value is T | null =>
+    value === null || check(value);
+const isNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+const listOf =
+  <T,>(check: (value: unknown) => value is T) =>
+  (value: unknown): value is T[] =>
+    Array.isArray(value) && value.every(check);
+
+function isStation(value: unknown): value is Station {
+  return (
+    isObject(value) &&
+    isString(value.id) &&
+    value.id.length > 0 &&
+    isString(value.name) &&
+    value.name.length > 0 &&
+    orNull(isString)(value.display_name) &&
+    orNull(isNumber)(value.latitude) &&
+    orNull(isNumber)(value.longitude) &&
+    listOf(isString)(value.modes)
+  );
+}
+
+function isTrainTime(value: unknown): value is TrainTime {
+  return isObject(value) && isInstant(value.timetabled) && orNull(isInstant)(value.estimated);
+}
+
+function isStopCall(value: unknown): value is StopCall {
+  return (
+    isObject(value) &&
+    isString(value.stop_point_ref) &&
+    isString(value.name) &&
+    orNull(isString)(value.planned_quay) &&
+    orNull(isString)(value.estimated_quay) &&
+    orNull(isTrainTime)(value.arrival) &&
+    orNull(isTrainTime)(value.departure) &&
+    isBool(value.not_serviced)
+  );
+}
+
+function isLegPlace(value: unknown): value is LegPlace {
+  return (
+    isObject(value) &&
+    orNull(isString)(value.stop_point_ref) &&
+    orNull(isString)(value.stop_place_ref) &&
+    orNull(isString)(value.name)
+  );
+}
+
+function isLeg(value: unknown): value is TrainLeg {
+  if (!isObject(value) || !isString(value.leg_id)) return false;
+  switch (value.kind) {
+    case "timed":
+      return (
+        orNull(isCount)(value.duration_seconds) &&
+        isStopCall(value.board) &&
+        listOf(isStopCall)(value.intermediate) &&
+        isStopCall(value.alight) &&
+        orNull(isString)(value.mode) &&
+        orNull(isString)(value.submode) &&
+        isString(value.service_name) &&
+        orNull(isString)(value.train_number) &&
+        orNull(isString)(value.line_ref) &&
+        isString(value.journey_ref) &&
+        isString(value.operating_day) &&
+        orNull(isString)(value.destination) &&
+        isBool(value.cancelled) &&
+        isBool(value.unplanned) &&
+        isBool(value.deviation)
+      );
+    case "transfer":
+      return (
+        listOf(isString)(value.transfer_types) &&
+        isLegPlace(value.start) &&
+        isLegPlace(value.end) &&
+        isCount(value.duration_seconds) &&
+        orNull(isCount)(value.walk_duration_seconds)
+      );
+    case "unsupported":
+      return isString(value.leg_type) && orNull(isCount)(value.duration_seconds);
+    default:
+      return false;
+  }
+}
+
+function isConnection(value: unknown): value is TrainConnection {
+  return (
+    isObject(value) &&
+    isString(value.trip_id) &&
+    isInstant(value.start_time) &&
+    isInstant(value.end_time) &&
+    isCount(value.duration_seconds) &&
+    isCount(value.transfers) &&
+    listOf(isLeg)(value.legs) &&
+    ["cancelled", "infeasible", "delayed", "deviation", "unplanned", "has_unsupported_legs"].every(
+      (name) => isBool(value[name]),
+    )
+  );
+}
+
+function isRequested(value: unknown): value is RequestedDeparture {
+  return (
+    isObject(value) &&
+    isString(value.local_date) &&
+    isString(value.local_time) &&
+    isInstant(value.departure) &&
+    isString(value.utc_offset) &&
+    isBool(value.ambiguous_time)
+  );
+}
+
+function stationsFrom(body: unknown): Station[] {
+  if (!isObject(body) || body.source !== TRAINS_SOURCE || !listOf(isStation)(body.stations)) {
+    throw malformed(200);
+  }
+  return body.stations;
+}
+
+function connectionsFrom(body: unknown): ConnectionsResult {
+  if (
+    !isObject(body) ||
+    body.source !== TRAINS_SOURCE ||
+    !isRequested(body.requested) ||
+    !listOf(isConnection)(body.connections) ||
+    !isCount(body.skipped) ||
+    !listOf(isString)(body.problem_codes)
+  ) {
+    throw malformed(200);
+  }
+  return body as unknown as ConnectionsResult;
 }
 
 function malformed(status: number): ApiError {
@@ -220,6 +396,30 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const body = await authorizedRequest("PATCH", ME_PATH, { body: update });
       if (!isMe(body)) throw malformed(200);
       return body;
+    },
+
+    async searchStations({ q, limit, signal }) {
+      const params = new URLSearchParams({ q });
+      if (limit !== undefined) params.set("limit", String(limit));
+      return stationsFrom(
+        await authorizedRequest("GET", `${STATIONS_PATH}?${params.toString()}`, { signal }),
+      );
+    },
+
+    async searchConnections({ from, to, date, time, limit, signal }) {
+      // The station ids and names exactly as /stations returned them.
+      const params = new URLSearchParams({
+        from: from.id,
+        from_name: from.name,
+        to: to.id,
+        to_name: to.name,
+        date,
+        time,
+      });
+      if (limit !== undefined) params.set("limit", String(limit));
+      return connectionsFrom(
+        await authorizedRequest("GET", `${CONNECTIONS_PATH}?${params.toString()}`, { signal }),
+      );
     },
 
     clearSession() {

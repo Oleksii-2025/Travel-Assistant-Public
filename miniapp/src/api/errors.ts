@@ -24,6 +24,9 @@ export class ApiError extends Error {
   /** Seconds to wait before trying again (the `Retry-After` header), or null if the
    * response gave none or an unreadable one. */
   readonly retryAfter: number | null;
+  /** "HH:MM" the train search suggests for a local time that does not exist in Zurich
+   * (422 `nonexistent_local_time`, spring clock change); null otherwise. */
+  readonly suggestedLocalTime: string | null;
 
   constructor(
     kind: ApiErrorKind,
@@ -31,6 +34,7 @@ export class ApiError extends Error {
     code: string | null,
     retryable: boolean,
     retryAfter: number | null = null,
+    suggestedLocalTime: string | null = null,
   ) {
     super(`API error: ${kind}`);
     this.name = "ApiError";
@@ -39,12 +43,15 @@ export class ApiError extends Error {
     this.code = code;
     this.retryable = retryable;
     this.retryAfter = retryAfter;
+    this.suggestedLocalTime = suggestedLocalTime;
   }
 }
 
 interface ErrorBody {
-  error: { code: string; retryable?: boolean };
+  error: { code: string; retryable?: boolean; suggested_local_time?: unknown };
 }
+
+const LOCAL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function isErrorBody(value: unknown): value is ErrorBody {
   if (typeof value !== "object" || value === null || !("error" in value)) return false;
@@ -111,22 +118,30 @@ export async function errorFromResponse(
 ): Promise<ApiError> {
   let code: string | null = null;
   let retryable = false;
+  let notRetryable = false;
+  let suggested: string | null = null;
   try {
     const body: unknown = await response.json();
     if (isErrorBody(body)) {
       code = body.error.code;
       retryable = body.error.retryable === true;
+      notRetryable = body.error.retryable === false;
+      const value = body.error.suggested_local_time;
+      // Only a well-formed "HH:MM" is kept: nothing else of the body reaches the screen.
+      if (typeof value === "string" && LOCAL_TIME.test(value)) suggested = value;
     }
   } catch {
     // Not JSON (e.g. a proxy error page): the status alone decides.
   }
   const kind = kindForStatus(response.status, code);
+  const switchedOff = response.status === 503 && notRetryable;
   return new ApiError(
     kind,
     response.status,
     code,
-    retryable || kind === "unavailable" || kind === "rate_limited",
+    !switchedOff && (retryable || kind === "unavailable" || kind === "rate_limited"),
     parseRetryAfter(response.headers.get("Retry-After"), nowMs),
+    suggested,
   );
 }
 
