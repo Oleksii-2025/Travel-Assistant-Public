@@ -16,7 +16,7 @@ type SearchState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "done"; stations: Station[] }
-  | { status: "error"; kind: ApiErrorKind; retryable: boolean };
+  | { status: "error"; kind: ApiErrorKind; httpStatus: number | null; retryable: boolean };
 
 const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "not_registered"]);
 
@@ -66,7 +66,12 @@ export function StationPicker({ end, client, onSelect, onClose, onSessionError }
           onSessionError(kind);
           return;
         }
-        setState({ status: "error", kind, retryable: error instanceof ApiError ? error.retryable : true });
+        setState({
+          status: "error",
+          kind,
+          httpStatus: error instanceof ApiError ? error.status : null,
+          retryable: error instanceof ApiError ? error.retryable : true,
+        });
       });
     return () => controller.abort();
   }, [client, debounced, attempt, onSessionError]);
@@ -111,12 +116,12 @@ export function StationPicker({ end, client, onSelect, onClose, onSessionError }
             {t("picker.loading")}
           </p>
         ) : null}
-        {state.status === "error" && isSwitchedOff(state.kind, state.retryable) ? (
+        {state.status === "error" && isSwitchedOff(state.httpStatus, state.retryable) ? (
           <div className="inline-error" role="alert">
             <p>{t("trains.disabled")}</p>
           </div>
         ) : null}
-        {state.status === "error" && !isSwitchedOff(state.kind, state.retryable) ? (
+        {state.status === "error" && !isSwitchedOff(state.httpStatus, state.retryable) ? (
           <div className="inline-error" role="alert">
             <p>
               {state.kind === "validation" || state.kind === "bad_request"
@@ -131,9 +136,11 @@ export function StationPicker({ end, client, onSelect, onClose, onSessionError }
                           : "status.error.body",
                   )}
             </p>
-            <button type="button" className="button button--ghost" onClick={() => setAttempt((n) => n + 1)}>
-              {t("action.retry")}
-            </button>
+            {state.retryable ? (
+              <button type="button" className="button button--ghost" onClick={() => setAttempt((n) => n + 1)}>
+                {t("action.retry")}
+              </button>
+            ) : null}
           </div>
         ) : null}
         {state.status === "done" && state.stations.length === 0 ? (

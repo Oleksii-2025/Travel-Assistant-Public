@@ -42,13 +42,19 @@ export type TrainResults =
       status: "error";
       query: TrainQuery;
       kind: ApiErrorKind;
+      /** HTTP status; null without a response (network) or for an unexpected error. */
+      httpStatus: number | null;
       code: string | null;
       suggested: string | null;
+      /** Whether "Try again" is offered: the backend's `retryable` (api/errors.ts). */
       retryable: boolean;
     };
 
-export function isSwitchedOff(kind: ApiErrorKind, retryable: boolean): boolean {
-  return kind === "unavailable" && !retryable;
+/** A 503 the backend marks as not retryable: the train search is switched off
+ * (TRAINS_ENABLED). Other answers that cannot be retried (e.g. a 502 `provider_error`)
+ * are not "switched off": they only lose "Try again". */
+export function isSwitchedOff(status: number | null, retryable: boolean): boolean {
+  return status === 503 && !retryable;
 }
 
 const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "not_registered"]);
@@ -104,7 +110,7 @@ function StationField({
 }
 
 function errorText(results: Extract<TrainResults, { status: "error" }>): MessageKey {
-  if (isSwitchedOff(results.kind, results.retryable)) return "trains.disabled";
+  if (isSwitchedOff(results.httpStatus, results.retryable)) return "trains.disabled";
   switch (results.kind) {
     case "validation":
       if (results.code === "nonexistent_local_time") return "trains.error.nonexistent_time";
@@ -207,6 +213,7 @@ export function TrainSearchScreen({
           status: "error",
           query,
           kind,
+          httpStatus: error instanceof ApiError ? error.status : null,
           code: error instanceof ApiError ? error.code : null,
           suggested: error instanceof ApiError ? error.suggestedLocalTime : null,
           // Errors other than ApiError (a bug) may be tried again.
@@ -377,9 +384,7 @@ export function TrainSearchScreen({
                 {t("trains.use_time", { time: results.suggested })}
               </button>
             ) : null}
-            {results.kind !== "validation" &&
-            results.kind !== "bad_request" &&
-            !isSwitchedOff(results.kind, results.retryable) ? (
+            {results.retryable ? (
               <button type="button" className="button button--ghost" onClick={() => run(results.query)}>
                 {t("action.retry")}
               </button>

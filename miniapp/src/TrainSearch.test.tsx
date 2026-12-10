@@ -491,6 +491,73 @@ describe("train search switched off by the backend", () => {
   });
 });
 
+describe("the backend's retryable decides the retry", () => {
+  const UNUSABLE = () => apiError(502, "provider_error", false);
+
+  it("a 502 with retryable: false offers no retry and is not shown as switched off", async () => {
+    const { user, calls } = renderApp(backend(UNUSABLE), { trainsEnabled: true });
+    await openTrains(user);
+    await fillRoute(user);
+    await user.click(screen.getByRole("button", { name: "Search connections" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Please try again in a few minutes.");
+    expect(alert).not.toHaveTextContent("Train search is switched off at the moment.");
+    expect(within(alert).queryByRole("button")).not.toBeInTheDocument();
+    expect(connectionCalls(calls)).toHaveLength(1);
+    // The form stays usable: a new search can be started.
+    expect(screen.getByRole("button", { name: "Search connections" })).toBeEnabled();
+  });
+
+  it("a 502 with retryable: true keeps the retry", async () => {
+    let attempt = 0;
+    const { user, calls } = renderApp(
+      backend(() => {
+        attempt += 1;
+        return attempt === 1 ? apiError(502, "provider_error", true) : connections([DIRECT]);
+      }),
+      { trainsEnabled: true },
+    );
+    await openTrains(user);
+    await fillRoute(user);
+    await user.click(screen.getByRole("button", { name: "Search connections" }));
+
+    const alert = await screen.findByRole("alert");
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("region", { name: "Connections" })).toBeInTheDocument();
+    expect(connectionCalls(calls)).toHaveLength(2);
+  });
+
+  it("validation errors keep no retry", async () => {
+    const { user } = renderApp(backend(() => apiError(422, "same_station")), { trainsEnabled: true });
+    await openTrains(user);
+    await fillRoute(user);
+    await user.click(screen.getByRole("button", { name: "Search connections" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["retryable: false", UNUSABLE, false],
+    ["retryable: true", () => apiError(502, "provider_error", true), true],
+  ] as const)("the station picker after a 502 with %s", async (_name, answer, retry) => {
+    const { user } = renderApp(
+      (url) => (url.startsWith("/api/v1/trains/stations") ? answer() : backend()(url)),
+      { trainsEnabled: true },
+    );
+    await openTrains(user);
+    await user.click(screen.getByRole("button", { name: /^From:/ }));
+    await user.type(screen.getByRole("searchbox"), "Bern");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Please try again in a few minutes.");
+    expect(alert).not.toHaveTextContent("Train search is switched off at the moment.");
+    expect(within(alert).queryAllByRole("button", { name: "Try again" })).toHaveLength(retry ? 1 : 0);
+  });
+});
+
 describe("subtitle by mode", () => {
   it("flights keep the existing subtitle; trains have their own", async () => {
     const { user } = renderApp(backend(), { trainsEnabled: true });

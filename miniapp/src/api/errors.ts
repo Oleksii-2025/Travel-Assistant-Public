@@ -20,6 +20,9 @@ export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
   readonly code: string | null;
+  /** Whether asking again can help. The backend's `retryable` decides when the body has
+   * it; otherwise (no body, a proxy page) an outage, a slow source and a
+   * 429 count as retryable, anything else does not. */
   readonly retryable: boolean;
   /** Seconds to wait before trying again (the `Retry-After` header), or null if the
    * response gave none or an unreadable one. */
@@ -117,15 +120,13 @@ export async function errorFromResponse(
   nowMs: number = Date.now(),
 ): Promise<ApiError> {
   let code: string | null = null;
-  let retryable = false;
-  let notRetryable = false;
+  let backendRetryable: boolean | null = null;
   let suggested: string | null = null;
   try {
     const body: unknown = await response.json();
     if (isErrorBody(body)) {
       code = body.error.code;
-      retryable = body.error.retryable === true;
-      notRetryable = body.error.retryable === false;
+      if (typeof body.error.retryable === "boolean") backendRetryable = body.error.retryable;
       const value = body.error.suggested_local_time;
       // Only a well-formed "HH:MM" is kept: nothing else of the body reaches the screen.
       if (typeof value === "string" && LOCAL_TIME.test(value)) suggested = value;
@@ -134,12 +135,16 @@ export async function errorFromResponse(
     // Not JSON (e.g. a proxy error page): the status alone decides.
   }
   const kind = kindForStatus(response.status, code);
-  const switchedOff = response.status === 503 && notRetryable;
+  // The backend says whether asking again can help (`retryable`): e.g. false
+  // for a 503 of a feature switched off (TRAINS_ENABLED) and for a 502 `provider_error`
+  // (an answer of the source that cannot be used). Without it — no body or a proxy
+  // page — an outage, a slow source and a 429 may be asked again.
+  const retryable = backendRetryable ?? (kind === "unavailable" || kind === "rate_limited");
   return new ApiError(
     kind,
     response.status,
     code,
-    !switchedOff && (retryable || kind === "unavailable" || kind === "rate_limited"),
+    retryable,
     parseRetryAfter(response.headers.get("Retry-After"), nowMs),
     suggested,
   );

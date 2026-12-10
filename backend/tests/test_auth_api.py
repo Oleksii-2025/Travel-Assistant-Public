@@ -312,6 +312,51 @@ def test_deleted_user_cannot_get_a_new_session(settings: Settings, db: FakeDatab
     assert db.users == {}
 
 
+# --- no cache keeps a refusal ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("request_kwargs", "status", "code"),
+    [
+        ({"content": b"{}", "headers": {"Content-Type": "application/json"}}, 400, "bad_request"),
+        ({"json": {"init_data": init_data(bot_token="fake-other-bot-token")}}, 401, "unauthorized"),
+        ({"json": {"init_data": init_data(user={"id": 4242})}}, 403, "user_not_registered"),
+    ],
+)
+def test_refusals_are_not_stored_by_caches(
+    client: TestClient, request_kwargs: dict[str, object], status: int, code: str
+) -> None:
+    """400, 401 and 403 carry the same ``Cache-Control: no-store`` (and ``Pragma``) as the
+    session itself, exactly once; the body is unchanged."""
+    response = client.post(URL, **request_kwargs)  # type: ignore[arg-type]
+
+    assert response.status_code == status
+    assert response.json() == error_body(code)
+    assert response.headers.get_list("cache-control") == ["no-store"]
+    assert response.headers.get_list("pragma") == ["no-cache"]
+
+
+def test_the_session_answer_keeps_a_single_no_store(client: TestClient) -> None:
+    response = client.post(URL, json={"init_data": init_data()})
+
+    assert response.status_code == 200
+    assert response.headers.get_list("cache-control") == ["no-store"]
+    assert response.headers.get_list("pragma") == ["no-cache"]
+
+
+def test_other_answers_keep_their_headers(settings: Settings) -> None:
+    """Only the three refusals of the exchange changed: 503 of the exchange and the 401 of a
+    private route without a session are as before (no Cache-Control added)."""
+    with make_client(settings, FakeUsers(error=OperationalError("SELECT", {}, None))) as c:
+        unavailable = c.post(URL, json={"init_data": init_data()})
+        private = c.get("/api/v1/me")
+
+    assert unavailable.status_code == 503
+    assert "cache-control" not in unavailable.headers
+    assert private.status_code == 401
+    assert "cache-control" not in private.headers
+
+
 # --- 503: configuration or database -------------------------------------------------------
 
 

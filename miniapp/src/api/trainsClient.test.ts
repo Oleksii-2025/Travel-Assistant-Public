@@ -130,11 +130,44 @@ describe("retryable of 503 answers", () => {
     ["503 retryable: false (train search switched off)", () => apiError(503, "service_unavailable", false), false],
     ["503 retryable: true (temporary outage)", () => apiError(503, "provider_unavailable", true), true],
     ["503 without a body (a proxy page)", () => new Response("<html>busy</html>", { status: 503 }), true],
-    ["502 retryable: false keeps the old rule", () => apiError(502, "provider_error", false), true],
-    ["504 retryable: false keeps the old rule", () => apiError(504, "provider_timeout", false), true],
   ])("%s", async (_name, answer, retryable) => {
     const { api } = client(answer);
     const error = await failure(api.searchConnections(QUERY));
     expect([error.kind, error.retryable]).toEqual(["unavailable", retryable]);
+  });
+});
+
+describe("the backend's retryable decides", () => {
+  it.each([
+    ["502 provider_error, retryable: false", () => apiError(502, "provider_error", false), "unavailable", false],
+    ["502 retryable: true", () => apiError(502, "provider_error", true), "unavailable", true],
+    ["504 provider_timeout, retryable: true", () => apiError(504, "provider_timeout", true), "unavailable", true],
+    ["504 retryable: false", () => apiError(504, "provider_timeout", false), "unavailable", false],
+    ["503 provider_busy, retryable: true", () => apiError(503, "provider_busy", true), "unavailable", true],
+    ["429 rate_limited, retryable: true", () => apiError(429, "rate_limited", true), "rate_limited", true],
+    ["422 invalid_station, retryable: false", () => apiError(422, "invalid_station"), "validation", false],
+    ["500 internal_error, retryable: true", () => apiError(500, "internal_error", true), "server", true],
+  ] as const)("%s", async (_name, answer, kind, retryable) => {
+    const { api } = client(answer);
+    const error = await failure(api.searchConnections(QUERY));
+    expect([error.kind, error.retryable]).toEqual([kind, retryable]);
+  });
+
+  it.each([
+    ["502 without a body (a proxy page)", 502, "unavailable", true],
+    ["504 without a body", 504, "unavailable", true],
+    ["429 without a body", 429, "rate_limited", true],
+    ["500 without a body", 500, "server", false],
+    ["422 without a body", 422, "validation", false],
+  ] as const)("%s: the status decides", async (_name, status, kind, retryable) => {
+    const { api } = client(() => new Response("<html>error</html>", { status }));
+    const error = await failure(api.searchConnections(QUERY));
+    expect([error.kind, error.retryable]).toEqual([kind, retryable]);
+  });
+
+  it("an error body without retryable falls back to the status", async () => {
+    const { api } = client(() => json(502, { error: { code: "provider_error", message_key: "errors.provider_error" } }));
+    const error = await failure(api.searchConnections(QUERY));
+    expect([error.kind, error.retryable]).toEqual(["unavailable", true]);
   });
 });

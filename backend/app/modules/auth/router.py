@@ -70,7 +70,13 @@ def miniapp_auth_from_settings(settings: Settings) -> MiniAppAuth | None:
 
 
 def _bad_request() -> ApiError:
-    return ApiError(400, "bad_request")
+    return ApiError(400, "bad_request", headers=dict(NO_STORE))
+
+
+def _refused(status: int, code: str) -> ApiError:
+    """401/403 of the exchange: like 400 and the session itself, never stored by a cache
+    (the contract tests found these answers without ``no-store``)."""
+    return ApiError(status, code, headers=dict(NO_STORE))
 
 
 def _unavailable() -> ApiError:
@@ -158,7 +164,7 @@ def exchange_init_data(request: Request, init_data: str = Depends(read_init_data
         raise _unavailable()
     if reason is not None:
         logger.info("Mini App auth refused: initData %s", reason.value)
-        raise ApiError(401, "unauthorized")
+        raise _refused(401, "unauthorized")
 
     # Per-Telegram-user limit, only after the signature proved the ID.
     limits: RateLimits | None = getattr(state, "rate_limits", None)
@@ -178,7 +184,7 @@ def exchange_init_data(request: Request, init_data: str = Depends(read_init_data
         raise _unavailable()
     if profile is None:
         logger.info("Mini App auth refused: user not registered")
-        raise ApiError(403, "user_not_registered")
+        raise _refused(403, "user_not_registered")
 
     issued = auth.sessions.issue(profile.id, profile.telegram_user_id, now=now)
     body = SessionResponse(
