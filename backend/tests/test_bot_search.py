@@ -233,7 +233,7 @@ def zurich_clock(monkeypatch: pytest.MonkeyPatch) -> dict[str, datetime]:
 
 @contextmanager
 def make_search_bot(
-    places: FakePlaces | None, miniapp_url: str | None = None
+    places: FakePlaces | None, miniapp_url: str | None = None, *, miniapp_ready: bool = False
 ) -> Iterator[SearchBot]:
     clock = Clock()
     db = FakeDatabase(clock)
@@ -242,7 +242,9 @@ def make_search_bot(
     settings = load_settings(
         _env_file=None, app_env="test", miniapp_url=miniapp_url, **FAKE_SECRETS
     )
-    services = BotServices(settings=settings, users=users, translator=t, places=places)
+    services = BotServices(
+        settings=settings, users=users, translator=t, places=places, miniapp_ready=miniapp_ready
+    )
     application = build_application(services)
     telegram = Telegram(AsyncMock(), AsyncMock(), AsyncMock())
     _ORDER.clear()
