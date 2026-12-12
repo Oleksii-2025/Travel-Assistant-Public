@@ -215,6 +215,7 @@ describe("train search (VITE_TRAINS_ENABLED on)", () => {
     }
     // The only mention is the honest note that the source has none of these.
     expect(screen.getAllByText(/Timetables only: no fares, seat availability or booking\./).length).toBeGreaterThan(0);
+    // No link element to any seller: the SBB link is a button handing the backend's link to Telegram.
     expect(document.querySelectorAll("a[href]")).toHaveLength(0);
   });
 
@@ -626,5 +627,51 @@ describe("photo of the current tab", () => {
     expect(document.querySelector(".app")).not.toHaveClass("app--photo");
     // The app's name stays the page's heading in every layout.
     expect(screen.getByRole("heading", { level: 1, name: "Travel Assistant" })).toBeInTheDocument();
+  });
+});
+
+describe("SBB link", () => {
+  async function searchWith(webApp: TelegramWebApp) {
+    const fake = fakeFetch(backend());
+    const client = createApiClient({ getInitData: () => INIT_DATA, fetchImpl: fake.fetchImpl });
+    render(
+      <I18nProvider initialLanguage="en">
+        <App webApp={webApp} hasInitData client={client} now={() => NOW} trainsEnabled />
+      </I18nProvider>,
+    );
+    const user = userEvent.setup();
+    await openTrains(user);
+    await fillRoute(user);
+    await user.click(screen.getByRole("button", { name: "Search connections" }));
+    await screen.findByRole("region", { name: "Connections" });
+    return { user, calls: fake.calls };
+  }
+
+  it("shows the button only on connections with a link and hands exactly that link to Telegram", async () => {
+    const webApp = { ...fakeWebApp(), openLink: vi.fn() };
+    const { user, calls } = await searchWith(webApp);
+
+    const cards = document.querySelectorAll(".connection");
+    expect(cards).toHaveLength(2);
+    expect(within(cards[0] as HTMLElement).getByRole("button", { name: "Open in SBB" })).toBeInTheDocument();
+    expect(within(cards[1] as HTMLElement).queryByRole("button", { name: "Open in SBB" })).not.toBeInTheDocument();
+
+    const before = calls.length;
+    await user.click(screen.getByRole("button", { name: "Open in SBB" }));
+
+    expect(webApp.openLink).toHaveBeenCalledTimes(1);
+    expect(webApp.openLink).toHaveBeenCalledWith(DIRECT.sbb_url);
+    // The app neither builds the link nor requests anything itself.
+    expect(calls.length).toBe(before);
+    expect(document.querySelectorAll("a[href]")).toHaveLength(0);
+  });
+
+  it("without Telegram's openLink nothing is opened and nothing breaks", async () => {
+    const webApp = fakeWebApp();
+    const { user } = await searchWith(webApp);
+
+    await user.click(screen.getByRole("button", { name: "Open in SBB" }));
+
+    expect(screen.getByRole("region", { name: "Connections" })).toBeInTheDocument();
   });
 });

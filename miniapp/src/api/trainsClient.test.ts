@@ -92,6 +92,28 @@ describe("train connections", () => {
     expect([error.kind, error.code]).toEqual(["server", "unexpected_response"]);
   });
 
+  it.each([
+    ["missing", undefined],
+    ["an http link", "http://app.example.test/out?u=x"],
+    ["a javascript: link", "javascript:alert(1)"],
+    ["a relative link", "/out?u=x"],
+    ["a number", 42],
+    ["a list", []],
+  ])("an unusable sbb_url (%s) becomes null; the answer and the connection are kept", async (_name, value) => {
+    const broken = { ...DIRECT, sbb_url: value as never };
+    const { api } = client(() => json(200, connectionsResult([broken, VIA_OLTEN])));
+
+    const result = await api.searchConnections(QUERY);
+
+    expect(result).toEqual(connectionsResult([{ ...DIRECT, sbb_url: null }, VIA_OLTEN]));
+  });
+
+  it("keeps a well-formed sbb_url exactly as received", async () => {
+    const { api } = client(() => connections([DIRECT]));
+    const result = await api.searchConnections(QUERY);
+    expect(result.connections[0]?.sbb_url).toBe(DIRECT.sbb_url);
+  });
+
   it("a nonexistent spring time carries the backend's suggestion", async () => {
     const { api } = client(() =>
       json(422, {

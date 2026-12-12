@@ -19,7 +19,7 @@ import { zurichTimeNow } from "./features/trains/format";
 import { initialTrainSearch, trainSearchReducer } from "./features/trains/searchForm";
 import { useZurichToday } from "./hooks/useZurichToday";
 import { useI18n } from "./i18n/i18n";
-import type { TelegramWebApp } from "./telegram/webapp";
+import { openExternalLink, type TelegramWebApp } from "./telegram/webapp";
 
 type AuthState = { status: "ready" } | { status: StatusKind };
 
@@ -234,6 +234,7 @@ export function App({ webApp, hasInitData, client, now = Date.now, trainsEnabled
             client={client}
             onSessionError={onSessionError}
             modeToggle={trainSearch.panel === null ? <ModeToggle value={mode} onChange={setMode} /> : null}
+            onOpenLink={(url) => openExternalLink(webApp, url)}
           />
         ) : (
           <FlightSearchScreen

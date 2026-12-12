@@ -145,6 +145,11 @@ export interface TrainConnection {
   deviation: boolean;
   unplanned: boolean;
   has_unsupported_legs: boolean;
+  /**
+   * Signed `/out` link of our backend to the SBB online timetable of this connection,
+   * or null when the backend could not build one. Opened as it is.
+   */
+  sbb_url: string | null;
 }
 
 /** How the backend understood the local date and time (Europe/Zurich). */

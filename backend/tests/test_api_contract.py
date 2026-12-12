@@ -115,6 +115,8 @@ def _settings(**changes: Any) -> Settings:
         _env_file=None,
         app_env="test",
         travelpayouts_marker=FAKE_MARKER,
+        # MINIAPP_URL lets connections carry signed /out links to SBB.
+        miniapp_url="https://app.example.test/",
         **(FAKE_SECRETS | {"trains_enabled": True} | changes),
     )
 
@@ -308,6 +310,9 @@ def _model_only_connections() -> dict[str, Any]:
                 "deviation": True,
                 "unplanned": True,
                 "has_unsupported_legs": True,
+                # No SBB link (e.g. no OUTBOUND_SIGNING_KEY or MINIAPP_URL): the recorded
+                # answers show the link, this one the null state.
+                "sbb_url": None,
             }
         ],
         "skipped": 1,

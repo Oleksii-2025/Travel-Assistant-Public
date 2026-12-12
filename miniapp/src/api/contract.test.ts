@@ -208,6 +208,10 @@ describe("the contract file", () => {
   });
 });
 
+/** Fields the backend always sends but the app may do without:
+ * `sbb_url` of a connection — read as null when missing or not an https link. */
+const OPTIONAL_FOR_THE_APP = /^\$\.connections\[\]\.sbb_url /;
+
 function connectionsBody(): Record<string, unknown> {
   const example = SUCCESS.find((item) => item.name === "connections.search");
   return clone(example?.body) as Record<string, unknown>;
@@ -230,6 +234,12 @@ describe("the API client reads every backend answer", () => {
         count += 1;
         expect(validate(schema(example.schema), broken.body), broken.path).not.toEqual([]);
         const { api } = clientAnswering(broken.body);
+        if (OPTIONAL_FOR_THE_APP.test(broken.path)) {
+          // A missing or unusable SBB link is read as null; the rest is shown.
+          const result = (await call(example)(api)) as { connections: { sbb_url: unknown }[] };
+          expect(result.connections[0]?.sbb_url, broken.path).toBeNull();
+          continue;
+        }
         const error = await failure(call(example)(api));
         expect([error.kind, error.code], broken.path).toEqual(["server", "unexpected_response"]);
       }

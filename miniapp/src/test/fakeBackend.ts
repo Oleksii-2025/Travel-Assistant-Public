@@ -208,6 +208,8 @@ export const DIRECT: TrainConnection = {
   deviation: false,
   unplanned: false,
   has_unsupported_legs: false,
+  sbb_url:
+    "https://app.example.test/out?u=https%3A%2F%2Fwww.sbb.ch%2Fen%3Fvon%3DZ%25C3%25BCrich%2520HB%26nach%3DBern%26day%3D2026-12-07%26time%3D13_02%26moment%3Ddep&exp=1800086400&sig=fake-signature-not-checked-by-the-mini-app",
 };
 
 /** Zürich HB 23:32 → Olten → Bern 00:58 the next day, delayed, a changed platform. */
@@ -275,6 +277,8 @@ export const VIA_OLTEN: TrainConnection = {
   deviation: true,
   unplanned: false,
   has_unsupported_legs: false,
+  // No SBB link from the backend (e.g. no OUTBOUND_SIGNING_KEY or MINIAPP_URL).
+  sbb_url: null,
 };
 
 export function connectionsResult(

@@ -49,6 +49,8 @@ export interface TelegramWebApp {
   viewportStableHeight?: number | false;
   ready(): void;
   expand(): void;
+  /** Opens a link outside the Mini App (in the browser). Optional in test doubles. */
+  openLink?(url: string): void;
   onEvent?(eventType: TelegramEventType, handler: () => void): void;
   offEvent?(eventType: TelegramEventType, handler: () => void): void;
   BackButton?: TelegramBackButton;
@@ -82,6 +84,19 @@ export function readLanguageHint(app: TelegramWebApp | null): string | null {
 
 export function readColorScheme(app: TelegramWebApp | null): "light" | "dark" {
   return app?.colorScheme === "dark" ? "dark" : "light";
+}
+
+/**
+ * Open a link the backend gave (a signed `/out` link) outside the Mini App with Telegram's
+ * `openLink`. Nothing happens outside Telegram, on a client without `openLink` or for a
+ * value that is not an https link: the app never builds or opens links of its own.
+ * Returns whether Telegram was asked to open it.
+ */
+export function openExternalLink(app: TelegramWebApp | null, url: unknown): boolean {
+  if (!app || typeof app.openLink !== "function") return false;
+  if (typeof url !== "string" || !url.startsWith("https://")) return false;
+  app.openLink(url);
+  return true;
 }
 
 /** Tell Telegram the app is ready and use the full height. Safe outside Telegram. */

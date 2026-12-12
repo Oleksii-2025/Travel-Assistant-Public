@@ -367,6 +367,17 @@
             "has_unsupported_legs": {
               "title": "Has Unsupported Legs",
               "type": "boolean"
+            },
+            "sbb_url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sbb Url"
             }
           },
           "required": [
@@ -381,7 +392,8 @@
             "delayed",
             "deviation",
             "unplanned",
-            "has_unsupported_legs"
+            "has_unsupported_legs",
+            "sbb_url"
           ],
           "title": "ConnectionItem",
           "type": "object"
@@ -1384,7 +1396,8 @@
             "delayed": false,
             "deviation": false,
             "unplanned": false,
-            "has_unsupported_legs": false
+            "has_unsupported_legs": false,
+            "sbb_url": "https://app.example.test/out?u=https%3A%2F%2Fwww.sbb.ch%2Fen%3Fvon%3DZ%25C3%25BCrich%2520HB%26nach%3DBern%26day%3D2025-03-26%26time%3D09_31%26moment%3Ddep&exp=1800086400&sig=EZ2aFfI5fMe6WJ78U9UfR_fIH-7bn5UGpAt2s9jVXAA"
           },
           {
             "trip_id": "ID-CC56CACF-3E06-4137-B63F-5175B2C03316",
@@ -1532,7 +1545,8 @@
             "delayed": false,
             "deviation": false,
             "unplanned": false,
-            "has_unsupported_legs": false
+            "has_unsupported_legs": false,
+            "sbb_url": "https://app.example.test/out?u=https%3A%2F%2Fwww.sbb.ch%2Fen%3Fvon%3DZ%25C3%25BCrich%2520HB%26nach%3DBern%26day%3D2025-03-26%26time%3D09_33%26moment%3Ddep&exp=1800086400&sig=L7hdqAG3Eszqc6vki5uclhDDfv803zbMsKN8xEF4V7g"
           },
           {
             "trip_id": "ID-2CA79DAE-08A9-4DCB-AC2B-F92253AF5B95",
@@ -1755,7 +1769,8 @@
             "delayed": false,
             "deviation": false,
             "unplanned": false,
-            "has_unsupported_legs": false
+            "has_unsupported_legs": false,
+            "sbb_url": null
           }
         ],
         "skipped": 0,
@@ -2200,7 +2215,8 @@
             "delayed": true,
             "deviation": true,
             "unplanned": true,
-            "has_unsupported_legs": true
+            "has_unsupported_legs": true,
+            "sbb_url": null
           }
         ],
         "skipped": 1,

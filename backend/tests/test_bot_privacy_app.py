@@ -28,6 +28,7 @@ from app.modules.auth import router as auth_router
 from app.modules.auth import sessions
 from app.modules.auth.router import UserLookup
 from app.modules.i18n import SUPPORTED_LANGUAGES, Translator, load_catalog
+from app.modules.outbound import router as outbound_router
 from app.modules.trains import cache, service
 from app.modules.trains.budget import OjpRequestLog
 from app.modules.trains.providers import ojp_requests
@@ -572,3 +573,30 @@ def test_texts_differ_between_languages() -> None:
     for key in APP_KEYS:
         texts = {catalog[language][key] for language in SUPPORTED_LANGUAGES}
         assert len(texts) == len(SUPPORTED_LANGUAGES), key
+
+
+# The label of the SBB button in the Mini App (miniapp/src/i18n/messages.ts,
+# "trains.open_sbb"; checked there by src/components/ConnectionList.test.tsx).
+_SBB_BUTTON = {
+    "en": "“Open in SBB”",
+    "fr": "« Ouvrir sur le site des CFF »",
+    "de": "«Bei SBB öffnen»",
+    "it": "«Apri sul sito FFS»",
+    "ru": "«Открыть в SBB»",
+}
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_privacy_trains_describes_the_sbb_link(translator: Translator, language: str) -> None:
+    """The button opens www.sbb.ch with station names, date, time and site
+    language in the address; the server logs only the target site (``/out``)."""
+    trains = translator.t("privacy.trains", language)
+
+    assert _SBB_BUTTON[language] in trains
+    assert trains.count("www.sbb.ch") == 2
+
+
+def test_the_out_redirect_logs_only_the_target_host() -> None:
+    source = inspect.getsource(outbound_router)
+
+    assert 'logger.info("Outbound redirect to %s", urlsplit(target).netloc)' in source

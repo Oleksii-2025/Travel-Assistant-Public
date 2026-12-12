@@ -14,6 +14,7 @@ import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 import httpx
 import pytest
@@ -26,7 +27,9 @@ from app.core.config import ConfigurationError, Settings, load_settings
 from app.core.errors import ProviderError, ProviderRateLimited, ProviderUnavailable
 from app.main import create_app
 from app.modules.auth import SessionTokenService
+from app.modules.outbound.targets import is_allowed_target
 from app.modules.trains.cache import CONNECTIONS_TTL, STATIONS_TTL, TrainsCache
+from app.modules.trains.models import ZURICH
 from app.modules.trains.providers.ojp import OjpClient
 from app.modules.trains.providers.ojp_parser import parse_location_information, parse_trip
 from app.modules.trains.service import TrainsService
@@ -1217,3 +1220,188 @@ def test_other_endpoints_keep_their_own_no_store(client: TestClient, db: FakeDat
         response = client.get(path, headers=auth(db))
         assert response.status_code in (200, 503), path
         assert response.headers.get_list("Cache-Control") == [NO_STORE]
+
+
+# --- SBB timetable links ---------------------------------------------------------
+
+MINIAPP_URL = "https://app.example.test/"
+
+
+@pytest.fixture
+def linked_client(
+    users: UsersService, ojp: Ojp, budget: FakeBudget, cache_clock: MonotonicClock
+) -> Iterator[TestClient]:
+    """The app with ``MINIAPP_URL`` set, so ``/out`` links can be built."""
+    settings = load_settings(
+        _env_file=None,
+        app_env="test",
+        travelpayouts_marker=FAKE_MARKER,
+        trains_enabled=True,
+        miniapp_url=MINIAPP_URL,
+        **FAKE_SECRETS,
+    )
+    app = build(settings, users, trains=trains_service(ojp, budget, cache_clock))
+    with TestClient(app, raise_server_exceptions=False) as test_client:
+        yield test_client
+
+
+def _runnable(body: dict[str, Any]) -> list[dict[str, Any]]:
+    """The connections that are neither cancelled nor infeasible (they get no SBB link)."""
+    found = [c for c in body["connections"] if not (c["cancelled"] or c["infeasible"])]
+    assert found
+    return found
+
+
+def _sbb_target(link: str) -> str:
+    parts = urlsplit(link)
+    assert (parts.scheme, parts.netloc, parts.path) == ("https", "app.example.test", "/out")
+    return dict(parse_qsl(parts.query, strict_parsing=True))["u"]
+
+
+def test_each_connection_has_a_signed_sbb_link(linked_client: TestClient, db: FakeDatabase) -> None:
+    response = linked_client.get(CONNECTIONS, params=SEARCH, headers=auth(db, "de"))
+
+    assert response.status_code == 200
+    parsed = parse_trip(TR_XML)
+    for item, trip in zip(response.json()["connections"], parsed.connections, strict=True):
+        if trip.cancelled or trip.infeasible:
+            assert item["sbb_url"] is None
+            continue
+        first = next(leg for leg in trip.legs if leg.kind == "timed")
+        assert first.board.departure is not None
+        planned = first.board.departure.timetabled.astimezone(ZURICH)
+        assert _sbb_target(item["sbb_url"]) == (
+            "https://www.sbb.ch/de?von=Z%C3%BCrich%20HB&nach=Bern"
+            f"&day={planned:%Y-%m-%d}&time={planned:%H_%M}&moment=dep"
+        )
+
+
+def test_the_sbb_link_uses_the_timetabled_not_the_estimated_time(
+    linked_client: TestClient, db: FakeDatabase
+) -> None:
+    # The saved answer: the first trip is timetabled 09:31 and estimated 09:31:30, the
+    # second timetabled 09:33 and starts (estimated) 09:34; the third is in summer time.
+    body = linked_client.get(CONNECTIONS, params=SEARCH, headers=auth(db)).json()
+
+    times = [_sbb_target(item["sbb_url"]).split("&day=")[1] for item in body["connections"][:2]]
+    assert times == ["2025-03-26&time=09_31&moment=dep", "2025-03-26&time=09_33&moment=dep"]
+    assert [item["start_time"] for item in body["connections"][:2]] == [
+        "2025-03-26T09:31:30+01:00",
+        "2025-03-26T09:34:00+01:00",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("language", "path"),
+    [("de", "/de"), ("fr", "/fr"), ("it", "/it"), ("en", "/en"), ("ru", "/en")],
+)
+def test_the_sbb_link_follows_the_interface_language(
+    linked_client: TestClient, db: FakeDatabase, language: str, path: str
+) -> None:
+    body = linked_client.get(CONNECTIONS, params=SEARCH, headers=auth(db, language)).json()
+
+    for item in _runnable(body):
+        assert urlsplit(_sbb_target(item["sbb_url"])).path == path
+
+
+def test_the_out_round_trip_redirects_to_exactly_the_sbb_target(
+    linked_client: TestClient, db: FakeDatabase
+) -> None:
+    params = search(from_name="Zürich HB", to_name="Biel/Bienne (BE)")
+    body = linked_client.get(CONNECTIONS, params=params, headers=auth(db, "it")).json()
+
+    for item in _runnable(body):
+        link = item["sbb_url"]
+        target = _sbb_target(link)
+        assert "%25" not in target  # encoded once: no %2522 / %253A in the SBB target
+        assert "von=Z%C3%BCrich%20HB&nach=Biel%2FBienne%20%28BE%29&" in target
+        assert is_allowed_target(target)
+        parts = urlsplit(link)
+        redirect = linked_client.get(f"{parts.path}?{parts.query}", follow_redirects=False)
+        assert redirect.status_code == 302
+        assert redirect.headers["Location"] == target
+
+
+def test_without_miniapp_url_the_connections_have_no_sbb_link(
+    client: TestClient, db: FakeDatabase
+) -> None:
+    response = client.get(CONNECTIONS, params=SEARCH, headers=auth(db))
+
+    assert response.status_code == 200
+    connections = response.json()["connections"]
+    assert connections
+    assert all(item["sbb_url"] is None for item in connections)
+
+
+def test_without_the_signing_key_the_connections_have_no_sbb_link(
+    users: UsersService, ojp: Ojp, budget: FakeBudget, cache_clock: MonotonicClock, db: FakeDatabase
+) -> None:
+    secrets = {
+        name: value for name, value in FAKE_SECRETS.items() if name != "outbound_signing_key"
+    }
+    settings = load_settings(
+        _env_file=None,
+        app_env="test",
+        travelpayouts_marker=FAKE_MARKER,
+        trains_enabled=True,
+        miniapp_url=MINIAPP_URL,
+        **secrets,
+    )
+    app = build(settings, users, trains=trains_service(ojp, budget, cache_clock))
+    with TestClient(app, raise_server_exceptions=False) as test_client:
+        response = test_client.get(CONNECTIONS, params=SEARCH, headers=auth(db))
+
+    assert response.status_code == 200
+    connections = response.json()["connections"]
+    assert connections
+    assert all(item["sbb_url"] is None for item in connections)
+    assert [c["trip_id"] for c in connections] == [
+        c.trip_id for c in parse_trip(TR_XML).connections
+    ]
+
+
+def test_a_cached_answer_also_gets_sbb_links(
+    linked_client: TestClient, db: FakeDatabase, budget: FakeBudget
+) -> None:
+    # English and Russian search OJP in English: the second answer comes from the cache.
+    first = linked_client.get(CONNECTIONS, params=SEARCH, headers=auth(db, "en")).json()
+    second = linked_client.get(CONNECTIONS, params=SEARCH, headers=auth(db, "ru")).json()
+
+    assert budget.acquired == 1
+    assert first["connections"] == second["connections"]
+    assert all(_sbb_target(item["sbb_url"]) for item in _runnable(second))
+
+
+def test_cancelled_and_infeasible_connections_get_no_sbb_link(
+    linked_client: TestClient, db: FakeDatabase
+) -> None:
+    # The saved answer has one trip marked <Infeasible>true</Infeasible>.
+    body = linked_client.get(CONNECTIONS, params=SEARCH, headers=auth(db)).json()
+
+    flagged = [c for c in body["connections"] if c["cancelled"] or c["infeasible"]]
+    assert flagged
+    assert all(item["sbb_url"] is None for item in flagged)
+    assert len(_runnable(body)) + len(flagged) == len(body["connections"])
+
+
+def test_sbb_links_need_no_travelpayouts_marker(
+    users: UsersService, db: FakeDatabase, ojp: Ojp, budget: FakeBudget, cache_clock: MonotonicClock
+) -> None:
+    # /out links need only OUTBOUND_SIGNING_KEY and MINIAPP_URL (Feature.OUTBOUND_REDIRECT);
+    # the Travelpayouts marker belongs to flights and is deliberately not set here.
+    settings = load_settings(
+        _env_file=None,
+        app_env="test",
+        trains_enabled=True,
+        miniapp_url=MINIAPP_URL,
+        **FAKE_SECRETS,
+    )
+    assert settings.travelpayouts_marker is None
+    app = build(settings, users, trains=trains_service(ojp, budget, cache_clock))
+    with TestClient(app, raise_server_exceptions=False) as client:
+        body = client.get(CONNECTIONS, params=SEARCH, headers=auth(db, "de")).json()
+
+    for item in _runnable(body):
+        target = _sbb_target(item["sbb_url"])
+        assert target.startswith("https://www.sbb.ch/de?von=Z%C3%BCrich%20HB&nach=Bern&day=")
+        assert is_allowed_target(target)

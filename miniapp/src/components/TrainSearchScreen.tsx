@@ -142,6 +142,8 @@ interface TrainSearchScreenProps {
   onSessionError: (kind: ApiErrorKind) => void;
   /** The Flights / Trains switch, first in the card. */
   modeToggle?: ReactNode;
+  /** Opens a backend link outside the app (Telegram's `openLink`). */
+  onOpenLink?: (url: string) => void;
 }
 
 /**
@@ -158,6 +160,7 @@ export function TrainSearchScreen({
   client,
   onSessionError,
   modeToggle = null,
+  onOpenLink,
 }: TrainSearchScreenProps) {
   const { t } = useI18n();
   const { form, panel } = search;
@@ -395,7 +398,7 @@ export function TrainSearchScreen({
             ) : null}
           </div>
         ) : null}
-        {results.status === "done" ? <ConnectionList result={results.result} /> : null}
+        {results.status === "done" ? <ConnectionList result={results.result} onOpenLink={onOpenLink} /> : null}
       </div>
 
       {panel === "date" ? (

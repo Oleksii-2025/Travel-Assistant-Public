@@ -123,7 +123,15 @@ function Leg({ leg, language }: { leg: TrainLeg; language: Language }) {
   return <li className="leg leg--transfer">{t("trains.unsupported_leg")}</li>;
 }
 
-function Connection({ connection, language }: { connection: TrainConnection; language: Language }) {
+function Connection({
+  connection,
+  language,
+  onOpenLink,
+}: {
+  connection: TrainConnection;
+  language: Language;
+  onOpenLink: (url: string) => void;
+}) {
   const { t } = useI18n();
   const shift = dayShift(connection.start_time, connection.end_time);
   const services = connection.legs
@@ -161,6 +169,15 @@ function Connection({ connection, language }: { connection: TrainConnection; lan
           ))}
         </ol>
       </details>
+      {connection.sbb_url && !connection.cancelled && !connection.infeasible ? (
+        <button
+          type="button"
+          className="button button--ghost connection__sbb"
+          onClick={() => onOpenLink(connection.sbb_url as string)}
+        >
+          {t("trains.open_sbb")}
+        </button>
+      ) : null}
     </li>
   );
 }
@@ -168,9 +185,17 @@ function Connection({ connection, language }: { connection: TrainConnection; lan
 /**
  * The connections of one search, exactly as the backend returned them:
  * times in Europe/Zurich, platforms and real-time data only where the source sent them,
- * no prices, seats or booking. The source is credited under the list.
+ * no prices, seats or booking. The source is credited under the list. A connection with
+ * an SBB link from the backend gets a button that hands exactly that link to
+ * `onOpenLink` (Telegram's `openLink`); the app builds no SBB link of its own.
  */
-export function ConnectionList({ result }: { result: ConnectionsResult }) {
+export function ConnectionList({
+  result,
+  onOpenLink = () => {},
+}: {
+  result: ConnectionsResult;
+  onOpenLink?: (url: string) => void;
+}) {
   const { t, language } = useI18n();
   const titleId = useId();
   const { requested, connections } = result;
@@ -194,7 +219,12 @@ export function ConnectionList({ result }: { result: ConnectionsResult }) {
       ) : (
         <ol className="connection-list">
           {connections.map((connection, index) => (
-            <Connection key={`${index}-${connection.trip_id}`} connection={connection} language={language} />
+            <Connection
+              key={`${index}-${connection.trip_id}`}
+              connection={connection}
+              language={language}
+              onOpenLink={onOpenLink}
+            />
           ))}
         </ol>
       )}

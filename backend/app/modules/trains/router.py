@@ -7,17 +7,24 @@ Without trains settings or a database the endpoints answer 503 ``service_unavail
 ``service_unavailable`` with ``retryable: false`` once the session is checked, before its
 parameters are read (``_require_enabled``, a dependency of the whole router). **Only
 timetables.** Answers carry what OJP 2.0 returned — stations, connections, legs, times,
-platforms and status flags as received (absent data stays ``null``). ``source`` names the
-data source the interface has to credit. Invalid parameters: 422 ``validation_error`` (field
-names only) or 422 with the service's fixed reason (``invalid_station``, ``same_station``,
-``nonexistent_local_time`` with ``suggested_local_time``, ...). Provider and budget
-failures: see ``_PROVIDER_ERRORS``. Nothing the user entered is echoed or logged here; the
-provider adapter logs only fixed reasons, and the access log hides the query string. Every
-answer of these endpoints has ``Cache-Control: no-store``.
+platforms and status flags as received (absent data stays ``null``). No price, fare, seat or
+booking field exists. ``source`` names the data source the interface has to credit. **SBB
+timetable link.** Each connection has ``sbb_url``: a signed ``/out`` link to the SBB online
+timetable for the chosen station names and the timetabled departure (``trains/sbb.py``), or
+``null`` when it cannot be built (for example without ``OUTBOUND_SIGNING_KEY`` or
+``MINIAPP_URL``) or the connection is ``cancelled`` or ``infeasible``. It opens the SBB
+website; it is not a booking, and the search answer is the same with or without it. Invalid
+parameters: 422 ``validation_error`` (field names only) or 422 with the service's fixed
+reason (``invalid_station``, ``same_station``, ``nonexistent_local_time`` with
+``suggested_local_time``, ...). Provider and budget failures: see ``_PROVIDER_ERRORS``.
+Nothing the user entered is echoed or logged here; the provider adapter logs only fixed
+reasons, and the access log hides the query string. Every answer of these endpoints has
+``Cache-Control: no-store``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from datetime import time as clock_time
 from typing import Annotated, Final, Literal
@@ -37,6 +44,7 @@ from app.core.errors import (
     error_body,
 )
 from app.modules.auth.dependencies import SessionUser
+from app.modules.outbound.links import OutboundLinkBuilder
 from app.modules.trains.models import (
     Leg,
     PlaceRef,
@@ -46,6 +54,7 @@ from app.modules.trains.models import (
     TrainConnection,
 )
 from app.modules.trains.providers.ojp_requests import MAX_RESULTS
+from app.modules.trains.sbb import connection_sbb_link
 from app.modules.trains.service import (
     DEFAULT_CONNECTIONS,
     DEFAULT_STATIONS,
@@ -194,6 +203,8 @@ class ConnectionItem(BaseModel):
     deviation: bool
     unplanned: bool
     has_unsupported_legs: bool
+    # Signed /out link to the SBB timetable of this connection, or null.
+    sbb_url: str | None
 
 
 class RequestedItem(BaseModel):
@@ -268,7 +279,21 @@ async def search_connections(
         )
     except (TrainSearchInputError, ProviderError) as exc:
         return _error(exc)
-    return _answer(_connections(found))
+    state = request.app.state
+    links: OutboundLinkBuilder | None = getattr(state, "outbound_links", None)
+    now = float(state.clock())
+
+    def link(trip: TrainConnection) -> str | None:
+        return connection_sbb_link(
+            links,
+            trip,
+            origin_name=origin_name,
+            destination_name=destination_name,
+            language=user.language,
+            now=now,
+        )
+
+    return _answer(_connections(found, link))
 
 
 # --- helpers ------------------------------------------------------------------------------
@@ -387,7 +412,7 @@ def _leg(leg: Leg) -> TimedLegItem | TransferLegItem | UnsupportedLegItem:
     )
 
 
-def _connection(trip: TrainConnection) -> ConnectionItem:
+def _connection(trip: TrainConnection, sbb_url: str | None) -> ConnectionItem:
     return ConnectionItem(
         trip_id=trip.trip_id,
         start_time=trip.start_time,
@@ -401,10 +426,13 @@ def _connection(trip: TrainConnection) -> ConnectionItem:
         deviation=trip.deviation,
         unplanned=trip.unplanned,
         has_unsupported_legs=trip.has_unsupported_legs,
+        sbb_url=sbb_url,
     )
 
 
-def _connections(found: ConnectionSearch) -> ConnectionsResponse:
+def _connections(
+    found: ConnectionSearch, link: Callable[[TrainConnection], str | None]
+) -> ConnectionsResponse:
     requested = found.requested
     return ConnectionsResponse(
         source=SOURCE,
@@ -415,7 +443,7 @@ def _connections(found: ConnectionSearch) -> ConnectionsResponse:
             utc_offset=_offset(requested.utc_offset),
             ambiguous_time=requested.ambiguous_time,
         ),
-        connections=[_connection(trip) for trip in found.result.connections],
+        connections=[_connection(trip, link(trip)) for trip in found.result.connections],
         skipped=found.result.skipped,
         problem_codes=list(found.result.problem_codes),
     )

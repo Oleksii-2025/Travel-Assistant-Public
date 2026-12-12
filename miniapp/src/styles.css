@@ -1314,6 +1314,14 @@ svg {
   margin-top: 8px;
 }
 
+.connection__sbb {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 10px 16px;
+  background: var(--surface);
+}
+
 .connection__details summary {
   cursor: pointer;
   color: var(--accent);

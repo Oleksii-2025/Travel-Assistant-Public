@@ -129,6 +129,9 @@ const orNull =
   <T,>(check: (value: unknown) => value is T) =>
   (value: unknown): value is T | null =>
     value === null || check(value);
+/** An absolute https link (the backend's signed `/out` link). */
+const isHttpsLink = (value: unknown): value is string =>
+  typeof value === "string" && value.startsWith("https://");
 const isNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 const listOf =
@@ -227,6 +230,16 @@ function isConnection(value: unknown): value is TrainConnection {
   );
 }
 
+/**
+ * `sbb_url` is optional for the app: a missing value, or one
+ * that is not an https link, becomes null — the connection is shown without the SBB
+ * button instead of the whole answer being refused.
+ */
+function withSbbUrl(connection: TrainConnection): TrainConnection {
+  const value: unknown = (connection as unknown as Json).sbb_url;
+  return { ...connection, sbb_url: isHttpsLink(value) ? value : null };
+}
+
 function isRequested(value: unknown): value is RequestedDeparture {
   return (
     isObject(value) &&
@@ -256,7 +269,8 @@ function connectionsFrom(body: unknown): ConnectionsResult {
   ) {
     throw malformed(200);
   }
-  return body as unknown as ConnectionsResult;
+  const result = body as unknown as ConnectionsResult;
+  return { ...result, connections: result.connections.map(withSbbUrl) };
 }
 
 function malformed(status: number): ApiError {

@@ -5,6 +5,7 @@ import {
   applyTelegramTheme,
   applyViewportHeight,
   getWebApp,
+  openExternalLink,
   watchTelegramEnvironment,
   type TelegramEventType,
   type TelegramWebApp,
@@ -300,4 +301,32 @@ describe("watchTelegramEnvironment", () => {
     expect(() => watchTelegramEnvironment(minimal, element)()).not.toThrow();
     expect(element.dataset.theme).toBe("light");
   });
+});
+
+describe("openExternalLink", () => {
+  const LINK = "https://app.example.test/out?u=https%3A%2F%2Fwww.sbb.ch%2Fde&exp=1&sig=x";
+
+  it("hands exactly the given https link to Telegram's openLink", () => {
+    const openLink = vi.fn();
+    const { app } = fakeWebApp({ openLink });
+
+    expect(openExternalLink(app, LINK)).toBe(true);
+    expect(openLink).toHaveBeenCalledExactlyOnceWith(LINK);
+  });
+
+  it("does nothing outside Telegram or on a client without openLink", () => {
+    expect(openExternalLink(null, LINK)).toBe(false);
+    expect(openExternalLink(fakeWebApp().app, LINK)).toBe(false);
+  });
+
+  it.each([null, undefined, "", "http://app.example.test/out", "javascript:alert(1)", "/out?u=x", 42])(
+    "never opens %s",
+    (value) => {
+      const openLink = vi.fn();
+      const { app } = fakeWebApp({ openLink });
+
+      expect(openExternalLink(app, value)).toBe(false);
+      expect(openLink).not.toHaveBeenCalled();
+    },
+  );
 });
