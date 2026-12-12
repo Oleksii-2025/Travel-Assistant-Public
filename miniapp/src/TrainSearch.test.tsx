@@ -589,3 +589,42 @@ describe("subtitle by mode", () => {
     expect(await screen.findByText(trains)).toBeInTheDocument();
   });
 });
+
+describe("photo of the current tab", () => {
+  function photos(): string {
+    return [...document.querySelectorAll(".photo-hero img")].map((img) => img.getAttribute("src") ?? "").join(" ");
+  }
+
+  it("with the train search off only the aircraft photo is ever requested", async () => {
+    renderApp(backend(), { trainsEnabled: false });
+    await screen.findByRole("heading", { name: "Your trip" });
+    expect(photos()).toMatch(/hero-flight/);
+    expect(photos()).not.toMatch(/hero-train/);
+  });
+
+  it("puts the tab switch first in the search card and follows it with the photo", async () => {
+    const { user } = renderApp(backend(), { trainsEnabled: true });
+    const flightCard = (await screen.findByRole("heading", { name: "Your trip" })).closest(".route-card");
+    expect(within(flightCard as HTMLElement).getByRole("radiogroup", { name: "Search for" })).toBeInTheDocument();
+    expect(photos()).not.toMatch(/hero-train/);
+
+    await openTrains(user);
+    const trainCard = screen.getByRole("heading", { name: "Your train journey" }).closest(".route-card");
+    expect(within(trainCard as HTMLElement).getByRole("radiogroup", { name: "Search for" })).toBeInTheDocument();
+    const train = [...document.querySelectorAll<HTMLImageElement>(".photo-hero img")].find((img) =>
+      /hero-train/.test(img.getAttribute("src") ?? ""),
+    );
+    fireEvent.load(train as HTMLImageElement);
+    expect(document.querySelector(".photo-hero")).toHaveClass("photo-hero--show-trains");
+    expect(document.querySelector(".app")).toHaveAttribute("data-mode", "trains");
+  });
+
+  it("leaves the full-screen pickers and the settings with a plain header", async () => {
+    const { user } = renderApp(backend(), { trainsEnabled: true });
+    await user.click(await screen.findByRole("button", { name: /^To:/ }));
+    expect(document.querySelector(".photo-hero")).toBeNull();
+    expect(document.querySelector(".app")).not.toHaveClass("app--photo");
+    // The app's name stays the page's heading in every layout.
+    expect(screen.getByRole("heading", { level: 1, name: "Travel Assistant" })).toBeInTheDocument();
+  });
+});

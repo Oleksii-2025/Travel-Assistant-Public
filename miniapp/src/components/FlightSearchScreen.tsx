@@ -1,4 +1,4 @@
-import { useEffect, useRef, type Dispatch } from "react";
+import { useEffect, useRef, type Dispatch, type ReactNode } from "react";
 
 import type { ApiClient } from "../api/client";
 import type { ApiErrorKind } from "../api/errors";
@@ -34,6 +34,9 @@ interface FlightSearchScreenProps {
   client: ApiClient;
   onRetrySwissList: () => void;
   onSessionError: (kind: ApiErrorKind) => void;
+  /** The Flights / Trains switch at the top of the card; none while the
+   * train search is off. */
+  modeToggle?: ReactNode;
 }
 
 /**
@@ -68,6 +71,7 @@ export function FlightSearchScreen({
   client,
   onRetrySwissList,
   onSessionError,
+  modeToggle = null,
 }: FlightSearchScreenProps) {
   const { t } = useI18n();
   const { form, panel } = search;
@@ -147,6 +151,7 @@ export function FlightSearchScreen({
         onPickSwiss={() => dispatch({ type: "open_panel", panel: "swiss_airport" })}
         onPickOther={() => dispatch({ type: "open_panel", panel: "other_place" })}
         onRetrySwissList={onRetrySwissList}
+        modeToggle={modeToggle}
       >
         <TripTypeToggle
           value={form.tripType}

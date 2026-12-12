@@ -4,9 +4,10 @@ import type { ApiClient } from "./api/client";
 import { ApiError, isAbortError, type ApiErrorKind } from "./api/errors";
 import type { Me } from "./api/types";
 import { FlightSearchScreen, type SwissList } from "./components/FlightSearchScreen";
-import { SettingsIcon } from "./components/Icons";
+import { BrandMark, SettingsIcon } from "./components/Icons";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { ModeToggle, type SearchMode } from "./components/ModeToggle";
+import { PhotoHero } from "./components/PhotoHero";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { StatusScreen, type StatusKind } from "./components/StatusScreen";
 import { TrainSearchScreen, type TrainResults } from "./components/TrainSearchScreen";
@@ -177,12 +178,20 @@ export function App({ webApp, hasInitData, client, now = Date.now, trainsEnabled
     settingsButton.current?.focus();
   }, [settingsOpen]);
 
+  // The photo of the current tab stands behind the top of the search and of the status
+  // screens; the settings and the full-screen pickers have a plain header.
+  const pickerOpen = trains
+    ? trainSearch.panel === "from" || trainSearch.panel === "to"
+    : search.panel === "swiss_airport" || search.panel === "other_place";
+  const photo = !settingsOpen && !pickerOpen;
+
   return (
-    <div className="app">
+    <div className={photo ? "app app--photo" : "app"} data-mode={trains ? "trains" : "flights"}>
+      {photo ? <PhotoHero variant={trains ? "trains" : "flights"} /> : null}
       <header className="app-header">
         <div className="app-header__brand">
+          <BrandMark />
           <h1 className="app-header__title">{t("app.title")}</h1>
-          <p className="app-header__subtitle">{t(trains ? "app.subtitle_trains" : "app.subtitle")}</p>
         </div>
         <div className="app-header__tools">
           <LanguageSwitcher onChoose={onHeaderChoice} />
@@ -201,6 +210,10 @@ export function App({ webApp, hasInitData, client, now = Date.now, trainsEnabled
         </div>
       </header>
 
+      <div className="app-intro">
+        <p className="app-header__subtitle">{t(trains ? "app.subtitle_trains" : "app.subtitle")}</p>
+      </div>
+
       <main className="app-main">
         {auth.status !== "ready" ? (
           <StatusScreen kind={auth.status} onRetry={retry} />
@@ -212,31 +225,27 @@ export function App({ webApp, hasInitData, client, now = Date.now, trainsEnabled
             onSaved={onSaved}
           />
         ) : trains ? (
-          <>
-            {trainSearch.panel === null ? <ModeToggle value={mode} onChange={setMode} /> : null}
-            <TrainSearchScreen
-              search={trainSearch}
-              dispatch={trainDispatch}
-              results={trainResults}
-              onResults={setTrainResults}
-              today={today}
-              client={client}
-              onSessionError={onSessionError}
-            />
-          </>
+          <TrainSearchScreen
+            search={trainSearch}
+            dispatch={trainDispatch}
+            results={trainResults}
+            onResults={setTrainResults}
+            today={today}
+            client={client}
+            onSessionError={onSessionError}
+            modeToggle={trainSearch.panel === null ? <ModeToggle value={mode} onChange={setMode} /> : null}
+          />
         ) : (
-          <>
-            {trainsEnabled && search.panel === null ? <ModeToggle value={mode} onChange={setMode} /> : null}
-            <FlightSearchScreen
-              search={search}
-              dispatch={dispatch}
-              today={today}
-              swissList={swissList}
-              client={client}
-              onRetrySwissList={() => setSwissAttempt((n) => n + 1)}
-              onSessionError={onSessionError}
-            />
-          </>
+          <FlightSearchScreen
+            search={search}
+            dispatch={dispatch}
+            today={today}
+            swissList={swissList}
+            client={client}
+            onRetrySwissList={() => setSwissAttempt((n) => n + 1)}
+            onSessionError={onSessionError}
+            modeToggle={trainsEnabled && search.panel === null ? <ModeToggle value={mode} onChange={setMode} /> : null}
+          />
         )}
       </main>
     </div>

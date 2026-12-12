@@ -55,3 +55,75 @@ describe("sheets and Telegram's stable viewport height", () => {
     expect(declarations(".app")).toMatchObject({ "min-height": "var(--app-height, 100vh)" });
   });
 });
+
+/** The custom properties declared by the single top-level rule with exactly this selector. */
+function tokens(selector: string): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const [name, value] of Object.entries(declarations(selector))) {
+    if (name.startsWith("--")) result.set(name, value);
+  }
+  return result;
+}
+
+describe("the V3 design tokens", () => {
+  const light = tokens(":root");
+  const dark = tokens(':root[data-theme="dark"]');
+
+  it("defines every token the stylesheet uses", () => {
+    const used = new Set([...CSS.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1] ?? ""));
+    // --app-height is set by telegram/webapp.ts and always used with a fallback.
+    used.delete("--app-height");
+    for (const name of used) expect(light.has(name), name).toBe(true);
+  });
+
+  it("only overrides in the dark theme what the light theme defines", () => {
+    for (const name of dark.keys()) expect(light.has(name), name).toBe(true);
+  });
+
+  it("gives the night palette its own accents, lines and shadows", () => {
+    for (const name of ["--ta-primary", "--ta-hint", "--ta-line", "--ta-sky-100", "--ta-danger", "--ta-shadow-card"]) {
+      expect(dark.get(name), name).toBeDefined();
+      expect(dark.get(name), name).not.toBe(light.get(name));
+    }
+  });
+
+  it("takes background, surfaces and text from the tokens Telegram's theme sets", () => {
+    expect(Object.fromEntries([...light].filter(([name]) => /^--ta-(bg|surface|surface-2|text|text-2)$/.test(name)))).toEqual({
+      "--ta-bg": "var(--bg)",
+      "--ta-surface": "var(--surface)",
+      "--ta-surface-2": "var(--surface-muted)",
+      "--ta-text": "var(--text)",
+      "--ta-text-2": "var(--text-muted)",
+    });
+    for (const name of ["--ta-bg", "--ta-surface", "--ta-surface-2", "--ta-text", "--ta-text-2"]) {
+      expect(dark.has(name), name).toBe(false);
+    }
+  });
+
+  it("keeps type sizes in rem, so the user's text size applies", () => {
+    for (const [name, value] of light) {
+      if (name.startsWith("--ta-type-")) expect(value, name).toMatch(/^\d+(\.\d+)?rem$/);
+    }
+  });
+});
+
+describe("the stylesheet in Telegram's WebView and under the CSP", () => {
+  it("loads nothing: no url(), no @import, no addresses", () => {
+    expect(CSS).not.toMatch(/url\(|@import|https?:/i);
+  });
+
+  it("avoids color-mix(), which older WebViews lack", () => {
+    expect(CSS).not.toMatch(/color-mix\(/);
+  });
+
+  it("keeps the hover of the V3 classes to devices that can hover", () => {
+    const outside = CSS.replace(/@media \(hover: hover\)\s*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, "");
+    expect(outside).not.toMatch(/\.ta-[\w-]+[^{,]*:hover/);
+  });
+
+  it("keeps the V3 classes apart from the current ones", () => {
+    const names = new Set([...CSS.matchAll(/\.(ta-[\w-]+)/g)].map((m) => m[1] ?? ""));
+    expect(names.size).toBeGreaterThan(0);
+    for (const name of names) expect(name).toMatch(/^ta-[a-z]+(-[a-z0-9]+)*(__[a-z]+(-[a-z]+)*)?(--[a-z]+)?$/);
+  });
+});

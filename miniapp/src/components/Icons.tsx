@@ -105,6 +105,17 @@ export function PersonIcon({ className }: IconProps) {
   );
 }
 
+/** The app's mark beside its name in the header (Realistic Swiss design). */
+export function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path fill="currentColor" d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z" />
+      </svg>
+    </span>
+  );
+}
+
 export function SettingsIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">

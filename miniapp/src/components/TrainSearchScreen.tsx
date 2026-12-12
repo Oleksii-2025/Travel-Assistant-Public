@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type Dispatch, type Ref } from "react";
+import { useEffect, useId, useRef, type Dispatch, type ReactNode, type Ref } from "react";
 
 import type { ApiClient } from "../api/client";
 import { ApiError, isAbortError, type ApiErrorKind } from "../api/errors";
@@ -140,6 +140,8 @@ interface TrainSearchScreenProps {
   today: IsoDate;
   client: ApiClient;
   onSessionError: (kind: ApiErrorKind) => void;
+  /** The Flights / Trains switch, first in the card. */
+  modeToggle?: ReactNode;
 }
 
 /**
@@ -155,6 +157,7 @@ export function TrainSearchScreen({
   today,
   client,
   onSessionError,
+  modeToggle = null,
 }: TrainSearchScreenProps) {
   const { t } = useI18n();
   const { form, panel } = search;
@@ -270,6 +273,7 @@ export function TrainSearchScreen({
         }}
         noValidate
       >
+        {modeToggle}
         <h2 id={`${ids}-title`} className="card__title">
           {t("trains.title")}
         </h2>

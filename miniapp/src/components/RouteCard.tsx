@@ -74,6 +74,8 @@ interface RouteCardProps {
   /** The rest of the form, between the route and the search button (trip type
    * and dates). */
   children?: ReactNode;
+  /** The Flights / Trains switch, first in the card. */
+  modeToggle?: ReactNode;
 }
 
 function PlaceField({
@@ -151,6 +153,7 @@ export function RouteCard({
   swissFieldRef,
   otherFieldRef,
   children,
+  modeToggle = null,
 }: RouteCardProps) {
   const { t } = useI18n();
   const ids = useId();
@@ -187,6 +190,7 @@ export function RouteCard({
 
   return (
     <section className="card route-card" aria-labelledby="route-title">
+      {modeToggle}
       <h2 id="route-title" className="card__title">
         {t("route.title")}
       </h2>

@@ -1,3 +1,4 @@
+/* Travel Assistant Mini App — mobile-first, light and dark. */
 
 :root {
   --blue-700: #0a4f9e;
@@ -18,13 +19,135 @@
   --border: #dbe4ec;
   --danger: #c2372b;
   --danger-bg: #fdecea;
-  --focus: #1a7be0;
+  --focus: var(--accent);
   --shadow: 0 6px 20px rgba(16, 42, 67, 0.08);
   --gradient: linear-gradient(135deg, var(--blue-600) 0%, var(--teal-500) 100%);
 
   --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  /* Realistic Swiss accents: the app's own, never from Telegram's theme. */
+  --accent: #d52b1e;
+  --accent-press: #b3231a;
+  --accent-soft: #fdecea;
+  --accent-shadow: 0 10px 24px -8px rgba(213, 43, 30, 0.6);
+  --hint: #8b95a3;
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 18px 48px -12px rgba(16, 24, 40, 0.22);
+  --segment-shadow: 0 1px 2px rgba(16, 24, 40, 0.08), 0 2px 8px rgba(16, 24, 40, 0.06);
+  --segment-active: var(--surface);
+
+  /* The photo at the top of the search screens. */
+  --hero-h: clamp(390px, 112vw, 490px);
+  --overlap: 40px;
+  --page-pad: 16px;
+  --hero-fallback: #8ea8c3;
+  --hero-ink: #fff;
+  --glass: rgba(255, 255, 255, 0.16);
+  --glass-line: rgba(255, 255, 255, 0.34);
+  --glass-active: rgba(255, 255, 255, 0.94);
+  --photo-filter: none;
   --radius-md: 14px;
   --radius-sm: 10px;
+
+  /* On the brand gradient (header, primary button, selected day, status icon). */
+  --on-brand: #fff;
+  --on-brand-line: rgba(255, 255, 255, 0.45);
+  --on-brand-fill: rgba(255, 255, 255, 0.12);
+
+  /*
+   * --- V3 design system ---------------------------------------------------- Prepared for the
+   * V3 screens; nothing uses it yet.
+   */
+
+  /* Colours */
+  --ta-bg: var(--bg);
+  --ta-surface: var(--surface);
+  --ta-surface-2: var(--surface-muted);
+  --ta-text: var(--text);
+  --ta-text-2: var(--text-muted);
+  --ta-hint: #7a8ca1;
+  --ta-line: #e3eaf1;
+  --ta-primary: #0a4fa8;
+  --ta-primary-press: #083f87;
+  --ta-on-primary: #fff;
+  --ta-sky-50: #f3f9fe;
+  --ta-sky-100: #e4f1fc;
+  --ta-sky-200: #cde5f9;
+  --ta-sky-500: #3e9fe6;
+  --ta-teal: #1c8c7e;
+  --ta-teal-50: #e5f5f2;
+  --ta-red: #da291c;
+  --ta-red-50: #fdecea;
+  --ta-danger: #b42318;
+  --ta-mark-bg: #d6eafb;
+  --ta-mark-fg: #0a4fa8;
+  --ta-hero-text-2: #22405e;
+  --ta-segment-active: var(--ta-surface);
+  --ta-backdrop: rgba(5, 14, 24, 0.42);
+  --ta-focus-ring: rgba(10, 79, 168, 0.16);
+
+  /* Shadows: only the main card has one; the rest is separated by a 1px line. */
+  --ta-shadow-card: 0 1px 2px rgba(11, 37, 69, 0.05), 0 16px 32px -22px rgba(11, 37, 69, 0.3);
+  --ta-shadow-segment: 0 1px 2px rgba(11, 37, 69, 0.12), 0 0 0 0.5px rgba(11, 37, 69, 0.06);
+
+  /* Spacing on a 4px grid */
+  --ta-space-1: 4px;
+  --ta-space-2: 8px;
+  --ta-space-3: 12px;
+  --ta-space-4: 16px;
+  --ta-space-5: 20px;
+  --ta-space-6: 24px;
+  --ta-space-7: 28px;
+  --ta-space-8: 32px;
+
+  /* Radii */
+  --ta-radius-xs: 7px;
+  --ta-radius-sm: 12px;
+  --ta-radius-md: 14px;
+  --ta-radius-lg: 16px;
+  --ta-radius-xl: 22px;
+  --ta-radius-sheet: 24px;
+  --ta-radius-pill: 999px;
+
+  /* Typography: V3 sizes in rem (16px base), so the user's text size still applies. */
+  --ta-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ta-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --ta-type-display: 2rem; /* 32px */
+  --ta-type-display-wide: 2.375rem; /* 38px */
+  --ta-type-title: 1.5rem; /* 24px */
+  --ta-type-lg: 1.1875rem; /* 19px: sections, chosen values */
+  --ta-type-button: 1.0625rem; /* 17px */
+  --ta-type-input: 1.03125rem; /* 16.5px: 16px or more, so iOS does not zoom */
+  --ta-type-md: 1rem; /* 16px */
+  --ta-type-body: 0.9375rem; /* 15px */
+  --ta-type-sm: 0.8125rem; /* 13px */
+  --ta-type-code: 0.78125rem; /* 12.5px */
+  --ta-type-xs: 0.75rem; /* 12px */
+  --ta-weight-display: 760;
+  --ta-weight-bold: 700;
+  --ta-weight-strong: 650;
+  --ta-weight-medium: 600;
+  --ta-leading: 1.38;
+  --ta-tracking-display: -0.03em;
+  --ta-tracking-tight: -0.015em;
+
+  /* Sizes */
+  --ta-tap-min: 44px;
+  --ta-button-height: 54px;
+  --ta-button-height-secondary: 48px;
+  --ta-search-height: 50px;
+  --ta-segment-height: 34px;
+  --ta-route-field-min-height: 72px;
+  --ta-date-field-min-height: 62px;
+  --ta-swap-size: 40px;
+  --ta-icon: 22px;
+  --ta-icon-sm: 18px;
+  --ta-icon-xs: 15px;
+  --ta-content-max: 640px;
+  --ta-card-overlap: 60px;
+  --ta-card-overlap-wide: 68px;
+  --ta-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   color-scheme: light;
   font-family:
@@ -53,6 +176,39 @@
   --danger-bg: #3a1d1a;
   --danger: #ff8a7f;
   --shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --accent: #e5372a;
+  --accent-press: #c42d22;
+  --accent-soft: rgba(229, 55, 42, 0.16);
+  --hint: #76818f;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 22px 56px -14px rgba(0, 0, 0, 0.7);
+  --segment-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --segment-active: #252e3a;
+  --hero-fallback: #1b2736;
+  --glass: rgba(10, 16, 24, 0.32);
+  --glass-line: rgba(255, 255, 255, 0.22);
+  --photo-filter: brightness(0.8) saturate(0.95);
+
+  /* V3 night palette: its own colours, not an inversion. */
+  --ta-hint: #7d92a7;
+  --ta-line: #1f3042;
+  --ta-primary: #3a87e6;
+  --ta-primary-press: #2c74cf;
+  --ta-sky-50: #0f1e2f;
+  --ta-sky-100: #14283e;
+  --ta-sky-200: #1c3a5b;
+  --ta-sky-500: #6fbdf3;
+  --ta-teal: #4cc3b2;
+  --ta-teal-50: #10302c;
+  --ta-red: #f0483c;
+  --ta-red-50: #3a1714;
+  --ta-danger: #ff7a6e;
+  --ta-mark-bg: #1c3e62;
+  --ta-mark-fg: #cde7ff;
+  --ta-hero-text-2: #c3d4e5;
+  --ta-segment-active: #24384e;
+  --ta-focus-ring: rgba(58, 135, 230, 0.16);
+  --ta-shadow-card: 0 0 0 1px #1f3042, 0 18px 34px -24px rgba(0, 0, 0, 0.8);
+  --ta-shadow-segment: none;
   color-scheme: dark;
 }
 
@@ -102,83 +258,124 @@ svg {
 /* --- Layout ---------------------------------------------------------------------- */
 
 .app {
+  position: relative;
   max-width: 560px;
   margin: 0 auto;
   min-height: var(--app-height, 100vh);
   padding-bottom: calc(24px + env(safe-area-inset-bottom));
 }
 
+/* Plain header (settings, full-screen pickers): the page's own colours. */
 .app-header {
-  background: var(--gradient);
-  color: #fff;
-  padding: calc(20px + env(safe-area-inset-top)) 20px 56px;
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  position: relative;
+  z-index: 5;
   display: flex;
-  flex-direction: column;
-  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(14px + env(safe-area-inset-top)) var(--page-pad) 8px;
+  color: var(--text);
+}
+
+.app-header__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(213, 43, 30, 0.45);
+  flex: none;
+}
+
+.brand-mark svg {
+  width: 18px;
+  height: 18px;
 }
 
 .app-header__title {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.0625rem;
   font-weight: 700;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.app-intro {
+  padding: 0 var(--page-pad) 12px;
 }
 
 .app-header__subtitle {
-  margin: 4px 0 0;
-  opacity: 0.9;
+  margin: 0;
+  color: var(--text-muted);
   font-size: 0.95rem;
 }
 
 .app-main {
-  margin-top: -36px;
-  padding: 0 16px;
+  position: relative;
+  z-index: 3;
+  padding: 0 var(--page-pad);
 }
 
 /* --- Language switcher ------------------------------------------------------------ */
 
 .lang-switcher {
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .lang-chip {
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
   border-radius: 999px;
-  padding: 6px 12px;
+  padding: 0 8px;
+  min-width: 34px;
   min-height: 34px;
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 650;
   cursor: pointer;
 }
 
 .lang-chip--active {
-  background: #fff;
-  color: var(--blue-700);
-  border-color: #fff;
+  background: var(--accent);
+  color: #fff;
 }
 
 .app-header__tools {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex: none;
 }
 
 .header-button {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   display: grid;
   place-items: center;
   cursor: pointer;
+}
+
+.header-button svg {
+  width: 20px;
+  height: 20px;
 }
 
 /* --- Settings ---------------------------------------------------------------------- */
@@ -212,9 +409,9 @@ svg {
 }
 
 .choice--active {
-  border-color: var(--teal-500);
-  background: var(--teal-100);
-  color: var(--teal-600);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -263,9 +460,25 @@ svg {
 
 .card {
   background: var(--surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
   padding: 20px;
+}
+
+/* The search cards: the tab switch first, no visible title (it stays the
+   card's accessible name). */
+.route-card {
+  padding: 14px;
+}
+
+.route-card > .card__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .card__title {
@@ -283,19 +496,29 @@ svg {
 }
 
 .button--primary {
-  background: var(--gradient);
+  min-height: 56px;
+  border-radius: 16px;
+  background: var(--accent);
   color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  box-shadow: var(--accent-shadow);
+}
+
+.button--primary:active:not(:disabled) {
+  background: var(--accent-press);
 }
 
 .button--primary:disabled {
   background: var(--surface-muted);
   color: var(--text-muted);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
 .button--ghost {
   background: transparent;
-  color: var(--blue-600);
+  color: var(--accent);
   border: 1px solid var(--border);
 }
 
@@ -321,43 +544,77 @@ svg {
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: var(--teal-600);
-  background: var(--teal-100);
-  border-radius: 6px;
-  padding: 2px 6px;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  border-radius: 7px;
+  padding: 2px 7px;
 }
 
 /* --- Route card -------------------------------------------------------------------- */
 
+/* The two places share one bordered box, split by a line (Realistic Swiss). */
 .route-card__fields {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+}
+
+.route-card__fields .place-field {
+  border: none;
+  background: transparent;
+  border-radius: 22px;
+}
+
+.route-card__fields > :first-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.route-card__fields > .place-field:first-child,
+.route-card__fields > :first-child .place-field {
+  border-radius: 21px 21px 0 0;
+}
+
+.route-card__fields > .place-field:last-child,
+.route-card__fields > :last-child .place-field {
+  border-radius: 0 0 21px 21px;
+}
+
+/* Under the place's text, clear of the swap button. */
+.route-card__fields .field-note {
+  margin: 0 64px 10px 62px;
 }
 
 .place-field {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
   text-align: left;
   border: 1px solid var(--border);
-  background: var(--surface-muted);
+  background: var(--surface);
   border-radius: var(--radius-md);
-  padding: 14px 64px 14px 14px;
-  min-height: 72px;
+  padding: 12px 64px 12px 14px;
+  min-height: 70px;
   cursor: pointer;
 }
 
 .place-field__icon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--blue-100);
-  color: var(--blue-600);
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+}
+
+.place-field__icon svg {
+  width: 20px;
+  height: 20px;
 }
 
 .place-field__text {
@@ -367,14 +624,17 @@ svg {
 }
 
 .place-field__label {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 650;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  color: var(--hint);
 }
 
 .place-field__value {
-  font-weight: 600;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -409,13 +669,18 @@ svg {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 3px solid var(--surface);
-  background: var(--gradient);
-  color: #fff;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: var(--shadow);
+  box-shadow: 0 4px 14px rgba(16, 24, 40, 0.1);
+}
+
+.swap-button svg {
+  width: 20px;
+  height: 20px;
 }
 
 .swap-button:disabled {
@@ -535,15 +800,15 @@ svg {
   padding: 8px 6px;
   min-height: 38px;
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 650;
   color: var(--text-muted);
   cursor: pointer;
 }
 
 .segmented__item--active {
-  background: var(--surface);
-  color: var(--blue-600);
-  box-shadow: 0 1px 4px rgba(16, 42, 67, 0.12);
+  background: var(--segment-active);
+  color: var(--text);
+  box-shadow: var(--segment-shadow);
 }
 
 .picker__hint,
@@ -585,8 +850,8 @@ svg {
 }
 
 .place-row[aria-pressed="true"] {
-  border-color: var(--blue-600);
-  background: var(--blue-100);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .place-row--nested {
@@ -607,8 +872,8 @@ svg {
 }
 
 .place-row__icon--airport {
-  background: var(--blue-100);
-  color: var(--blue-600);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .place-row__text {
@@ -651,13 +916,26 @@ svg {
 
 .date-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 8px;
   margin-bottom: 12px;
 }
 
 .place-field.date-field {
   padding-right: 14px;
+}
+
+/* Dates, time and passengers: compact boxes under the route (Realistic Swiss). */
+.place-field.date-field,
+.place-field.time-field,
+.place-field.passengers-field {
+  min-height: 62px;
+}
+
+.date-field .place-field__value,
+.passengers-field .place-field__value {
+  font-size: 1rem;
+  font-weight: 650;
 }
 
 /* Pinned to the top and as tall as Telegram's stable viewport, so the sheet (aligned to the
@@ -762,7 +1040,7 @@ svg {
 }
 
 .calendar__day--departure {
-  background: var(--blue-100);
+  background: var(--accent-soft);
 }
 
 /* --- Passengers and class --------------------------------------------------- */
@@ -813,9 +1091,9 @@ svg {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid var(--blue-600);
+  border: 1px solid var(--accent);
   background: var(--surface);
-  color: var(--blue-600);
+  color: var(--accent);
   cursor: pointer;
 }
 
@@ -842,7 +1120,7 @@ svg {
 
 .calendar__day--selected,
 .calendar__day--selected:hover:not(:disabled) {
-  background: var(--blue-600);
+  background: var(--accent);
   color: #fff;
   font-weight: 700;
 }
@@ -867,7 +1145,7 @@ svg {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--gradient);
+  background: var(--accent);
   color: #fff;
 }
 
@@ -903,28 +1181,35 @@ svg {
   }
 }
 
-@media (min-width: 480px) {
-  .app-header {
-    flex-direction: row;
-    align-items: flex-start;
-    justify-content: space-between;
-  }
-}
-
 /* --- Train search (only with VITE_TRAINS_ENABLED) --------------------------- */
 
+/* Flights / Trains: the first control of the search card, in Swiss red. */
 .segmented.mode-toggle {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
+}
+
+.mode-toggle .segmented__item {
+  min-height: 40px;
+  font-size: 0.9375rem;
+}
+
+.mode-toggle .segmented__item--active {
+  color: var(--accent);
+}
+
+:root[data-theme="dark"] .mode-toggle .segmented__item--active {
+  background: var(--accent);
+  color: #fff;
 }
 
 .place-row__icon--station {
-  background: var(--blue-100);
-  color: var(--blue-600);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .train-form__when {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 8px;
   margin: 12px 0 4px;
 }
@@ -1031,7 +1316,7 @@ svg {
 
 .connection__details summary {
   cursor: pointer;
-  color: var(--blue-600);
+  color: var(--accent);
   font-weight: 600;
   font-size: 0.9rem;
   min-height: 32px;
@@ -1114,4 +1399,745 @@ svg {
 .leg__platform {
   font-size: 0.8rem;
   color: var(--text-muted);
+}
+
+/* --- Photo hero (Realistic Swiss) -------------------------------------------
+   Phone: the photo fills the top of the screen, the header and the headline sit on it and
+   the search card overlaps its foot. Tablet: the full 3:2 frame. Desktop: the headline and
+   the card on the left, the photo as a panel on the right. */
+
+.app.app--photo {
+  max-width: none;
+}
+
+.photo-hero {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--hero-h);
+  overflow: hidden;
+  background: var(--hero-fallback);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.photo-hero__photo,
+.photo-hero__photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.photo-hero__photo img {
+  display: block;
+  object-fit: cover;
+  filter: var(--photo-filter);
+}
+
+.photo-hero__photo {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.photo-hero--show-flights .photo-hero__photo--flights,
+.photo-hero--show-trains .photo-hero__photo--trains {
+  opacity: 1;
+}
+
+.photo-hero__photo--flights img {
+  object-position: 50% 50%;
+}
+
+/* The cab sits near the right edge of the crop: keep it in frame. */
+.photo-hero__photo--trains img {
+  object-position: 75% 50%;
+}
+
+/* A light shade under the header, a dark one under the headline, the page colour under
+   the card. */
+.photo-hero__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(6, 16, 30, 0.42) 0%, rgba(6, 16, 30, 0) 20%),
+    linear-gradient(0deg, var(--bg) 0%, rgba(0, 0, 0, 0) 7%),
+    linear-gradient(0deg, rgba(6, 16, 30, 0.74) 8%, rgba(6, 16, 30, 0.4) 30%, rgba(6, 16, 30, 0) 50%);
+}
+
+.app--photo .app-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding-bottom: 0;
+  color: var(--hero-ink);
+}
+
+/* On phones the name gives way to the five languages; Telegram shows it above the app,
+   and it stays the page's heading for screen readers. */
+.app--photo .app-header__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.app--photo .lang-switcher,
+.app--photo .header-button {
+  border-color: var(--glass-line);
+  background: var(--glass);
+  color: var(--hero-ink);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+
+.app--photo .lang-chip {
+  color: var(--hero-ink);
+}
+
+.app--photo .lang-chip--active {
+  background: var(--glass-active);
+  color: var(--accent);
+}
+
+.app--photo .app-intro {
+  position: relative;
+  z-index: 2;
+  min-height: calc(var(--hero-h) - var(--overlap));
+  padding: calc(14px + env(safe-area-inset-top) + 66px) var(--page-pad) 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: var(--hero-ink);
+}
+
+.app--photo .app-header__subtitle {
+  max-width: 560px;
+  font-size: clamp(1.75rem, 7.6vw, 2.5rem);
+  line-height: 1.08;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  color: var(--hero-ink);
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.32);
+  text-wrap: balance;
+}
+
+.app--photo .app-main > * {
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-hero__photo {
+    transition: none;
+  }
+}
+
+/* The plain header has room for the name from 400px on; below, as on the photo. */
+@media (max-width: 399.98px) {
+  .app-header__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* Tablet and wide Telegram Desktop windows: the full landscape frame. */
+@media (min-width: 600px) {
+  :root {
+    --hero-h: 500px;
+    --overlap: 44px;
+    --page-pad: 28px;
+  }
+
+  .app--photo .app-header__title {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .app--photo .app-intro {
+    padding-top: 108px;
+  }
+
+  .app--photo .app-header__subtitle {
+    font-size: 2.875rem;
+  }
+
+  .photo-hero__photo--flights img {
+    object-position: 50% 25%;
+  }
+
+  .photo-hero__photo--trains img {
+    object-position: 50% 100%;
+  }
+
+  .route-card {
+    padding: 18px;
+  }
+}
+
+/* Desktop: headline and card on the left, the photo panel on the right. */
+@media (min-width: 1024px) {
+  :root {
+    --page-pad: 40px;
+  }
+
+  .app.app--photo {
+    max-width: 1200px;
+    padding-left: var(--page-pad);
+    padding-right: var(--page-pad);
+    display: grid;
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    grid-template-areas:
+      "header header"
+      "intro hero"
+      "main hero";
+    grid-template-rows: auto auto 1fr;
+    column-gap: 56px;
+    align-items: start;
+  }
+
+  .app--photo .app-header {
+    grid-area: header;
+    position: static;
+    padding: calc(22px + env(safe-area-inset-top)) 0 0;
+    color: var(--text);
+  }
+
+  .app--photo .app-header__title {
+    text-shadow: none;
+  }
+
+  .app--photo .lang-switcher,
+  .app--photo .header-button {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .app--photo .lang-chip {
+    color: var(--text-muted);
+  }
+
+  .app--photo .lang-chip--active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .photo-hero {
+    grid-area: hero;
+    position: relative;
+    height: auto;
+    aspect-ratio: 12 / 13;
+    margin-top: 28px;
+    border-radius: 32px;
+    box-shadow: var(--card-shadow);
+  }
+
+  .photo-hero__photo--flights img,
+  .photo-hero__photo--trains img {
+    object-position: 50% 50%;
+  }
+
+  .photo-hero__shade {
+    background: linear-gradient(0deg, rgba(6, 16, 30, 0.42) 0%, rgba(6, 16, 30, 0) 18%);
+  }
+
+  .app--photo .app-intro {
+    grid-area: intro;
+    min-height: 0;
+    padding: 64px 0 26px;
+    color: var(--text);
+  }
+
+  .app--photo .app-header__subtitle {
+    font-size: 3.25rem;
+    color: var(--text);
+    text-shadow: none;
+  }
+
+  .app--photo .app-main {
+    grid-area: main;
+    padding: 0;
+  }
+
+  .app--photo .app-main > * {
+    max-width: none;
+  }
+
+  .app--photo .app-main > .route-card {
+    margin-right: -96px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .app.app--photo {
+    max-width: 1280px;
+    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+    column-gap: 80px;
+  }
+
+  .app--photo .app-header__subtitle {
+    font-size: 3.75rem;
+  }
+
+  .app--photo .app-main > .route-card {
+    margin-right: -120px;
+  }
+}
+
+/* --- V3 base classes --------------------------------------------------------
+   Building blocks for the V3 screens, on the --ta-* tokens. Not used by any screen yet:
+   the screens move to them gradually. Prefixed `ta-`, so they cannot meet the
+   current classes. No url(), no color-mix() (older Telegram WebViews), hover only where
+   the device can hover (no sticky hover on touch screens). */
+
+.ta-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: var(--ta-space-5) var(--ta-space-5) 190px;
+}
+
+.ta-hero__content {
+  position: relative;
+  z-index: 2;
+}
+
+.ta-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--ta-type-xs);
+  font-weight: var(--ta-weight-strong);
+  color: var(--ta-hero-text-2);
+}
+
+.ta-display {
+  margin: 10px 0 0;
+  font-size: var(--ta-type-display);
+  line-height: 1.08;
+  letter-spacing: var(--ta-tracking-display);
+  font-weight: var(--ta-weight-display);
+  color: var(--ta-text);
+}
+
+.ta-lede {
+  margin: var(--ta-space-2) 0 0;
+  font-size: var(--ta-type-body);
+  color: var(--ta-hero-text-2);
+}
+
+.ta-card {
+  position: relative;
+  z-index: 2;
+  background: var(--ta-surface);
+  border-radius: var(--ta-radius-xl);
+  box-shadow: var(--ta-shadow-card);
+  padding: var(--ta-space-4);
+}
+
+.ta-card--overlap {
+  margin: calc(-1 * var(--ta-card-overlap)) var(--ta-space-4) 0;
+}
+
+.ta-segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  padding: 3px;
+  background: var(--ta-surface-2);
+  border-radius: var(--ta-radius-sm);
+}
+
+.ta-segmented__item {
+  min-height: var(--ta-segment-height);
+  border: 0;
+  border-radius: calc(var(--ta-radius-sm) - 3px);
+  background: none;
+  font-size: var(--ta-type-sm);
+  font-weight: var(--ta-weight-medium);
+  color: var(--ta-text-2);
+  cursor: pointer;
+}
+
+.ta-segmented__item[aria-checked="true"],
+.ta-segmented__item[aria-pressed="true"] {
+  background: var(--ta-segment-active);
+  color: var(--ta-text);
+  box-shadow: var(--ta-shadow-segment);
+}
+
+.ta-route {
+  position: relative;
+  border: 1px solid var(--ta-line);
+  border-radius: var(--ta-radius-lg);
+}
+
+.ta-route__field {
+  display: flex;
+  align-items: center;
+  gap: var(--ta-space-3);
+  width: 100%;
+  min-height: var(--ta-route-field-min-height);
+  padding: var(--ta-space-3) 64px var(--ta-space-3) 14px;
+  border: 0;
+  border-radius: var(--ta-radius-lg);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ta-route__separator {
+  height: 1px;
+  margin: 0 14px;
+  background: var(--ta-line);
+}
+
+.ta-route__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ta-primary);
+  background: var(--ta-surface);
+}
+
+.ta-route__dot--to {
+  background: var(--ta-primary);
+}
+
+.ta-route__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.ta-route__value {
+  margin-top: 1px;
+  font-size: var(--ta-type-lg);
+  font-weight: var(--ta-weight-bold);
+  letter-spacing: var(--ta-tracking-tight);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ta-route__meta {
+  font-size: var(--ta-type-sm);
+  color: var(--ta-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ta-route__placeholder {
+  margin-top: 2px;
+  font-size: var(--ta-type-button);
+  color: var(--ta-hint);
+}
+
+.ta-route__swap {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: var(--ta-swap-size);
+  height: var(--ta-swap-size);
+  margin-top: calc(var(--ta-swap-size) / -2);
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ta-line);
+  border-radius: 50%;
+  background: var(--ta-surface);
+  color: var(--ta-primary);
+  cursor: pointer;
+  transition: transform 0.3s var(--ta-ease);
+}
+
+.ta-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ta-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--ta-date-field-min-height);
+  padding: 10px 14px;
+  border: 1px solid var(--ta-line);
+  border-radius: var(--ta-radius-md);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ta-label {
+  font-size: var(--ta-type-xs);
+  font-weight: var(--ta-weight-medium);
+  color: var(--ta-hint);
+}
+
+.ta-code {
+  flex: none;
+  padding: 4px 7px;
+  border-radius: var(--ta-radius-xs);
+  background: var(--ta-sky-100);
+  color: var(--ta-primary);
+  font-family: var(--ta-font-mono);
+  font-size: var(--ta-type-code);
+  font-weight: var(--ta-weight-strong);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ta-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: var(--ta-button-height);
+  border: 0;
+  border-radius: var(--ta-radius-md);
+  background: var(--ta-primary);
+  color: var(--ta-on-primary);
+  font-size: var(--ta-type-button);
+  font-weight: var(--ta-weight-strong);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.ta-button--secondary {
+  min-height: var(--ta-button-height-secondary);
+  border: 1px solid var(--ta-line);
+  background: none;
+  color: var(--ta-primary);
+}
+
+.ta-button:disabled {
+  background: var(--ta-surface-2);
+  color: var(--ta-hint);
+  cursor: not-allowed;
+}
+
+.ta-hint {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 2px 0;
+  font-size: var(--ta-type-sm);
+  color: var(--ta-text-2);
+}
+
+.ta-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: var(--ta-space-2) 0 2px;
+  padding: 11px 13px;
+  border-radius: var(--ta-radius-md);
+  background: var(--ta-sky-100);
+  color: var(--ta-text);
+  font-size: var(--ta-type-sm);
+  line-height: 1.45;
+}
+
+.ta-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--ta-search-height);
+  padding: 0 var(--ta-space-2) 0 14px;
+  border: 1px solid var(--ta-line);
+  border-radius: var(--ta-radius-md);
+  background: var(--ta-surface);
+}
+
+.ta-search:focus-within {
+  border-color: var(--ta-primary);
+  box-shadow: 0 0 0 3px var(--ta-focus-ring);
+}
+
+.ta-search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ta-text);
+  font: inherit;
+  font-size: var(--ta-type-input);
+}
+
+.ta-group-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 var(--ta-space-1) var(--ta-space-2);
+  font-size: var(--ta-type-sm);
+  font-weight: var(--ta-weight-strong);
+  color: var(--ta-text-2);
+}
+
+.ta-list {
+  overflow: hidden;
+  border-radius: var(--ta-radius-lg);
+  background: var(--ta-surface);
+  box-shadow: 0 0 0 1px var(--ta-line);
+}
+
+.ta-list > * + * {
+  border-top: 1px solid var(--ta-line);
+}
+
+.ta-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ta-space-3);
+  width: 100%;
+  min-height: 62px;
+  padding: 10px var(--ta-space-3) 10px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ta-row:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ta-row__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--ta-sky-100);
+  color: var(--ta-primary);
+}
+
+.ta-row__icon--city {
+  background: var(--ta-teal-50);
+  color: var(--ta-teal);
+}
+
+.ta-row__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.ta-row__name {
+  font-size: var(--ta-type-input);
+  font-weight: var(--ta-weight-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ta-row__meta {
+  font-size: var(--ta-type-sm);
+  color: var(--ta-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ta-tag {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--ta-sky-100);
+  color: var(--ta-primary);
+  font-size: var(--ta-type-xs);
+  font-weight: var(--ta-weight-medium);
+  white-space: nowrap;
+}
+
+.ta-mark {
+  border-radius: 4px;
+  padding: 0 1px;
+  background: var(--ta-mark-bg);
+  color: var(--ta-mark-fg);
+}
+
+.ta-icon {
+  width: var(--ta-icon);
+  height: var(--ta-icon);
+}
+
+.ta-icon--sm {
+  width: var(--ta-icon-sm);
+  height: var(--ta-icon-sm);
+}
+
+.ta-icon--xs {
+  width: var(--ta-icon-xs);
+  height: var(--ta-icon-xs);
+}
+
+@media (hover: hover) {
+  .ta-route__field:hover,
+  .ta-route__swap:hover,
+  .ta-field:hover,
+  .ta-button--secondary:hover,
+  .ta-row:hover:not(:disabled) {
+    background: var(--ta-sky-50);
+  }
+
+  .ta-button:hover:not(:disabled):not(.ta-button--secondary) {
+    background: var(--ta-primary-press);
+  }
+}
+
+@media (min-width: 600px) {
+  .ta-hero {
+    padding: 34px 0 236px;
+  }
+
+  .ta-hero__content {
+    max-width: var(--ta-content-max);
+    margin: 0 auto;
+    padding: 0 var(--ta-space-5);
+  }
+
+  .ta-display {
+    font-size: var(--ta-type-display-wide);
+  }
+
+  .ta-card {
+    padding: var(--ta-space-5);
+  }
+
+  .ta-card--overlap {
+    margin: calc(-1 * var(--ta-card-overlap-wide)) var(--ta-space-5) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ta-route__swap,
+  .ta-button {
+    transition: none;
+  }
 }
