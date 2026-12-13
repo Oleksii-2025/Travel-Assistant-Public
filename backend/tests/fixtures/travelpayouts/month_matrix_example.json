@@ -1,0 +1,21 @@
+{
+  "success": true,
+  "currency": "chf",
+  "data": [
+    {
+      "depart_date": "2027-01-06",
+      "return_date": "",
+      "origin": "GVA",
+      "destination": "PAR",
+      "value": 101,
+      "found_at": "2026-11-20T10:20:30Z",
+      "actual": true,
+      "trip_class": 0,
+      "number_of_changes": 1,
+      "duration": 300,
+      "distance": 400,
+      "show_to_affiliates": true,
+      "gate": "Example Agency"
+    }
+  ]
+}

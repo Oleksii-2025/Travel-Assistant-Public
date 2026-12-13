@@ -10,6 +10,7 @@ request input is ever returned.
 from __future__ import annotations
 
 import logging
+from typing import Final
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -93,6 +94,41 @@ class ProviderBadResponse(ProviderError):
 
 def error_body(code: str, *, retryable: bool = False) -> dict[str, dict[str, object]]:
     return {"error": {"code": code, "message_key": f"errors.{code}", "retryable": retryable}}
+
+
+# Provider failures → (HTTP status, code, retryable): the convention of /api/v1/trains/*,
+# shared here so other provider-backed routers (flights) use it
+# without depending on the trains module. ``retryable`` tells the client whether asking
+# again later can help; a provider 429 carries ``Retry-After`` when a wait is known.
+PROVIDER_ERROR_RESPONSES: Final[tuple[tuple[type[ProviderError], int, str, bool], ...]] = (
+    (ProviderTimeout, 504, "provider_timeout", True),
+    (ProviderRateLimited, 503, "provider_busy", True),
+    (ProviderUnavailable, 503, "provider_unavailable", True),
+    (ProviderAuthError, 502, "provider_error", False),
+    (ProviderBadResponse, 502, "provider_error", False),
+)
+# A ProviderError of a kind not listed (a new subclass, or the base class): the uniform 502.
+UNLISTED_PROVIDER_ERROR_RESPONSE: Final = (502, "provider_error", False)
+
+
+def provider_error_response(
+    exc: ProviderError, headers: dict[str, str] | None = None
+) -> JSONResponse:
+    """The uniform answer for a provider failure; nothing of the exception is returned."""
+    status, code, retryable = next(
+        (
+            (status, code, retryable)
+            for kind, status, code, retryable in PROVIDER_ERROR_RESPONSES
+            if isinstance(exc, kind)
+        ),
+        UNLISTED_PROVIDER_ERROR_RESPONSE,
+    )
+    answer_headers = dict(headers or {})
+    if isinstance(exc, ProviderRateLimited) and exc.retry_after is not None:
+        answer_headers["Retry-After"] = str(max(1, exc.retry_after))
+    return JSONResponse(
+        status_code=status, content=error_body(code, retryable=retryable), headers=answer_headers
+    )
 
 
 async def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:

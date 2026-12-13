@@ -168,6 +168,7 @@ def test_every_registered_api_v1_path_outside_the_allowlist_is_protected(
         "/api/v1/me",
         "/api/v1/trains/stations",
         "/api/v1/trains/connections",
+        "/api/v1/flights/estimates",
     }
     with TestClient(app, raise_server_exceptions=False) as test_client:
         for method, path in sorted(private):
@@ -195,6 +196,7 @@ def test_the_application_routes_are_the_public_ones_plus_private_ones(settings: 
         ("PATCH", "/api/v1/me"),
         ("GET", "/api/v1/trains/stations"),
         ("GET", "/api/v1/trains/connections"),
+        ("POST", "/api/v1/flights/estimates"),
     }
     assert PUBLIC_API_V1_ROUTES <= operations
 

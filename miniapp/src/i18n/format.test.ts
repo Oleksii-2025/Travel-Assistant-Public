@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dayOfMonth, formatDate, formatDateLong, formatMonth, weekdayNames } from "./format";
+import { dayOfMonth, formatChf, formatDate, formatDateLong, formatMonth, pluralForm, weekdayNames } from "./format";
 import { LANGUAGES } from "./messages";
 
 describe("date formatting", () => {
@@ -54,5 +54,79 @@ describe("date formatting", () => {
   it("a calendar cell shows the day number without a leading zero", () => {
     expect(dayOfMonth("2026-12-07")).toBe("7");
     expect(dayOfMonth("2026-12-31")).toBe("31");
+  });
+});
+
+describe("CHF amounts", () => {
+  /** Intl's spaces (no-break, narrow no-break) as plain spaces, to compare. */
+  const plain = (text: string | null) => (text ?? "").replace(/[\u00a0\u202f]/g, " ");
+
+  it.each([
+    ["en", "59", "CHF 59.00"],
+    ["en", "64.5", "CHF 64.50"],
+    ["en", "9999.99", "CHF 9,999.99"],
+    ["en", "10000", "CHF 10,000.00"],
+    ["de", "9999.99", "CHF 9’999.99"],
+    ["fr", "64.5", "64,50 CHF"],
+    ["it", "10000", "CHF 10’000.00"],
+    ["ru", "9999.99", "9 999,99 CHF"],
+  ] as const)("%s %s → %s (the locale's separators)", (language, amount, expected) => {
+    const text = plain(formatChf(amount, language));
+    // The group sign of the Swiss locales differs between ICU versions (' or ’);
+    // the digits, the decimal sign and the place of CHF do not.
+    expect(text.replace(/['’]/g, "’")).toBe(expected.replace(/['’]/g, "’"));
+  });
+
+  it.each(LANGUAGES)("%s: always shows CHF and keeps every digit", (language) => {
+    for (const amount of ["59", "64.5", "9999.99", "10000", "0.05"]) {
+      const text = formatChf(amount, language) ?? "";
+      expect(text).toContain("CHF");
+      const [whole = "", fraction = ""] = amount.split(".");
+      const digits = whole + fraction.padEnd(2, "0");
+      expect(text.replace(/\D/g, ""), amount).toBe(digits);
+    }
+  });
+
+  it("never rounds and never goes through a float", () => {
+    // 0.1 + 0.2 style errors and long fractions: the digits stay exactly as sent.
+    expect(plain(formatChf("0.30", "en"))).toBe("CHF 0.30");
+    expect(plain(formatChf("64.123456789", "en"))).toBe("CHF 64.123456789");
+    expect(plain(formatChf("9999.999", "en"))).toBe("CHF 9,999.999");
+    expect(plain(formatChf("123456789012345.67", "en"))).toBe("CHF 123,456,789,012,345.67");
+  });
+
+  it.each(["", "abc", "-5", "1e3", "1.", ".5", " 59", "59 ", "1,5", "NaN", "Infinity", "1234567890123456"])(
+    "%j is not formatted",
+    (amount) => {
+      expect(formatChf(amount, "en")).toBeNull();
+    },
+  );
+});
+
+describe("plural forms", () => {
+  it.each([
+    ["ru", 1, "one"],
+    ["ru", 2, "few"],
+    ["ru", 4, "few"],
+    ["ru", 5, "many"],
+    ["ru", 11, "many"],
+    ["ru", 21, "one"],
+    ["ru", 22, "few"],
+    ["en", 1, "one"],
+    ["en", 2, "other"],
+    ["de", 1, "one"],
+    ["de", 3, "other"],
+    ["fr", 1, "one"],
+    ["fr", 2, "other"],
+    ["it", 1, "one"],
+    ["it", 2, "other"],
+  ] as const)("%s %i → %s", (language, count, form) => {
+    expect(pluralForm(count, language)).toBe(form);
+  });
+
+  it.each(LANGUAGES)("%s: always one of the forms the texts have", (language) => {
+    for (let count = 0; count <= 1000; count += 1) {
+      expect(["one", "few", "many", "other"]).toContain(pluralForm(count, language));
+    }
   });
 });

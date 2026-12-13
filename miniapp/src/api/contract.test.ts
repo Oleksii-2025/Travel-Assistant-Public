@@ -39,6 +39,7 @@ import {
   apiError,
   connections,
   fakeFetch,
+  flightEstimates,
   json,
   me,
   places,
@@ -48,13 +49,14 @@ import {
 import { validate, type Schema } from "../test/jsonSchema";
 import { createApiClient, type ApiClient } from "./client";
 import { ApiError, errorFromResponse, type ApiErrorKind } from "./errors";
-import type { MeUpdate, Station } from "./types";
+import type { FlightEstimatesRequest, MeUpdate, Station } from "./types";
 
 interface Example {
   name: string;
   origin: "api" | "model";
   method: string;
   route: string;
+  /** Query parameters (strings) or a JSON body (the flight request has a boolean). */
   request: Record<string, string>;
   status: number;
   headers: Record<string, string>;
@@ -117,6 +119,9 @@ const CALLS: Record<string, (api: ApiClient, example: Example) => Promise<unknow
       date: request.date ?? "2026-12-09",
       time: request.time ?? "08:00",
     }),
+  // The JSON body exactly as the backend was asked (five fields, one a boolean).
+  "POST /api/v1/flights/estimates": (api, { request }) =>
+    api.getFlightEstimates(request as unknown as FlightEstimatesRequest),
 };
 
 /** What the client returns for a successful answer. */
@@ -267,7 +272,10 @@ describe("the API client asks the way the backend was asked", () => {
       expect(request).toBeDefined();
       const url = new URL(request?.url ?? "", "https://app.invalid");
       expect([request?.init.method, url.pathname]).toEqual([example.method, example.route]);
-      if (example.method === "POST") {
+      if (example.route === "/api/v1/flights/estimates") {
+        // Not a signed value like initData: the very same body.
+        expect(JSON.parse(String(request?.init.body))).toEqual(example.request);
+      } else if (example.method === "POST") {
         expect(Object.keys(JSON.parse(String(request?.init.body)))).toEqual(Object.keys(example.request));
       } else if (example.method === "PATCH") {
         expect(JSON.parse(String(request?.init.body))).toEqual(example.request);
@@ -299,6 +307,14 @@ const EXPECTED_ERRORS: Record<string, [ApiErrorKind, boolean, number | null, str
   "stations.provider_busy": ["unavailable", true, 17, null],
   // Switched off (TRAINS_ENABLED=false): 503 with retryable false — no retry offered.
   "trains.switched_off": ["unavailable", false, null, null],
+  // Flight estimates: the same meanings; the screen comes.
+  "flights.validation": ["validation", false, null, null],
+  "flights.provider_busy": ["unavailable", true, 30, null],
+  "flights.provider_unavailable": ["unavailable", true, null, null],
+  "flights.provider_timeout": ["unavailable", true, null, null],
+  "flights.provider_error": ["unavailable", false, null, null],
+  // Switched off (FLIGHTS_ENABLED=false): 503 with retryable false — no retry offered.
+  "flights.switched_off": ["unavailable", false, null, null],
 };
 
 describe("backend errors", () => {
@@ -343,6 +359,13 @@ describe("the test backend of the app answers like the backend", () => {
     ["stations", "StationsResponse", () => stations(BERN, ZURICH_HB, OLTEN)],
     ["connections", "ConnectionsResponse", () => connections([DIRECT, VIA_OLTEN])],
     ["no connections", "ConnectionsResponse", () => connections([], { skipped: 2, problem_codes: ["x"] })],
+    ["flight estimates", "EstimateResponse", () => flightEstimates()],
+    ["no flight estimates", "EstimateResponse", () => flightEstimates({ selected: null, other_dates: [] })],
+    [
+      "unsupported flight estimates",
+      "EstimateResponse",
+      () => flightEstimates({ unsupported_reason: "unsupported_trip_type", selected: null, other_dates: [] }),
+    ],
   ] as const)("%s", async (_name, schemaName, answer) => {
     expect(validate(schema(schemaName), await body(answer()))).toEqual([]);
   });
@@ -355,7 +378,7 @@ describe("the test backend of the app answers like the backend", () => {
 
   it("success answers carry Cache-Control: no-store like the backend's", () => {
     for (const example of SUCCESS) expect(example.headers["cache-control"], example.name).toBe("no-store");
-    for (const answer of [places(GVA), me("en"), stations(BERN), connections([DIRECT])]) {
+    for (const answer of [places(GVA), me("en"), stations(BERN), connections([DIRECT]), flightEstimates()]) {
       expect(answer.headers.get("Cache-Control")).toBe("no-store");
     }
   });

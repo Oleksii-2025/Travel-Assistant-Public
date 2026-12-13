@@ -4,7 +4,15 @@
  * the tests only check how the app shows whatever the backend returns.
  */
 
-import type { ConnectionsResult, Place, Station, TrainConnection } from "../api/types";
+import type {
+  ConnectionsResult,
+  DayEstimate,
+  FlightEstimates,
+  FlightEstimatesRequest,
+  Place,
+  Station,
+  TrainConnection,
+} from "../api/types";
 
 export const INIT_DATA = "query_id=AAHtest&user=%7B%22id%22%3A42%7D&auth_date=1&hash=abc";
 export const TOKEN = "v1.dGVzdC1wYXlsb2Fk.c2lnbmF0dXJlLW9mLXRoZS10ZXN0LXRva2VuLTAwMDE";
@@ -303,4 +311,38 @@ export function connectionsResult(
 
 export function connections(items: TrainConnection[], changes: Partial<ConnectionsResult> = {}) {
   return json(200, connectionsResult(items, changes), { "Cache-Control": "no-store" });
+}
+
+// --- Flights (backend contract). Test data only: cached
+// estimates shaped like the backend's answers; never shown to users.
+
+export const FLIGHT_REQUEST: FlightEstimatesRequest = {
+  origin: "ZRH",
+  destination: "PAR",
+  selected_date: "2027-02-14",
+  cabin: "economy",
+  one_way: true,
+};
+
+export const FLIGHT_DAY: DayEstimate = { depart_date: "2027-02-14", amount: "59", number_of_changes: 1 };
+export const FLIGHT_OTHER_DAYS: DayEstimate[] = [
+  { depart_date: "2027-02-03", amount: "72.5", number_of_changes: 0 },
+  { depart_date: "2027-02-20", amount: "10000", number_of_changes: null },
+];
+
+/** A backend answer for FLIGHT_REQUEST's day (`changes` replaces whole fields). */
+export function flightEstimatesResult(changes: Partial<FlightEstimates> = {}): FlightEstimates {
+  return {
+    price_kind: "cached_estimate",
+    currency: "CHF",
+    selected_date: FLIGHT_REQUEST.selected_date,
+    unsupported_reason: null,
+    selected: FLIGHT_DAY,
+    other_dates: FLIGHT_OTHER_DAYS,
+    ...changes,
+  };
+}
+
+export function flightEstimates(changes: Partial<FlightEstimates> = {}) {
+  return json(200, flightEstimatesResult(changes), { "Cache-Control": "no-store" });
 }

@@ -186,3 +186,51 @@ export interface ConnectionsQuery {
 /** Backend limits of the train endpoints. */
 export const MAX_STATION_QUERY_LENGTH = 64;
 export const MAX_TRAIN_RESULTS = 20;
+
+// --- Flights: POST /api/v1/flights/estimates.
+
+/** What the backend's figures are: estimates from Travelpayouts' cache of past searches,
+ * never a live price, an offer or seat availability. */
+export const FLIGHT_PRICE_KIND = "cached_estimate";
+export const FLIGHT_CURRENCY = "CHF";
+/** The highest amount of one estimate the backend sends. */
+export const MAX_FLIGHT_AMOUNT = "10000";
+
+export type FlightCabin = "economy" | "business";
+/** Why the backend gave no estimates without asking the source: business is checked
+ * first, then a round trip. */
+export type UnsupportedReason = "unsupported_cabin" | "unsupported_trip_type";
+
+/** The request body: exactly these five fields (no passengers, no return date). */
+export interface FlightEstimatesRequest {
+  /** Three upper-case latin letters, the route's code as chosen; different from destination. */
+  origin: string;
+  destination: string;
+  /** YYYY-MM-DD, from today in Zurich to today + 365 days. */
+  selected_date: string;
+  cabin: FlightCabin;
+  one_way: boolean;
+}
+
+/** The estimate of one departure day. */
+export interface DayEstimate {
+  /** YYYY-MM-DD. */
+  depart_date: string;
+  amount: string;
+  /** Null when the source did not say. */
+  number_of_changes: number | null;
+}
+
+export interface FlightEstimates {
+  price_kind: typeof FLIGHT_PRICE_KIND;
+  currency: typeof FLIGHT_CURRENCY;
+  /** YYYY-MM-DD, as asked. */
+  selected_date: string;
+  /** Set only for business or a round trip: then there are no estimates. */
+  unsupported_reason: UnsupportedReason | null;
+  /** Only an estimate of exactly `selected_date`, else null. */
+  selected: DayEstimate | null;
+  /** Other days of the same month, each with its own date, in ascending order. Empty
+   * answers mean no matching cached figures, not that there are no flights. */
+  other_dates: DayEstimate[];
+}

@@ -12,6 +12,8 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { StatusScreen, type StatusKind } from "./components/StatusScreen";
 import { TrainSearchScreen, type TrainResults } from "./components/TrainSearchScreen";
 import { todayInZurich } from "./features/flights/dates";
+import { NO_FLIGHT_RESULTS, type FlightResults } from "./features/flights/estimates";
+import { FLIGHTS_ENABLED } from "./features/flights/flag";
 import { homeSwissAirport } from "./features/flights/places";
 import { initialSearchState, searchReducer } from "./features/flights/searchForm";
 import { TRAINS_ENABLED } from "./features/trains/flag";
@@ -37,11 +39,22 @@ interface AppProps {
    * Defaults to the build switch `VITE_TRAINS_ENABLED` (off unless "true"); tests pass
    * it explicitly. Off: the app is exactly the flight search, as before. */
   trainsEnabled?: boolean;
+  /** Whether the flight search button searches cached estimates. Defaults
+   * to the build switch `VITE_FLIGHTS_ENABLED` (off unless "true"); tests pass it
+   * explicitly. Off: the flight form is exactly as before, its search button disabled. */
+  flightsEnabled?: boolean;
 }
 
 const NO_TRAIN_RESULTS: TrainResults = { status: "idle" };
 
-export function App({ webApp, hasInitData, client, now = Date.now, trainsEnabled = TRAINS_ENABLED }: AppProps) {
+export function App({
+  webApp,
+  hasInitData,
+  client,
+  now = Date.now,
+  trainsEnabled = TRAINS_ENABLED,
+  flightsEnabled = FLIGHTS_ENABLED,
+}: AppProps) {
   const { t, setLanguage } = useI18n();
   const [auth, setAuth] = useState<AuthState>(
     hasInitData ? { status: "loading" } : { status: "outside" },
@@ -62,6 +75,9 @@ export function App({ webApp, hasInitData, client, now = Date.now, trainsEnabled
     initialTrainSearch(todayInZurich(now()), zurichTimeNow(now())),
   );
   const [trainResults, setTrainResults] = useState<TrainResults>(NO_TRAIN_RESULTS);
+  // The last flight estimates, in memory only, kept like the train results
+  // while the user looks at the settings or the train search.
+  const [flightResults, setFlightResults] = useState<FlightResults>(NO_FLIGHT_RESULTS);
   const trains = trainsEnabled && mode === "trains";
   const headerChoice = useRef(false);
   const onHeaderChoice = useCallback(() => {
@@ -246,6 +262,9 @@ export function App({ webApp, hasInitData, client, now = Date.now, trainsEnabled
             onRetrySwissList={() => setSwissAttempt((n) => n + 1)}
             onSessionError={onSessionError}
             modeToggle={trainsEnabled && search.panel === null ? <ModeToggle value={mode} onChange={setMode} /> : null}
+            flightsEnabled={flightsEnabled}
+            results={flightResults}
+            onResults={setFlightResults}
           />
         )}
       </main>

@@ -6,6 +6,8 @@
 interface ImportMetaEnv {
   /** "true" shows the train search; anything else, or unset, hides it. */
   readonly VITE_TRAINS_ENABLED?: string;
+  /** Flight estimates switch: only "true" turns it on. */
+  readonly VITE_FLIGHTS_ENABLED?: string;
 }
 
 interface ImportMeta {

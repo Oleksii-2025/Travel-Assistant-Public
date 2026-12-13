@@ -1,0 +1,588 @@
+/**
+ * The flight estimates in the app, over a fake backend (no network, no
+ * Travelpayouts). The answers are test data shaped like the backend's contract.
+ */
+
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { createApiClient } from "./api/client";
+import type { DayEstimate, FlightEstimates, FlightEstimatesRequest, Place } from "./api/types";
+import { App } from "./App";
+import { I18nProvider } from "./i18n/i18n";
+import type { TelegramWebApp } from "./telegram/webapp";
+import {
+  CDG,
+  GVA,
+  INIT_DATA,
+  PAR,
+  SWISS_DEPARTURES,
+  apiError,
+  fakeFetch,
+  json,
+  me,
+  places,
+  session,
+} from "./test/fakeBackend";
+
+/** 7 December 2026, 11:00 in Zurich. */
+const NOW = Date.parse("2026-12-07T10:00:00Z");
+const ESTIMATES_URL = "/api/v1/flights/estimates";
+const DAY_10 = "Thursday, 10 December 2026";
+const DAY_12 = "Saturday, 12 December 2026";
+
+type Estimates = (request: FlightEstimatesRequest) => Response | Promise<Response>;
+
+/** An answer for the request's own day: 59 CHF on it, two other days of its month. */
+function answer(request: FlightEstimatesRequest, changes: Partial<FlightEstimates> = {}): Response {
+  const day = request.selected_date;
+  const month = day.slice(0, 7);
+  const others: DayEstimate[] = [
+    { depart_date: `${month}-08`, amount: "64.5", number_of_changes: 0 },
+    { depart_date: `${month}-20`, amount: "9999.99", number_of_changes: null },
+  ].filter((other) => other.depart_date !== day);
+  return json(
+    200,
+    {
+      price_kind: "cached_estimate",
+      currency: "CHF",
+      selected_date: day,
+      unsupported_reason: null,
+      selected: { depart_date: day, amount: "59", number_of_changes: 1 },
+      other_dates: others,
+      ...changes,
+    },
+    { "Cache-Control": "no-store" },
+  );
+}
+
+function catalog(q: string): Place[] {
+  const text = q.toLowerCase();
+  if (text.startsWith("par")) return [PAR, CDG];
+  if (text.startsWith("gen")) return [GVA];
+  return [];
+}
+
+function backend(onEstimates: Estimates = (request) => answer(request)) {
+  return (url: string, init: RequestInit): Response | Promise<Response> => {
+    if (url.startsWith("/api/v1/auth")) return session();
+    if (url.startsWith("/api/v1/me")) return me("en");
+    if (url === "/api/v1/places/swiss-departures") return places(...SWISS_DEPARTURES);
+    if (url.startsWith(ESTIMATES_URL)) return onEstimates(JSON.parse(String(init.body)) as FlightEstimatesRequest);
+    if (url.startsWith("/api/v1/places")) {
+      const params = new URL(url, "https://app.example.test").searchParams;
+      return places(...catalog(params.get("q") ?? ""));
+    }
+    return apiError(404, "not_found");
+  };
+}
+
+function fakeWebApp(): TelegramWebApp {
+  return {
+    initData: INIT_DATA,
+    initDataUnsafe: { user: { id: 42, language_code: "en" } },
+    colorScheme: "light",
+    ready: vi.fn(),
+    expand: vi.fn(),
+    BackButton: { show: vi.fn(), hide: vi.fn(), onClick: vi.fn(), offClick: vi.fn() },
+  };
+}
+
+function renderApp(
+  handler: ReturnType<typeof backend>,
+  options: { flightsEnabled?: boolean; trainsEnabled?: boolean } = {},
+) {
+  const fake = fakeFetch(handler);
+  const client = createApiClient({ getInitData: () => INIT_DATA, fetchImpl: fake.fetchImpl });
+  const props: { flightsEnabled?: boolean; trainsEnabled?: boolean } = {};
+  if (options.flightsEnabled !== undefined) props.flightsEnabled = options.flightsEnabled;
+  if (options.trainsEnabled !== undefined) props.trainsEnabled = options.trainsEnabled;
+  render(
+    <I18nProvider initialLanguage="en">
+      <App webApp={fakeWebApp()} hasInitData client={client} now={() => NOW} {...props} />
+    </I18nProvider>,
+  );
+  return { calls: fake.calls, user: userEvent.setup() };
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+type Calls = ReturnType<typeof fakeFetch>["calls"];
+
+function estimateCalls(calls: Calls) {
+  return calls.filter((call) => call.url.startsWith(ESTIMATES_URL));
+}
+
+function bodies(calls: Calls): unknown[] {
+  return estimateCalls(calls).map((call) => JSON.parse(String(call.init.body)));
+}
+
+const searchButton = () => screen.getByRole("button", { name: "Search flights" });
+
+async function chooseSwiss(user: User, label: "From" | "To", airport: RegExp) {
+  const name = new RegExp(`^${label}:`);
+  await waitFor(() => expect(screen.getByRole("button", { name })).toBeEnabled());
+  await user.click(screen.getByRole("button", { name }));
+  await user.click(screen.getByRole("button", { name: airport }));
+}
+
+async function pick(user: User, field: RegExp, query: string, name: RegExp) {
+  await user.click(screen.getByRole("button", { name: field }));
+  await user.type(screen.getByRole("searchbox"), query);
+  await user.click(await screen.findByRole("button", { name }));
+}
+
+async function chooseDay(user: User, field: RegExp, day: string) {
+  await user.click(screen.getByRole("button", { name: field }));
+  await user.click(screen.getByRole("button", { name: day }));
+}
+
+async function chooseCabin(user: User, cabin: "Economy" | "Business") {
+  await user.click(screen.getByRole("button", { name: /^Passengers and class/ }));
+  await user.click(screen.getByRole("radio", { name: cabin }));
+  await user.click(screen.getByRole("button", { name: "Done" }));
+}
+
+/** Zurich → Paris, 10 December 2026, one way, economy. */
+async function fillForm(user: User) {
+  await chooseSwiss(user, "From", /Zurich Airport/);
+  await pick(user, /^To:/, "Paris", /^Paris\s*City/);
+  await chooseDay(user, /^Departure date/, DAY_10);
+}
+
+async function search(user: User) {
+  await user.click(searchButton());
+  return screen.findByRole("region", { name: "Cached estimates" });
+}
+
+/** A promise the test resolves itself, for an answer still on its way. */
+function deferred() {
+  let resolve: (response: Response) => void = () => undefined;
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+describe("VITE_FLIGHTS_ENABLED off", () => {
+  it.each([
+    ["by default (the variable is not set in tests)", {}],
+    ["when switched off", { flightsEnabled: false }],
+  ])("%s the form is as before: disabled search, the old note, no request", async (_name, options) => {
+    const { user, calls } = renderApp(backend(), options);
+    await fillForm(user);
+
+    expect(searchButton()).toBeDisabled();
+    expect(
+      screen.getByText("Fare search is not available yet. No prices are shown in this version."),
+    ).toBeInTheDocument();
+    await user.click(searchButton());
+    expect(estimateCalls(calls)).toHaveLength(0);
+    expect(screen.queryByText(/CHF/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/cached/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
+  describe("the form", () => {
+    it("searches economy one way from Switzerland with exactly the five fields", async () => {
+      const { user, calls } = renderApp(backend(), { flightsEnabled: true });
+      expect(screen.queryByText(/Fare search is not available yet/)).not.toBeInTheDocument();
+      await fillForm(user);
+      // Passengers are part of the form, never of the request.
+      await user.click(screen.getByRole("button", { name: /^Passengers and class/ }));
+      await user.click(screen.getByRole("button", { name: "Add: Adults" }));
+      await user.click(screen.getByRole("button", { name: "Done" }));
+
+      expect(searchButton()).toBeEnabled();
+      await search(user);
+
+      const calls_ = estimateCalls(calls);
+      expect(calls_).toHaveLength(1);
+      expect(calls_[0]?.init.method).toBe("POST");
+      expect(bodies(calls)).toEqual([
+        { origin: "ZRH", destination: "PAR", selected_date: "2026-12-10", cabin: "economy", one_way: true },
+      ]);
+    });
+
+    it("searches to Switzerland with the places in that order", async () => {
+      const { user, calls } = renderApp(backend(), { flightsEnabled: true });
+      await user.click(await screen.findByRole("radio", { name: "To Switzerland" }));
+      await chooseSwiss(user, "To", /Geneva Airport/);
+      await pick(user, /^From:/, "Paris", /Charles de Gaulle/);
+      await chooseDay(user, /^Departure date/, DAY_10);
+      await search(user);
+
+      expect(bodies(calls)).toEqual([
+        { origin: "CDG", destination: "GVA", selected_date: "2026-12-10", cabin: "economy", one_way: true },
+      ]);
+    });
+
+    it("an incomplete route or no date: the button stays disabled, no request", async () => {
+      const { user, calls } = renderApp(backend(), { flightsEnabled: true });
+      await chooseSwiss(user, "From", /Zurich Airport/);
+      await chooseDay(user, /^Departure date/, DAY_10);
+      expect(searchButton()).toBeDisabled(); // no destination
+      await user.click(searchButton());
+
+      await pick(user, /^To:/, "Paris", /^Paris\s*City/);
+      expect(searchButton()).toBeEnabled();
+      expect(estimateCalls(calls)).toHaveLength(0);
+    });
+
+    it("no departure date: the button stays disabled, no request", async () => {
+      const { user, calls } = renderApp(backend(), { flightsEnabled: true });
+      await chooseSwiss(user, "From", /Zurich Airport/);
+      await pick(user, /^To:/, "Paris", /^Paris\s*City/);
+      expect(searchButton()).toBeDisabled();
+      await user.click(searchButton());
+      expect(estimateCalls(calls)).toHaveLength(0);
+    });
+
+    it.each([
+      [
+        "business",
+        async (user: User) => chooseCabin(user, "Business"),
+        "Estimates are not available for Business class yet. Choose Economy to search.",
+      ],
+      [
+        "a round trip",
+        async (user: User) => {
+          await user.click(screen.getByRole("radio", { name: "Round trip" }));
+          await chooseDay(user, /^Return date/, DAY_12);
+        },
+        "Estimates are not available for return trips yet. Choose One way to search.",
+      ],
+      [
+        "business and a round trip",
+        async (user: User) => {
+          await chooseCabin(user, "Business");
+          await user.click(screen.getByRole("radio", { name: "Round trip" }));
+          await chooseDay(user, /^Return date/, DAY_12);
+        },
+        "Estimates are only available for one-way trips in Economy. Choose One way and Economy to search.",
+      ],
+    ])("%s: the choice stays, one message, no request", async (_name, choose, message) => {
+      const { user, calls } = renderApp(backend(), { flightsEnabled: true });
+      await fillForm(user);
+      await choose(user);
+
+      expect(searchButton()).toBeDisabled();
+      expect(screen.getAllByText(message)).toHaveLength(1);
+      // Only one unsupported message, never two.
+      expect(screen.queryAllByText(/Estimates are (not|only) available/)).toHaveLength(1);
+      await user.click(searchButton());
+      expect(estimateCalls(calls)).toHaveLength(0);
+    });
+
+    it("back to economy one way: the message goes and the search works", async () => {
+      const { user, calls } = renderApp(backend(), { flightsEnabled: true });
+      await fillForm(user);
+      await chooseCabin(user, "Business");
+      expect(searchButton()).toBeDisabled();
+      await chooseCabin(user, "Economy");
+      expect(screen.queryByText(/Estimates are (not|only) available/)).not.toBeInTheDocument();
+      await search(user);
+      expect(estimateCalls(calls)).toHaveLength(1);
+    });
+  });
+
+  describe("the results", () => {
+    it("shows the chosen day, then the other days, each with its date, CHF amount and stops", async () => {
+      const { user } = renderApp(backend(), { flightsEnabled: true });
+      await fillForm(user);
+      const results = await search(user);
+
+      const selected = within(results).getByRole("region", { name: "Your departure date" });
+      expect(within(selected).getByText("Thu, 10 Dec 2026")).toBeInTheDocument();
+      expect(within(selected).getByText("CHF 59.00")).toBeInTheDocument();
+      expect(within(selected).getByText("1 connection")).toBeInTheDocument();
+
+      const others = within(results).getByRole("region", { name: "Other dates this month" });
+      const items = within(others).getAllByRole("listitem");
+      // Intl puts a no-break space between "CHF" and the number.
+      expect(items.map((item) => (item.textContent ?? "").replace(/\u00a0/g, " "))).toEqual([
+        "Tue, 8 Dec 2026CHF 64.50Direct",
+        "Sun, 20 Dec 2026CHF 9,999.99Connections: not specified",
+      ]);
+      expect(
+        within(others).getByText("Each amount applies only to the date shown with it, not to your chosen date."),
+      ).toBeInTheDocument();
+    });
+
+    it("always shows the cached notice and the passengers note with amounts; no link or booking", async () => {
+      const { user } = renderApp(backend(), { flightsEnabled: true });
+      await fillForm(user);
+      const results = await search(user);
+
+      const notice = within(results).getByRole("note");
+      expect(notice).toHaveTextContent(/cached observations of earlier searches and may be out of date/);
+      expect(notice).toHaveTextContent(/not offers and do not guarantee available seats/);
+      expect(notice).toHaveTextContent(/The basis of this amount is unknown\. It is a cached observation, not a current offer\./);
+      expect(notice).not.toHaveTextContent(/per passenger|total|tax|baggage|luggage/i);
+      expect(within(results).queryByRole("link")).not.toBeInTheDocument();
+      expect(within(results).queryAllByRole("button")).toHaveLength(0);
+      expect(results).not.toHaveTextContent(/book|buy|live|best|lowest|guaranteed price|from CHF/i);
+    });
+
+    it("an answer without figures says no cached observations were found, never 'no flights'", async () => {
+      const { user } = renderApp(
+        backend((request) => answer(request, { selected: null, other_dates: [] })),
+        { flightsEnabled: true },
+      );
+      await fillForm(user);
+      const results = await search(user);
+
+      expect(
+        within(results).getByText(
+          "No suitable cached price observations were found for this route and month. This says nothing about which flights operate.",
+        ),
+      ).toBeInTheDocument();
+      expect(results).not.toHaveTextContent(/CHF/);
+      expect(within(results).queryByRole("note")).not.toBeInTheDocument();
+    });
+
+    it("other days without a figure for the chosen day: says so, keeps the days apart", async () => {
+      const { user } = renderApp(backend((request) => answer(request, { selected: null })), {
+        flightsEnabled: true,
+      });
+      await fillForm(user);
+      const results = await search(user);
+
+      const selected = within(results).getByRole("region", { name: "Your departure date" });
+      expect(selected).toHaveTextContent("No cached estimate for this date.");
+      expect(selected).not.toHaveTextContent(/CHF/);
+      expect(within(results).getByRole("region", { name: "Other dates this month" })).toHaveTextContent(
+        "CHF 64.50",
+      );
+      expect(within(results).getByRole("note")).toBeInTheDocument();
+    });
+
+    it("other days already past in Zurich are never shown, even if the backend sent them", async () => {
+      // Today in the app is 2026-12-07 (NOW): the 3rd and 5th are past, the 8th is not.
+      const { user } = renderApp(
+        backend((request) =>
+          answer(request, {
+            other_dates: [
+              { depart_date: "2026-12-03", amount: "30", number_of_changes: 0 },
+              { depart_date: "2026-12-05", amount: "31", number_of_changes: 0 },
+              { depart_date: "2026-12-08", amount: "64.5", number_of_changes: 0 },
+            ],
+          }),
+        ),
+        { flightsEnabled: true },
+      );
+      await fillForm(user);
+      const results = await search(user);
+
+      const others = within(results).getByRole("region", { name: "Other dates this month" });
+      const items = within(others).getAllByRole("listitem");
+      expect(items.map((item) => (item.textContent ?? "").replace(/\u00a0/g, " "))).toEqual([
+        "Tue, 8 Dec 2026CHF 64.50Direct",
+      ]);
+      expect(results).not.toHaveTextContent(/CHF 30\.00|CHF 31\.00/);
+      expect(within(results).getByRole("region", { name: "Your departure date" })).toHaveTextContent("CHF 59.00");
+    });
+
+    it("with only past other days and no figure for the chosen day: the empty message", async () => {
+      const { user } = renderApp(
+        backend((request) =>
+          answer(request, {
+            selected: null,
+            other_dates: [{ depart_date: "2026-12-01", amount: "30", number_of_changes: 0 }],
+          }),
+        ),
+        { flightsEnabled: true },
+      );
+      await fillForm(user);
+      const results = await search(user);
+      expect(
+        within(results).getByText(
+          "No suitable cached price observations were found for this route and month. This says nothing about which flights operate.",
+        ),
+      ).toBeInTheDocument();
+      expect(results).not.toHaveTextContent(/CHF/);
+    });
+
+    it("an answer about another day is not shown as the chosen day's", async () => {
+      const { user } = renderApp(
+        backend((request) =>
+          answer({ ...request, selected_date: "2026-12-11" }, {}),
+        ),
+        { flightsEnabled: true },
+      );
+      await fillForm(user);
+      await user.click(searchButton());
+      expect(await screen.findByRole("alert")).toHaveTextContent("Please try again later.");
+      expect(screen.queryByText(/CHF/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("one search at a time", () => {
+    it("shows the loading note and disables the button: a second tap sends nothing", async () => {
+      const pending = deferred();
+      const { user, calls } = renderApp(backend(() => pending.promise), { flightsEnabled: true });
+      await fillForm(user);
+      await user.click(searchButton());
+
+      expect(await screen.findByText("Looking for cached estimates…")).toBeInTheDocument();
+      expect(searchButton()).toBeDisabled();
+      await user.click(searchButton());
+      expect(estimateCalls(calls)).toHaveLength(1);
+
+      const request = bodies(calls)[0] as FlightEstimatesRequest;
+      await act(async () => pending.resolve(answer(request)));
+      expect(await screen.findByRole("region", { name: "Cached estimates" })).toBeInTheDocument();
+      expect(screen.queryByText("Looking for cached estimates…")).not.toBeInTheDocument();
+      expect(searchButton()).toBeEnabled();
+    });
+
+    it("a date change cancels the search in flight; its late answer is never shown", async () => {
+      const first = deferred();
+      const second = deferred();
+      const queue = [first, second];
+      const { user, calls } = renderApp(backend(() => (queue.shift() ?? first).promise), { flightsEnabled: true });
+      await fillForm(user);
+      await user.click(searchButton());
+      await screen.findByText("Looking for cached estimates…");
+
+      await chooseDay(user, /^Departure date/, DAY_12);
+      expect(estimateCalls(calls)[0]?.init.signal?.aborted).toBe(true);
+      expect(screen.queryByText("Looking for cached estimates…")).not.toBeInTheDocument();
+      expect(searchButton()).toBeEnabled();
+
+      await user.click(searchButton());
+      const [old, current] = bodies(calls) as FlightEstimatesRequest[];
+      expect(current?.selected_date).toBe("2026-12-12");
+      // The second answer first, then the first one, late: only the second is shown.
+      await act(async () => second.resolve(answer(current as FlightEstimatesRequest)));
+      const results = await screen.findByRole("region", { name: "Cached estimates" });
+      await act(async () => first.resolve(answer(old as FlightEstimatesRequest)));
+      expect(results).toHaveTextContent("Departure Sat, 12 Dec 2026");
+      expect(screen.queryByText("Thu, 10 Dec 2026")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["the date", async (user: User) => chooseDay(user, /^Departure date/, DAY_12)],
+      ["the route", async (user: User) => chooseSwiss(user, "From", /Geneva Airport/)],
+      ["the direction", async (user: User) => user.click(screen.getByRole("radio", { name: "To Switzerland" }))],
+      ["the class", async (user: User) => chooseCabin(user, "Business")],
+    ])("a change of %s clears the shown estimates", async (_name, change) => {
+      const { user } = renderApp(backend(), { flightsEnabled: true });
+      await fillForm(user);
+      await search(user);
+
+      await change(user);
+      expect(screen.queryByRole("region", { name: "Cached estimates" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/CHF/)).not.toBeInTheDocument();
+    });
+
+    it("a change of passengers keeps them: they are not part of the request", async () => {
+      const { user } = renderApp(backend(), { flightsEnabled: true });
+      await fillForm(user);
+      await search(user);
+      await user.click(screen.getByRole("button", { name: /^Passengers and class/ }));
+      await user.click(screen.getByRole("button", { name: "Add: Adults" }));
+      await user.click(screen.getByRole("button", { name: "Done" }));
+      expect(screen.getByRole("region", { name: "Cached estimates" })).toBeInTheDocument();
+    });
+
+    it("the estimates survive Settings and the train search", async () => {
+      const { user, calls } = renderApp(backend(), { flightsEnabled: true, trainsEnabled: true });
+      await fillForm(user);
+      await search(user);
+
+      await user.click(screen.getByRole("button", { name: "Settings" }));
+      await screen.findByRole("heading", { name: "Settings" });
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      expect(await screen.findByRole("region", { name: "Cached estimates" })).toHaveTextContent("CHF 59.00");
+
+      await user.click(screen.getByRole("radio", { name: "Trains" }));
+      await screen.findByRole("heading", { name: "Your train journey" });
+      await user.click(screen.getByRole("radio", { name: "Flights" }));
+      expect(await screen.findByRole("region", { name: "Cached estimates" })).toHaveTextContent("CHF 59.00");
+      expect(estimateCalls(calls)).toHaveLength(1);
+    });
+
+    it("leaving for Settings during a search cancels it, and nothing stays 'loading'", async () => {
+      const pending = deferred();
+      const { user, calls } = renderApp(backend(() => pending.promise), { flightsEnabled: true });
+      await fillForm(user);
+      await user.click(searchButton());
+      await screen.findByText("Looking for cached estimates…");
+
+      await user.click(screen.getByRole("button", { name: "Settings" }));
+      await screen.findByRole("heading", { name: "Settings" });
+      expect(estimateCalls(calls)[0]?.init.signal?.aborted).toBe(true);
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      await screen.findByRole("button", { name: "Search flights" });
+      const request = bodies(calls)[0] as FlightEstimatesRequest;
+      await act(async () => pending.resolve(answer(request)));
+      expect(screen.queryByText("Looking for cached estimates…")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Cached estimates" })).not.toBeInTheDocument();
+      expect(searchButton()).toBeEnabled();
+    });
+  });
+
+  describe("errors", () => {
+    it.each([
+      [422, "validation_error", false, "The search could not be run. Please check the route and the date.", false],
+      [429, "rate_limited", true, "Please wait a moment and try again.", true],
+      [429, "rate_limited", false, "Please wait a moment and try again.", false],
+      [502, "provider_error", false, "The estimate data could not be used this time. Please try again later.", false],
+      [503, "service_unavailable", false, "Flight estimates are switched off at the moment. They cannot be used for now.", false],
+      [503, "provider_unavailable", true, "Please try again in a few minutes.", true],
+      [504, "provider_timeout", true, "The estimate data took too long to arrive. Please try again.", true],
+    ])("%i %s (retryable %s)", async (status, code, retryable, text, retry) => {
+      const { user, calls } = renderApp(backend(() => apiError(status, code, retryable)), { flightsEnabled: true });
+      await fillForm(user);
+      await user.click(searchButton());
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
+      // No code, status or URL from the server.
+      expect(alert).not.toHaveTextContent(new RegExp(`${code}|${status}|/api|errors\\.`));
+      expect(screen.queryByText(/CHF/)).not.toBeInTheDocument();
+      const retryButton = within(alert).queryByRole("button", { name: "Try again" });
+      if (!retry) {
+        expect(retryButton).toBeNull();
+        return;
+      }
+      await user.click(retryButton as HTMLElement);
+      await waitFor(() => expect(estimateCalls(calls)).toHaveLength(2));
+    });
+
+    it("a network failure offers to try again; a retry that works shows the estimates", async () => {
+      let fail = true;
+      const { user, calls } = renderApp(
+        backend((request) => {
+          if (fail) throw new TypeError("Failed to fetch");
+          return answer(request);
+        }),
+        { flightsEnabled: true },
+      );
+      await fillForm(user);
+      await user.click(searchButton());
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(/connection/i);
+      expect(alert).not.toHaveTextContent(/Failed to fetch/);
+
+      fail = false;
+      await user.click(within(alert).getByRole("button", { name: "Try again" }));
+      expect(await screen.findByRole("region", { name: "Cached estimates" })).toBeInTheDocument();
+      expect(estimateCalls(calls)).toHaveLength(2);
+    });
+
+    it.each([
+      [401, "unauthorized", "Session expired"],
+      [403, "user_not_registered", "Start the bot first"],
+    ])("%i goes to the existing session flow", async (status, code, screenText) => {
+      const { user } = renderApp(backend(() => apiError(status, code)), { flightsEnabled: true });
+      await fillForm(user);
+      await user.click(searchButton());
+      expect(await screen.findByText(screenText)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Search flights" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/CHF/)).not.toBeInTheDocument();
+    });
+  });
+});

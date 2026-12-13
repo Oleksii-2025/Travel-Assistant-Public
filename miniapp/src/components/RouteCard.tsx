@@ -76,6 +76,10 @@ interface RouteCardProps {
   children?: ReactNode;
   /** The Flights / Trains switch, first in the card. */
   modeToggle?: ReactNode;
+  /** The flight search (VITE_FLIGHTS_ENABLED on): the button runs
+   * `onSearch` unless `disabled`, and `note` replaces the "not available yet" note.
+   * Without it the card is exactly as before: a disabled button and that note. */
+  search?: { onSearch: () => void; disabled: boolean; note: ReactNode };
 }
 
 function PlaceField({
@@ -137,9 +141,12 @@ function swissErrorBody(kind: ApiErrorKind): MessageKey {
 }
 
 /**
- * The route, as in the bot: a direction, one of the backend's Swiss departure airports and any
- * other place of the catalog. Whether the two places are the same comes from the form's
- * validation (`notes`), not from a check of its own.
+ * The route, as in the bot: a direction, one of the backend's Swiss
+ * departure airports and any other place of the catalog. Whether the two places are the
+ * same comes from the form's validation (`notes`), not from a check of its own. Without
+ * `search` (flight estimates switched off) the search button stays disabled and nothing
+ * about prices is shown or simulated; with it the button runs the flight estimates search.
+ *
  */
 export function RouteCard({
   form,
@@ -154,6 +161,7 @@ export function RouteCard({
   otherFieldRef,
   children,
   modeToggle = null,
+  search,
 }: RouteCardProps) {
   const { t } = useI18n();
   const ids = useId();
@@ -243,10 +251,28 @@ export function RouteCard({
         </p>
       ) : null}
       {children}
-      <button type="button" className="button button--primary button--block" disabled>
-        {t("route.search")}
-      </button>
-      <p className="route-card__note">{t("route.search_soon")}</p>
+      {search === undefined ? (
+        <>
+          {/* Flight estimates switched off (VITE_FLIGHTS_ENABLED, the default): the button
+              stays disabled and no prices or offers are shown or simulated. */}
+          <button type="button" className="button button--primary button--block" disabled>
+            {t("route.search")}
+          </button>
+          <p className="route-card__note">{t("route.search_soon")}</p>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="button button--primary button--block"
+            disabled={search.disabled}
+            onClick={search.onSearch}
+          >
+            {t("route.search")}
+          </button>
+          {search.note}
+        </>
+      )}
     </section>
   );
 }

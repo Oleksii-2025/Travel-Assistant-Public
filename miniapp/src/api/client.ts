@@ -11,10 +11,17 @@
 import { ApiError, errorFromResponse, isAbortError, networkError } from "./errors";
 import { SessionStore } from "./session";
 import { LANGUAGES } from "../i18n/messages";
+import { isIsoDate } from "../features/flights/dates";
 import {
+  FLIGHT_CURRENCY,
+  FLIGHT_PRICE_KIND,
+  MAX_FLIGHT_AMOUNT,
   TRAINS_SOURCE,
   type ConnectionsQuery,
   type ConnectionsResult,
+  type DayEstimate,
+  type FlightEstimates,
+  type FlightEstimatesRequest,
   type LegPlace,
   type Me,
   type MeUpdate,
@@ -55,6 +62,9 @@ export interface ApiClient {
   searchStations(query: StationsQuery): Promise<Station[]>;
   /** GET /api/v1/trains/connections: timetabled connections (no prices, no booking). */
   searchConnections(query: ConnectionsQuery): Promise<ConnectionsResult>;
+  /** POST /api/v1/flights/estimates: cached estimates for one departure day (not live
+   * prices, not offers). The body has exactly the five fields of the request. */
+  getFlightEstimates(request: FlightEstimatesRequest, signal?: AbortSignal): Promise<FlightEstimates>;
   /** Forget the session (e.g. before retrying from scratch). */
   clearSession(): void;
 }
@@ -65,6 +75,7 @@ const SWISS_DEPARTURES_PATH = "/api/v1/places/swiss-departures";
 const ME_PATH = "/api/v1/me";
 const STATIONS_PATH = "/api/v1/trains/stations";
 const CONNECTIONS_PATH = "/api/v1/trains/connections";
+const FLIGHT_ESTIMATES_PATH = "/api/v1/flights/estimates";
 
 function isMe(value: unknown): value is Me {
   if (typeof value !== "object" || value === null) return false;
@@ -273,6 +284,94 @@ function connectionsFrom(body: unknown): ConnectionsResult {
   return { ...result, connections: result.connections.map(withSbbUrl) };
 }
 
+// --- Flight estimates, checked field by field like the train answers. An
+// answer of another shape is an error, never shown in part.
+
+/** A plain decimal as the backend writes it: digits, an optional fraction, no sign, no
+ * exponent, no leading zero (except "0.x"). */
+const DECIMAL = /^(0|[1-9]\d*)(\.\d+)?$/;
+
+/**
+ * Whether a decimal string is in 0 < amount <= MAX_FLIGHT_AMOUNT, decided on its digits:
+ * the amount is never turned into a float (no rounding, no precision lost). Only the
+ * integer part, at most a few digits, is compared as a number.
+ */
+export function isFlightAmount(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = DECIMAL.exec(value);
+  if (match === null) return false;
+  const whole = match[1] ?? "";
+  const fraction = (match[2] ?? "").slice(1);
+  const fractionIsZero = /^0*$/.test(fraction);
+  if (whole === "0" && fractionIsZero) return false; // 0, 0.0, 0.00 …
+  if (whole.length > MAX_FLIGHT_AMOUNT.length) return false;
+  const wholeNumber = Number(whole);
+  const max = Number(MAX_FLIGHT_AMOUNT);
+  return wholeNumber < max || (wholeNumber === max && fractionIsZero);
+}
+
+const FLIGHT_FIELDS = ["price_kind", "currency", "selected_date", "unsupported_reason", "selected", "other_dates"];
+const DAY_FIELDS = ["depart_date", "amount", "number_of_changes"];
+const UNSUPPORTED_REASONS: readonly unknown[] = ["unsupported_cabin", "unsupported_trip_type"];
+
+/** Every named field is present (a missing one is not read as null). */
+const hasFields = (value: Json, names: readonly string[]): boolean => names.every((name) => name in value);
+
+function isDayEstimate(value: unknown): value is DayEstimate {
+  return (
+    isObject(value) &&
+    hasFields(value, DAY_FIELDS) &&
+    isIsoDate(value.depart_date) &&
+    isFlightAmount(value.amount) &&
+    orNull(isCount)(value.number_of_changes)
+  );
+}
+
+/** Only the fields of the contract are kept: nothing else of an answer reaches the app. */
+function dayEstimate(day: DayEstimate): DayEstimate {
+  return { depart_date: day.depart_date, amount: day.amount, number_of_changes: day.number_of_changes };
+}
+
+function flightEstimatesFrom(body: unknown): FlightEstimates {
+  if (
+    !isObject(body) ||
+    !hasFields(body, FLIGHT_FIELDS) ||
+    body.price_kind !== FLIGHT_PRICE_KIND ||
+    body.currency !== FLIGHT_CURRENCY ||
+    !isIsoDate(body.selected_date) ||
+    !(body.unsupported_reason === null || UNSUPPORTED_REASONS.includes(body.unsupported_reason)) ||
+    !orNull(isDayEstimate)(body.selected) ||
+    !listOf(isDayEstimate)(body.other_dates)
+  ) {
+    throw malformed(200);
+  }
+  const selectedDate = body.selected_date;
+  const selected = body.selected;
+  const others = body.other_dates;
+  // The backend's rules: an unsupported mode has no estimates; `selected` is exactly the
+  // chosen day; the other days are in its month, without it, strictly ascending
+  // (YYYY-MM-DD strings sort as dates).
+  const month = selectedDate.slice(0, 7);
+  const consistent =
+    (body.unsupported_reason === null || (selected === null && others.length === 0)) &&
+    (selected === null || selected.depart_date === selectedDate) &&
+    others.every(
+      (day, index) =>
+        day.depart_date !== selectedDate &&
+        day.depart_date.slice(0, 7) === month &&
+        (index === 0 || (others[index - 1]?.depart_date ?? "") < day.depart_date),
+    );
+  if (!consistent) throw malformed(200);
+  return {
+    price_kind: FLIGHT_PRICE_KIND,
+    currency: FLIGHT_CURRENCY,
+    selected_date: selectedDate,
+    unsupported_reason: body.unsupported_reason as FlightEstimates["unsupported_reason"],
+    selected: selected === null ? null : dayEstimate(selected),
+    other_dates: others.map(dayEstimate),
+  };
+}
+
 function malformed(status: number): ApiError {
   return new ApiError("server", status, "unexpected_response", false);
 }
@@ -338,7 +437,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   async function authorizedRequest(
-    method: "GET" | "PATCH",
+    method: "GET" | "PATCH" | "POST",
     path: string,
     { signal, body }: { signal?: AbortSignal; body?: unknown } = {},
   ): Promise<unknown> {
@@ -436,6 +535,20 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       );
     },
 
+    async getFlightEstimates(request, signal) {
+      // Exactly the five fields of the backend's request, whatever else `request` carries
+      // (no passengers, no return date).
+      const body: FlightEstimatesRequest = {
+        origin: request.origin,
+        destination: request.destination,
+        selected_date: request.selected_date,
+        cabin: request.cabin,
+        one_way: request.one_way,
+      };
+      return flightEstimatesFrom(
+        await authorizedRequest("POST", FLIGHT_ESTIMATES_PATH, { signal, body }),
+      );
+    },
     clearSession() {
       session.clear();
     },

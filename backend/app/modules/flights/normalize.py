@@ -1,0 +1,219 @@
+"""Normalization of one ``month-matrix`` result for a chosen day. A pure function: no HTTP,
+no settings, no environment, no logging; the input DTOs are not changed (they are frozen).
+Project decisions applied in this order: 1. **Mode.** Only economy and one-way are
+supported. ``business`` → ``unsupported_cabin``; a round trip → ``unsupported_trip_type``
+(the cabin is checked first). No record is examined and no estimate is returned:
+``trip_duration`` never stands for a return date. 2. **Route.** The expected origin and
+destination come from the *request* (``result.query``), never from the answer. Codes are
+never rewritten. 4. **Month.** The requested month comes from the request
+(``result.query.month``). A record of the right route whose ``depart_date`` is in another
+month is counted in ``out_of_month_records`` and used nowhere. 4a. Only ``trip_class == 0``
+is used for the supported (economy) mode; 1, 2, any other value and a missing value
+(``None``) are counted in ``unsupported_trip_class_records`` and used nowhere.
+``trip_class`` stays out of the normalized result. 4b. **Date window.** A record of another
+day than the chosen one is used only if its ``depart_date`` is in the search window
+``[today, today + 365 days]``, both included, where ``today`` is the caller's reference day
+in Europe/Zurich (the router passes the one day it also checks ``selected_date`` against). A
+past day, or one beyond the horizon, is counted in ``outside_date_window_records`` and used
+nowhere. Records of the chosen day are not filtered here: the window of ``selected_date``
+itself is the router's check (422). 5. **Duplicates.** The remaining records are grouped by
+``depart_date``. A date with more than one record is ambiguous: none of its records is used
+(no first/last pick, no average, no ordering by ``found_at``) and all of them are counted in
+``duplicate_date_records``. **Chosen day.** An estimate for the chosen day exists only for a
+record whose ``depart_date`` equals it exactly; otherwise ``selected`` is ``None`` (no
+estimate for that day) — another day's figure never takes its place. 7. **Other days.**
+Every other unambiguous date of the requested month, each with its own date, sorted by date
+only. 8. **Counts.** For a supported mode: What an estimate is not: ``amount`` is the
+provider's number as sent (``Decimal``, CHF), a cached estimate (``price_kind =
+"cached_estimate"``), never multiplied or converted. A cached observation, not a confirmed
+current offer, and it says nothing about availability. No extra request is ever made for a
+neighbouring month.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Final, Literal
+
+from app.modules.flights.schemas import Currency, MonthMatrixRecord, MonthMatrixResult
+
+Cabin = Literal["economy", "business"]  # the Mini App's values (features/flights/searchForm)
+CABINS: Final[tuple[Cabin, ...]] = ("economy", "business")
+UnsupportedReason = Literal["unsupported_cabin", "unsupported_trip_type"]
+PriceKind = Literal["cached_estimate"]
+PRICE_KIND: Final[PriceKind] = "cached_estimate"
+# month-matrix documentation: trip_class 0 — economy, 1 — business, 2 — first.
+ECONOMY_TRIP_CLASS: Final = 0
+# The search window: from today to today + 365 days, both included, in Europe/Zurich (the
+# Mini App's horizon, features/flights/dates.ts). The one rule for the chosen day (router)
+# and the other days (step 4b).
+MAX_DAYS_AHEAD: Final = 365
+
+
+def in_date_window(day: date, today: date) -> bool:
+    """``today <= day <= today + 365 days`` (``today``: the reference day in Zurich)."""
+    return today <= day <= today + timedelta(days=MAX_DAYS_AHEAD)
+
+
+@dataclass(frozen=True, slots=True)
+class DayEstimate:
+    depart_date: date
+    amount: Decimal
+    number_of_changes: int | None  # as sent; None when the answer did not give it
+
+
+@dataclass(frozen=True, slots=True)
+class EstimateCounts:
+    """How the records of one answer were used. Internal only: never part of the API answer."""
+
+    received_records: int
+    rejected_records: int  # unreadable
+    route_mismatch_records: int  # readable, but another origin or destination
+    out_of_month_records: int  # right route, but depart_date outside the requested month
+    unsupported_trip_class_records: int  # right route and month, trip_class not 0 (economy)
+    outside_date_window_records: int  # economy, another day than the chosen one, out of window
+    duplicate_date_records: int  # readable, right route, but their date is ambiguous
+    accepted_records: int  # in ``selected`` or ``other_dates``
+
+
+NO_COUNTS: Final = EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0)
+
+
+@dataclass(frozen=True, slots=True)
+class FlightEstimate:
+    """The normalized answer for a chosen departure day."""
+
+    selected_date: date
+    currency: Currency
+    price_kind: PriceKind
+    selected: DayEstimate | None  # only an exact date match; None = no estimate for that day
+    other_dates: tuple[DayEstimate, ...]  # other days of the answer, each with its own date
+    unsupported_reason: UnsupportedReason | None  # set → no estimate at all
+    counts: EstimateCounts
+
+
+def unsupported_reason(cabin: Cabin, one_way: bool) -> UnsupportedReason | None:
+    """Why this mode gets no estimate, or ``None`` (checked before any record)."""
+    if cabin not in CABINS:
+        raise ValueError("unknown cabin")
+    if type(one_way) is not bool:
+        raise ValueError("one_way must be a bool")
+    if cabin != "economy":
+        return "unsupported_cabin"
+    if not one_way:
+        return "unsupported_trip_type"
+    return None
+
+
+def unsupported_estimate(
+    selected_date: date, reason: UnsupportedReason, currency: Currency = "CHF"
+) -> FlightEstimate:
+    """The answer for an unsupported mode: no figures, the reason only."""
+    return FlightEstimate(
+        selected_date=selected_date,
+        currency=currency,
+        price_kind=PRICE_KIND,
+        selected=None,
+        other_dates=(),
+        unsupported_reason=reason,
+        counts=NO_COUNTS,
+    )
+
+
+def normalize_month_matrix(
+    result: MonthMatrixResult,
+    selected_date: date,
+    cabin: Cabin,
+    one_way: bool,
+    *,
+    today: date,
+) -> FlightEstimate:
+    """``result`` for the day ``selected_date`` (in the requested month), in the order of
+    the module notes; ``today`` is the reference day in Europe/Zurich of the date window
+    (step 4b). Raises ``ValueError`` (fixed text) on arguments that do not match the
+    request: a day outside the requested month, or a round-trip request."""
+    if type(selected_date) is not date:
+        raise ValueError("selected_date must be a date")
+    if type(today) is not date:
+        raise ValueError("today must be a date")
+    query, answer = result.query, result.answer
+
+    # 1. Mode, before any record.
+    reason = unsupported_reason(cabin, one_way)
+    if reason is not None:
+        return unsupported_estimate(selected_date, reason, answer.currency)
+    if not query.one_way:
+        raise ValueError("the request was not one-way")
+    if (selected_date.year, selected_date.month) != (query.month.year, query.month.month):
+        raise ValueError("selected_date is outside the requested month")
+
+    on_route: list[MonthMatrixRecord] = []
+    route_mismatch = 0
+    for record in answer.records:
+        if record.origin == query.origin and record.destination == query.destination:
+            on_route.append(record)
+        else:
+            route_mismatch += 1
+
+    # 4. The requested month (from the request), before any grouping.
+    month = (query.month.year, query.month.month)
+    in_month = [r for r in on_route if (r.depart_date.year, r.depart_date.month) == month]
+    out_of_month = len(on_route) - len(in_month)
+
+    # 4a. Economy records only (trip_class 0 by the documentation), before any grouping.
+    economy = [r for r in in_month if _is_economy(r)]
+    unsupported_trip_class = len(in_month) - len(economy)
+
+    # 4b. Other days only inside the window [today, today + 365 days] (Europe/Zurich).
+    in_window = [
+        r for r in economy if r.depart_date == selected_date or in_date_window(r.depart_date, today)
+    ]
+    outside_date_window = len(economy) - len(in_window)
+
+    # 5. One record per date; every record of an ambiguous date is left out.
+    by_date: defaultdict[date, list[MonthMatrixRecord]] = defaultdict(list)
+    for record in in_window:
+        by_date[record.depart_date].append(record)
+    duplicates = sum(len(group) for group in by_date.values() if len(group) > 1)
+    single = {day: group[0] for day, group in by_date.items() if len(group) == 1}
+
+    # 6.-7. The exact day, then the other days by date (never by found_at or price).
+    selected = _day(single[selected_date]) if selected_date in single else None
+    other_dates = tuple(_day(single[day]) for day in sorted(single) if day != selected_date)
+
+    # 8. Counts.
+    counts = EstimateCounts(
+        received_records=answer.received_records,
+        rejected_records=answer.rejected_records,
+        route_mismatch_records=route_mismatch,
+        out_of_month_records=out_of_month,
+        unsupported_trip_class_records=unsupported_trip_class,
+        outside_date_window_records=outside_date_window,
+        duplicate_date_records=duplicates,
+        accepted_records=len(single),
+    )
+    return FlightEstimate(
+        selected_date=selected_date,
+        currency=answer.currency,
+        price_kind=PRICE_KIND,
+        selected=selected,
+        other_dates=other_dates,
+        unsupported_reason=None,
+        counts=counts,
+    )
+
+
+def _is_economy(record: MonthMatrixRecord) -> bool:
+    """Exactly the int 0 (a bool is never taken for a number)."""
+    return type(record.trip_class) is int and record.trip_class == ECONOMY_TRIP_CLASS
+
+
+def _day(record: MonthMatrixRecord) -> DayEstimate:
+    return DayEstimate(
+        depart_date=record.depart_date,
+        amount=record.value,
+        number_of_changes=record.number_of_changes,
+    )

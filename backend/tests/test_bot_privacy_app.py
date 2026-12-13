@@ -534,6 +534,14 @@ def test_an_expired_cache_entry_stays_until_it_is_removed() -> None:
     asyncio.run(scenario())
 
 
+def test_the_ojp_cache_has_no_timed_deletion() -> None:
+    """The text names only access, a full cache and a restart as the moments an expired
+    entry goes: the cache schedules no timer, sweep or sleep of its own."""
+    source = inspect.getsource(cache)
+    for timer in ("call_later", "call_at", "threading.Timer", "asyncio.sleep", "time.sleep"):
+        assert timer not in source, timer
+
+
 # --- all new texts: no commands, no promises, same keys and wording rules ------------------
 
 

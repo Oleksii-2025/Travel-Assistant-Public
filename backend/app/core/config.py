@@ -42,6 +42,9 @@ _HTTPS_ORIGIN = re.compile(
 
 _REQUESTOR_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,58}_(?:test|int|prod)")
 
+# Form of a Travelpayouts market code.
+_MARKET = re.compile(r"[a-z]{2}")
+
 
 class Environment(StrEnum):
     DEVELOPMENT = "development"
@@ -143,6 +146,15 @@ class Settings(BaseSettings):
     # --- Travelpayouts ---
     travelpayouts_api_token: SecretStr | None = None
     travelpayouts_marker: str | None = None
+    # Data API market (not a secret). Here only its form is checked (two lower-case letters,
+    # unchanged);
+    travelpayouts_market: str | None = None
+    # Flight estimates switch. Off by default: a missing or empty
+    # FLIGHTS_ENABLED means false. While off, no FlightsService (Travelpayouts client) is
+    # built and POST /api/v1/flights/estimates answers 503 service_unavailable
+    # (retryable: false). On: TRAVELPAYOUTS_API_TOKEN and TRAVELPAYOUTS_MARKET are still
+    # required (else the same 503). Not a decision to show prices to users.
+    flights_enabled: bool = False
 
     # --- Train search ---
     # Off by default: a missing or empty TRAINS_ENABLED means false. While off, no
@@ -208,6 +220,17 @@ class Settings(BaseSettings):
             raise ValueError(
                 "must be letters, digits, '.', '-' or '_' ending in _test, _int or _prod"
             )
+        return value
+
+    @field_validator("travelpayouts_market")
+    @classmethod
+    def _validate_travelpayouts_market(cls, value: str | None) -> str | None:
+        # Messages never echo the value. Kept exactly as given: never trimmed, lower-cased
+        # or replaced, so the market sent is the one configured.
+        if value is None:
+            return None
+        if not _MARKET.fullmatch(value):
+            raise ValueError("must be two lower-case latin letters")
         return value
 
     @field_validator("csp_frame_ancestors")

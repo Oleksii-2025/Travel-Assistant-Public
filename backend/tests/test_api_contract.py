@@ -2,16 +2,23 @@
 ``miniapp/src/test/contract/api-contract.json``, holds ``schemas`` — the JSON Schema of
 every response body the Mini App reads, taken from the backend's response models
 (``model_json_schema(mode="serialization")``), plus the error format of
-``app/core/errors.py`` (no model there, so written out below); Two more examples
-(``stations.model_only``, ``connections.model_only``) are built from the response models
-themselves: forms the saved OJP answers do not contain (an unsupported leg, optional values
-both set and null), so that both states of every optional field and every leg kind reach the
-Mini App's tests. This module fails as soon as the backend's answers or models no longer
-match the file (a renamed, removed, added or retyped field, another error code or status).
-The Mini App side (``miniapp/src/api/contract.test.ts``) checks the same file against its
-API client and its test backend (``src/test/fakeBackend.ts``). A deliberate change of the
-contract is written to the file with ``UPDATE_API_CONTRACT=1`` (then both sides are run
-again):: $env:UPDATE_API_CONTRACT = '1' .\\.venv\\Scripts\\python.exe -m pytest
+``app/core/errors.py`` (no model there, so written out below); ``examples`` — real answers
+of the whole application (``create_app``: session middleware, rate limits, routers,
+services) for every endpoint the Mini App calls and for every error the Mini App tells
+apart, recorded from fakes only: the in-memory user database of ``tests/test_users.py``, the
+places catalog of the repository, the saved OJP 2.0 answers of ``tests/fixtures/ojp`` on
+``httpx.MockTransport`` and ``FakeBudget``, and for flight estimates Travelpayouts
+``month-matrix`` answers made up on ``httpx.MockTransport`` (``tests/test_flights_api.py``:
+``Provider``, ``rec``). Two more examples (``stations.model_only``,
+``connections.model_only``) are built from the response models themselves: forms the saved
+OJP answers do not contain (an unsupported leg, optional values both set and null), so that
+both states of every optional field and every leg kind reach the Mini App's tests. This
+module fails as soon as the backend's answers or models no longer match the file (a renamed,
+removed, added or retyped field, another error code or status). The Mini App side
+(``miniapp/src/api/contract.test.ts``) checks the same file against its API client and its
+test backend (``src/test/fakeBackend.ts``). A deliberate change of the contract is written
+to the file with ``UPDATE_API_CONTRACT=1`` (then both sides are run again)::
+$env:UPDATE_API_CONTRACT = '1' .\\.venv\\Scripts\\python.exe -m pytest
 tests/test_api_contract.py Remove-Item Env:UPDATE_API_CONTRACT No network, no PostgreSQL, no
 real OJP: everything runs on the fakes above.
 """
@@ -38,12 +45,15 @@ from app.core.ratelimit import RateLimits
 from app.main import create_app
 from app.modules.auth import SessionTokenService
 from app.modules.auth.schemas import SessionResponse
+from app.modules.flights.router import EstimateResponse
+from app.modules.flights.service import FlightsService
 from app.modules.places.router import PlacesResponse
 from app.modules.trains.router import ConnectionsResponse, StationsResponse
 from app.modules.users import UsersService
 from app.modules.users.router import MeResponse
 from tests.fakes import FAKE_MARKER, FAKE_SECRETS, FakeBudget
 from tests.test_auth_api import TELEGRAM_ID, USER, init_data
+from tests.test_flights_api import Provider, rec
 from tests.test_trains_api import SEARCH, MonotonicClock, Ojp, trains_service
 from tests.test_users import Clock, FakeDatabase
 
@@ -62,6 +72,9 @@ TOKEN_FORMAT: Final = re.compile(r"^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 RECORDED_HEADERS: Final = ("cache-control", "retry-after", "www-authenticate")
 # Mini App routes are all of /api/v1 except the service endpoints.
 SERVICE_ROUTES: Final = {f"{API_V1_PREFIX}/health", f"{API_V1_PREFIX}/ready"}
+# Backend routes the Mini App does not call yet, so not in the shared file (the Mini App's
+# contract test requires a call for every route of the file).
+NOT_YET_IN_MINI_APP: Final[set[tuple[str, str]]] = set()
 
 RESPONSE_MODELS: Final[dict[str, type[BaseModel]]] = {
     "SessionResponse": SessionResponse,
@@ -69,6 +82,7 @@ RESPONSE_MODELS: Final[dict[str, type[BaseModel]]] = {
     "MeResponse": MeResponse,
     "StationsResponse": StationsResponse,
     "ConnectionsResponse": ConnectionsResponse,
+    "EstimateResponse": EstimateResponse,
 }
 
 # The error format of app/core/errors.py (``error_body``) and its two additions: the
@@ -367,6 +381,7 @@ def generate_contract() -> dict[str, Any]:
     me_route = f"{API_V1_PREFIX}/me"
     stations_route = f"{API_V1_PREFIX}/trains/stations"
     connections_route = f"{API_V1_PREFIX}/trains/connections"
+    estimates_route = f"{API_V1_PREFIX}/flights/estimates"
 
     with _client(_settings(), db, trains=trains) as client:
         bearer = _bearer(db)
@@ -467,6 +482,67 @@ def generate_contract() -> dict[str, Any]:
         add("trains.switched_off", "ErrorResponse", response, method="GET",
             route=stations_route, request=request)  # fmt: skip
 
+    # Flight estimates: FLIGHTS_ENABLED on in this app only, one accepted
+    # market, made-up month-matrix answers. Today is 2027-01-15 in Zurich (NOW).
+    flights_settings = _settings(flights_enabled=True, travelpayouts_market="it")
+    provider = Provider()
+    flights = FlightsService.from_settings(
+        flights_settings, transport=httpx.MockTransport(provider)
+    )
+    assert flights is not None
+    flight_request = {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": True,
+    }
+    provider.payload = {
+        "success": True,
+        "currency": "chf",
+        "data": [
+            rec("2027-02-20", 10000, number_of_changes=None),
+            rec("2027-02-14", 59),
+            rec("2027-02-03", 72.5, number_of_changes=0),
+            rec("2027-02-14", 300, trip_class=1),  # business: left out
+            rec("2027-02-10", 0),  # out of range: left out
+        ],
+    }
+    with _client(flights_settings, db, flights=flights) as client:
+        bearer = _bearer(db)
+
+        def estimate(name: str, schema: str, **changes: Any) -> None:
+            request = flight_request | changes
+            response = client.post(estimates_route, json=request, headers=bearer)
+            add(name, schema, response, method="POST", route=estimates_route, request=request)
+
+        estimate("flights.estimates", "EstimateResponse")
+        provider.payload = {"success": True, "currency": "chf", "data": []}
+        estimate("flights.empty", "EstimateResponse")
+        estimate("flights.unsupported_cabin", "EstimateResponse", cabin="business")
+        estimate("flights.unsupported_trip_type", "EstimateResponse", one_way=False)
+        estimate("flights.validation", "ErrorResponse", selected_date="2027-01-14")
+
+        def flight_timeout(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("fake timeout", request=request)
+
+        for name, handler in (
+            ("flights.provider_busy", lambda _: httpx.Response(429, headers={"Retry-After": "30"})),
+            ("flights.provider_unavailable", lambda _: httpx.Response(500)),
+            ("flights.provider_timeout", flight_timeout),
+            ("flights.provider_error", lambda _: httpx.Response(200, content=b"{not json")),
+        ):
+            provider.handler = handler
+            estimate(name, "ErrorResponse")
+        provider.handler = None
+    assert not provider.requests[0].url.params.get("trip_duration")
+
+    # The project's default: flight estimates switched off (FLIGHTS_ENABLED=false).
+    with _client(_settings(), db) as client:
+        response = client.post(estimates_route, json=flight_request, headers=_bearer(db))
+        add("flights.switched_off", "ErrorResponse", response, method="POST",
+            route=estimates_route, request=flight_request)  # fmt: skip
+
     # The per-user limit of the private API (one request a minute here; a fixed clock).
     limited = _settings(rate_limit_api_per_minute=1)
     rate_limits = RateLimits.from_settings(limited, clock=lambda: 1000.0)
@@ -558,7 +634,9 @@ def test_every_mini_app_route_has_a_success_example(committed: dict[str, Any]) -
         for method in operations
     }
     covered = {(e["method"], e["route"]) for e in committed["examples"] if e["status"] == 200}
-    assert routes == covered
+    assert NOT_YET_IN_MINI_APP <= routes  # an entry for a removed route is stale
+    assert not NOT_YET_IN_MINI_APP & covered  # once in the file, remove it from the set
+    assert routes - NOT_YET_IN_MINI_APP == covered
 
 
 # --- the examples follow the schemas --------------------------------------------------------
@@ -620,6 +698,12 @@ EXPECTED_ERRORS: Final[dict[str, tuple[int, str, bool, str | None]]] = {
     "stations.provider_error": (502, "provider_error", False, None),
     "stations.provider_busy": (503, "provider_busy", True, "17"),
     "trains.switched_off": (503, "service_unavailable", False, None),
+    "flights.validation": (422, "validation_error", False, None),
+    "flights.provider_busy": (503, "provider_busy", True, "30"),
+    "flights.provider_unavailable": (503, "provider_unavailable", True, None),
+    "flights.provider_timeout": (504, "provider_timeout", True, None),
+    "flights.provider_error": (502, "provider_error", False, None),
+    "flights.switched_off": (503, "service_unavailable", False, None),
 }
 
 

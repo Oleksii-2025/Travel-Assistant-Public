@@ -841,6 +841,100 @@
       "title": "ConnectionsResponse",
       "type": "object"
     },
+    "EstimateResponse": {
+      "$defs": {
+        "DayEstimateItem": {
+          "properties": {
+            "depart_date": {
+              "format": "date",
+              "title": "Depart Date",
+              "type": "string"
+            },
+            "amount": {
+              "title": "Amount",
+              "type": "string"
+            },
+            "number_of_changes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Number Of Changes"
+            }
+          },
+          "required": [
+            "depart_date",
+            "amount",
+            "number_of_changes"
+          ],
+          "title": "DayEstimateItem",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "price_kind": {
+          "const": "cached_estimate",
+          "title": "Price Kind",
+          "type": "string"
+        },
+        "currency": {
+          "const": "CHF",
+          "title": "Currency",
+          "type": "string"
+        },
+        "selected_date": {
+          "format": "date",
+          "title": "Selected Date",
+          "type": "string"
+        },
+        "unsupported_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "unsupported_cabin",
+                "unsupported_trip_type"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unsupported Reason"
+        },
+        "selected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DayEstimateItem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "other_dates": {
+          "items": {
+            "$ref": "#/$defs/DayEstimateItem"
+          },
+          "title": "Other Dates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "price_kind",
+        "currency",
+        "selected_date",
+        "unsupported_reason",
+        "selected",
+        "other_dates"
+      ],
+      "title": "EstimateResponse",
+      "type": "object"
+    },
     "ErrorResponse": {
       "title": "ErrorResponse",
       "type": "object",
@@ -1977,6 +2071,279 @@
       "route": "/api/v1/trains/stations",
       "request": {
         "q": "Bern"
+      },
+      "status": 503,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "service_unavailable",
+          "message_key": "errors.service_unavailable",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "flights.estimates",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": true
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "EstimateResponse",
+      "body": {
+        "price_kind": "cached_estimate",
+        "currency": "CHF",
+        "selected_date": "2027-02-14",
+        "unsupported_reason": null,
+        "selected": {
+          "depart_date": "2027-02-14",
+          "amount": "59",
+          "number_of_changes": 1
+        },
+        "other_dates": [
+          {
+            "depart_date": "2027-02-03",
+            "amount": "72.5",
+            "number_of_changes": 0
+          },
+          {
+            "depart_date": "2027-02-20",
+            "amount": "10000",
+            "number_of_changes": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "flights.empty",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": true
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "EstimateResponse",
+      "body": {
+        "price_kind": "cached_estimate",
+        "currency": "CHF",
+        "selected_date": "2027-02-14",
+        "unsupported_reason": null,
+        "selected": null,
+        "other_dates": []
+      }
+    },
+    {
+      "name": "flights.unsupported_cabin",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "business",
+        "one_way": true
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "EstimateResponse",
+      "body": {
+        "price_kind": "cached_estimate",
+        "currency": "CHF",
+        "selected_date": "2027-02-14",
+        "unsupported_reason": "unsupported_cabin",
+        "selected": null,
+        "other_dates": []
+      }
+    },
+    {
+      "name": "flights.unsupported_trip_type",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": false
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "EstimateResponse",
+      "body": {
+        "price_kind": "cached_estimate",
+        "currency": "CHF",
+        "selected_date": "2027-02-14",
+        "unsupported_reason": "unsupported_trip_type",
+        "selected": null,
+        "other_dates": []
+      }
+    },
+    {
+      "name": "flights.validation",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-01-14",
+        "cabin": "economy",
+        "one_way": true
+      },
+      "status": 422,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "validation_error",
+          "message_key": "errors.validation_error",
+          "retryable": false,
+          "fields": [
+            "body.selected_date"
+          ]
+        }
+      }
+    },
+    {
+      "name": "flights.provider_busy",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": true
+      },
+      "status": 503,
+      "headers": {
+        "cache-control": "no-store",
+        "retry-after": "30"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "provider_busy",
+          "message_key": "errors.provider_busy",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "name": "flights.provider_unavailable",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": true
+      },
+      "status": 503,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "provider_unavailable",
+          "message_key": "errors.provider_unavailable",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "name": "flights.provider_timeout",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": true
+      },
+      "status": 504,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "provider_timeout",
+          "message_key": "errors.provider_timeout",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "name": "flights.provider_error",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": true
+      },
+      "status": 502,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "provider_error",
+          "message_key": "errors.provider_error",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "flights.switched_off",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": true
       },
       "status": 503,
       "headers": {

@@ -9,6 +9,7 @@ over the in-memory database of ``tests/test_users.py``. No network, no PostgreSQ
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections.abc import Callable, Iterator
@@ -574,8 +575,31 @@ def test_no_price_seat_or_booking_field_exists(client: TestClient, db: FakeDatab
 
     names = keys(stations) | keys(connections)
     assert not [name for name in names if FORBIDDEN_FIELDS.search(name)]
-    schema = client.app.openapi()["components"]["schemas"]  # type: ignore[attr-defined]
-    assert not [name for name in keys(schema) if FORBIDDEN_FIELDS.search(name)]
+    schemas = client.app.openapi()["components"]["schemas"]  # type: ignore[attr-defined]
+    # Every schema of the train answers (other modules, e.g. flight estimates, have their own
+    # fields and their own tests).
+    train_schemas = _referenced(schemas, ["StationsResponse", "ConnectionsResponse"])
+    assert {
+        "StationsResponse",
+        "ConnectionsResponse",
+        "ConnectionItem",
+        "TimedLegItem",
+    } <= train_schemas
+    found = keys([schemas[name] for name in sorted(train_schemas)])
+    assert not [name for name in found if FORBIDDEN_FIELDS.search(name)]
+
+
+def _referenced(schemas: dict[str, Any], roots: list[str]) -> set[str]:
+    """The named schemas reachable from ``roots`` through ``$ref``."""
+    seen: set[str] = set()
+    pending = list(roots)
+    while pending:
+        name = pending.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        pending += re.findall(r'"#/components/schemas/([^"]+)"', json.dumps(schemas[name]))
+    return seen
 
 
 def test_the_request_sent_to_ojp(client: TestClient, db: FakeDatabase, ojp: Ojp) -> None:

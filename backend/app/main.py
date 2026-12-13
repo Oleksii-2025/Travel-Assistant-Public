@@ -23,6 +23,8 @@ from app.core.security_headers import install_security_headers
 from app.db.session import Database, DatabaseProbe
 from app.modules.auth.middleware import SessionAuthMiddleware
 from app.modules.auth.router import UserLookup, miniapp_auth_from_settings
+from app.modules.flights.router import router as flights_router
+from app.modules.flights.service import FlightsService
 from app.modules.outbound.links import OutboundLinkBuilder
 from app.modules.outbound.router import router as outbound_router
 from app.modules.outbound.signing import outbound_signer_from_settings
@@ -43,30 +45,28 @@ def create_app(
     places: PlacesService | None = None,
     rate_limits: RateLimits | None = None,
     trains: TrainsService | None = None,
+    flights: FlightsService | None = None,
 ) -> FastAPI:
-    """Build the app.
-
-    ``database`` lets tests inject a fake. Otherwise an engine is created when
-    ``DATABASE_URL`` is set; creating it opens no connection, so the app also
-    starts while PostgreSQL is down (``/ready`` then answers 503).
-
-    ``users`` (user lookup for Mini App auth) and ``clock`` (Unix time) let tests inject
-    fakes. By default users come from ``UsersService`` over the real database; without
-    one, and without Mini App auth settings, the app still starts and
-    ``POST /api/v1/auth/telegram`` answers 503.
-
-    ``places`` lets tests inject a service; by default the local catalog is loaded once
-    here (``PLACES_CATALOG_PATH``). If it is missing or invalid the app still starts and
-    ``GET /api/v1/places`` answers 503.
-
-    ``trains`` lets tests inject a service (its OJP client on a mock transport). By
-    default it comes from ``TrainsService.from_settings`` — the only factory, with the
-    shared PostgreSQL request budget and this process's cache; without trains settings or
-    a database the app still starts and ``/api/v1/trains/*`` answer 503. With
-    ``TRAINS_ENABLED`` off (the default) no service is built and the endpoints answer 503
-    even if one is injected. A service built here is closed on shutdown; an injected one
-    belongs to the caller.
-    """
+    """Build the app. ``database`` lets tests inject a fake. Otherwise an engine is created when
+    ``DATABASE_URL`` is set; creating it opens no connection, so the app also starts while
+    PostgreSQL is down (``/ready`` then answers 503). ``users`` (user lookup for Mini App
+    auth) and ``clock`` (Unix time) let tests inject fakes. By default users come from
+    ``UsersService`` over the real database; without one, and without Mini App auth
+    settings, the app still starts and ``POST /api/v1/auth/telegram`` answers 503.
+    ``places`` lets tests inject a service; by default the local catalog is loaded once here
+    (``PLACES_CATALOG_PATH``). If it is missing or invalid the app still starts and ``GET
+    /api/v1/places`` answers 503. ``trains`` lets tests inject a service (its OJP client on
+    a mock transport). By default it comes from ``TrainsService.from_settings`` — the only
+    factory, with the shared PostgreSQL request budget and this process's cache; without
+    trains settings or a database the app still starts and ``/api/v1/trains/*`` answer 503.
+    With ``TRAINS_ENABLED`` off (the default) no service is built and the endpoints answer
+    503 even if one is injected. A service built here is closed on shutdown; an injected one
+    belongs to the caller. ``flights`` lets tests inject a service (its Travelpayouts client
+    on a mock transport). By default it comes from ``FlightsService.from_settings`` — the
+    only factory of the client — and only while ``FLIGHTS_ENABLED`` is on (off by default:
+    no service, no client, ``POST /api/v1/flights/estimates`` answers 503, even if one is
+    injected). A service built here is closed on shutdown; an injected one belongs to the
+    caller."""
     if settings is None:
         settings = get_settings()
     configure_logging(settings.log_level, settings.secret_values())
@@ -84,6 +84,11 @@ def create_app(
     if trains is None and settings.trains_enabled and isinstance(database, Database):
         owned_trains = TrainsService.from_settings(settings, database)
         trains = owned_trains
+    owned_flights: FlightsService | None = None
+    # FLIGHTS_ENABLED off (the default): no service at all, so nothing can reach Travelpayouts.
+    if flights is None and settings.flights_enabled:
+        owned_flights = FlightsService.from_settings(settings)
+        flights = owned_flights
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -94,8 +99,12 @@ def create_app(
                 if owned_trains is not None:
                     await owned_trains.aclose()
             finally:
-                if owned_database is not None:
-                    owned_database.dispose()
+                try:
+                    if owned_flights is not None:
+                        await owned_flights.aclose()
+                finally:
+                    if owned_database is not None:
+                        owned_database.dispose()
 
     # Interactive docs are useful locally but are not exposed in production.
     docs_enabled = not settings.is_production
@@ -114,6 +123,7 @@ def create_app(
     app.state.clock = clock if clock is not None else time.time
     app.state.places = places
     app.state.trains = trains
+    app.state.flights = flights
     # Shared signed redirect GET /out: needs only OUTBOUND_SIGNING_KEY; without
     # it the app still starts and /out answers 503. Links need MINIAPP_URL as well.
     app.state.outbound_signer = outbound_signer_from_settings(settings)
@@ -148,5 +158,6 @@ def create_app(
     app.state.miniapp = site
 
     install_no_store(app, f"{API_V1_PREFIX}{trains_router.prefix}")
+    install_no_store(app, f"{API_V1_PREFIX}{flights_router.prefix}")
     install_security_headers(app, settings)
     return app
