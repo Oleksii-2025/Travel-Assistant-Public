@@ -33,7 +33,9 @@ unambiguous date of the requested month, each with its own date, sorted by date 
 **Counts.** For a supported mode: What an estimate is not: ``amount`` is the provider's
 number as sent (``Decimal``, CHF), a cached estimate (``price_kind = "cached_estimate"``),
 never multiplied or converted. A cached observation, not a confirmed current offer, and it
-says nothing about availability. No extra request is ever made for a neighbouring month.
+says nothing about availability. Whether an amount leaves the service at all is decided by
+``FlightsService.estimate`` (FLIGHT_AMOUNTS_POLICY). No extra request is ever made for a
+neighbouring month.
 """
 
 from __future__ import annotations
@@ -73,7 +75,8 @@ def in_date_window(day: date, today: date) -> bool:
 @dataclass(frozen=True, slots=True)
 class DayEstimate:
     depart_date: date
-    amount: Decimal
+    # As sent by the provider: never multiplied, rounded or converted.
+    amount: Decimal | None
     number_of_changes: int | None  # as sent; None when the answer did not give it
 
 

@@ -26,7 +26,7 @@ function changes(count: number | null, t: Translate, language: Language): string
  */
 function Day({ day, language }: { day: DayEstimate; language: Language }) {
   const { t } = useI18n();
-  const amount = formatChf(day.amount, language);
+  const amount = day.amount === null ? null : formatChf(day.amount, language);
   return (
     <li className="flight-estimate">
       <div className="flight-estimate__summary">
@@ -58,6 +58,9 @@ export function FlightEstimateList({ result }: { result: FlightEstimates }) {
   const othersId = useId();
   const others = byDate(result.other_dates);
   const empty = result.selected === null && others.length === 0;
+  const days = result.selected === null ? others : [result.selected, ...others];
+  const anyAmount = days.some((day) => day.amount !== null);
+  const allHidden = days.length > 0 && !anyAmount;
   return (
     <section className="card flight-estimates" aria-labelledby={titleId}>
       <h2 id={titleId} className="card__title">
@@ -71,8 +74,13 @@ export function FlightEstimateList({ result }: { result: FlightEstimates }) {
       ) : (
         <>
           <div className="flight-estimates__notice" role="note">
-            <p>{t("flights.notice")}</p>
-            <p>{t("flights.passengers_note")}</p>
+            {anyAmount ? (
+              <>
+                <p>{t("flights.notice")}</p>
+                <p>{t("flights.passengers_note")}</p>
+              </>
+            ) : null}
+            {allHidden ? <p>{t("flights.amounts_hidden")}</p> : null}
           </div>
           <section className="flight-estimates__group" aria-labelledby={selectedId}>
             <h3 id={selectedId} className="flight-estimates__heading">
@@ -91,7 +99,10 @@ export function FlightEstimateList({ result }: { result: FlightEstimates }) {
               <h3 id={othersId} className="flight-estimates__heading">
                 {t("flights.other_dates.title")}
               </h3>
-              <p className="field-note">{t("flights.other_dates.note")}</p>
+              {/* "Each amount applies only to its date": only next to amounts. */}
+              {others.some((day) => day.amount !== null) ? (
+                <p className="field-note">{t("flights.other_dates.note")}</p>
+              ) : null}
               <ul className="flight-estimate-list">
                 {others.map((day) => (
                   <Day key={day.depart_date} day={day} language={language} />

@@ -216,7 +216,12 @@ export interface FlightEstimatesRequest {
 export interface DayEstimate {
   /** YYYY-MM-DD. */
   depart_date: string;
-  amount: string;
+  /** Decimal string in CHF, 0 < amount <= 10000, exactly as sent (never a float): a cached
+   * observation, not a confirmed current offer (one adult, economy, one way; usually with
+   * taxes and mandatory fees, baggage and seller extras possibly not included). `null`:
+   * the backend hides amounts by the project's policy (FLIGHT_AMOUNTS_POLICY)
+   * — not "no offer", not "unknown price", not zero. */
+  amount: string | null;
   /** Null when the source did not say. */
   number_of_changes: number | null;
 }

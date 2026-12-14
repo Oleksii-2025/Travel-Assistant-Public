@@ -84,7 +84,7 @@ def service_for(handler: Any) -> FlightsService:
 def fetch(payload: object) -> MonthMatrixResult:
     async def main() -> MonthMatrixResult:
         async with service_for(lambda request: httpx.Response(200, json=payload)) as service:
-            return await service.month_matrix(QUERY)
+            return await service._month_matrix(QUERY)
 
     return asyncio.run(main())
 
@@ -92,7 +92,7 @@ def fetch(payload: object) -> MonthMatrixResult:
 def fetch_with(handler: Any) -> MonthMatrixResult:
     async def main() -> MonthMatrixResult:
         async with service_for(handler) as service:
-            return await service.month_matrix(QUERY)
+            return await service._month_matrix(QUERY)
 
     return asyncio.run(main())
 

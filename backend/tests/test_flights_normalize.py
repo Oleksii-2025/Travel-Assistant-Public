@@ -17,7 +17,7 @@ from typing import Any
 import httpx
 import pytest
 
-from app.core.config import load_settings
+from app.core.config import FLIGHT_AMOUNTS_HIDDEN, FLIGHT_AMOUNTS_T1T2_V1, load_settings
 from app.core.errors import ProviderBadResponse, ProviderUnavailable
 from app.modules.flights import normalize as normalize_module
 from app.modules.flights.client import MonthMatrixResult as ClientResult
@@ -797,19 +797,21 @@ def test_the_result_type_is_still_importable_from_the_client() -> None:
 # --- FlightsService.estimate ----------------------------------------------------------
 
 
-def service_with(handler: Any) -> FlightsService:
+def service_with(handler: Any, policy: str = FLIGHT_AMOUNTS_T1T2_V1) -> FlightsService:
+    # Amounts kept ("t1t2-v1") unless a test asks for another FLIGHT_AMOUNTS_POLICY.
     settings = load_settings(
         _env_file=None,
         app_env="test",
         travelpayouts_api_token=TOKEN,
         travelpayouts_market="it",
+        flight_amounts_policy=policy,
     )
     service = FlightsService.from_settings(settings, transport=httpx.MockTransport(handler))
     assert service is not None
     return service
 
 
-def estimate_with(handler: Any, **kw: Any) -> FlightEstimate:
+def estimate_with(handler: Any, policy: str = FLIGHT_AMOUNTS_T1T2_V1, **kw: Any) -> FlightEstimate:
     args: dict[str, Any] = {
         "origin": "ZRH",
         "destination": "PAR",
@@ -821,7 +823,7 @@ def estimate_with(handler: Any, **kw: Any) -> FlightEstimate:
     }
 
     async def main() -> FlightEstimate:
-        async with service_with(handler) as service:
+        async with service_with(handler, policy) as service:
             return await service.estimate(**args)
 
     return asyncio.run(main())
@@ -914,6 +916,22 @@ def test_service_applies_the_gate_rule_like_the_pure_function() -> None:
     assert estimate == norm(result(*GATE_MIX))
     assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
     assert [d.depart_date.day for d in estimate.other_dates] == [18]
+    assert estimate.counts.missing_gate_records == 4
+
+
+def test_hidden_amounts_keep_the_gate_rule() -> None:
+    # FLIGHT_AMOUNTS_POLICY changes only the amounts: the same records are
+    # left out, the same days kept, the same counts.
+    handler, seen = recorder({"success": True, "data": GATE_MIX, "currency": "chf"})
+    estimate = estimate_with(handler, FLIGHT_AMOUNTS_HIDDEN)
+    expected = norm(result(*GATE_MIX))
+    assert len(seen) == 1
+    assert estimate.selected == DayEstimate(DAY, None, 0)
+    assert [(d.depart_date, d.number_of_changes) for d in estimate.other_dates] == [
+        (d.depart_date, d.number_of_changes) for d in expected.other_dates
+    ]
+    assert all(d.amount is None for d in estimate.other_dates)
+    assert estimate.counts == expected.counts
     assert estimate.counts.missing_gate_records == 4
 
 

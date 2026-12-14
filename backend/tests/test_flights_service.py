@@ -169,7 +169,7 @@ def test_market_reaches_the_client_unchanged(market: str) -> None:
 
     async def main() -> None:
         async with service:
-            result = await service.month_matrix(QUERY)
+            result = await service._month_matrix(QUERY)
             assert result.market == market
 
     asyncio.run(main())
@@ -184,7 +184,7 @@ def test_token_reaches_the_client_only_in_the_header(caplog: pytest.LogCaptureFi
 
     async def main() -> None:
         async with service:
-            await service.month_matrix(QUERY)
+            await service._month_matrix(QUERY)
 
     asyncio.run(main())
     assert seen[0].headers["X-Access-Token"] == TOKEN
@@ -204,7 +204,7 @@ def test_one_request_per_call_no_retry() -> None:
 
     async def main() -> None:
         async with service:
-            await service.month_matrix(QUERY)
+            await service._month_matrix(QUERY)
 
     with pytest.raises(Exception, match="ProviderUnavailable"):
         asyncio.run(main())

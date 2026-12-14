@@ -483,8 +483,11 @@ def generate_contract() -> dict[str, Any]:
             route=stations_route, request=request)  # fmt: skip
 
     # Flight estimates: FLIGHTS_ENABLED on in this app only, one accepted
-    # market, made-up month-matrix answers. Today is 2027-01-15 in Zurich (NOW).
-    flights_settings = _settings(flights_enabled=True, travelpayouts_market="it")
+    # market, made-up month-matrix answers. Today is 2027-01-15 in Zurich (NOW). Amounts
+    # kept here (FLIGHT_AMOUNTS_POLICY=t1t2-v1), hidden in the next block.
+    flights_settings = _settings(
+        flights_enabled=True, travelpayouts_market="it", flight_amounts_policy="t1t2-v1"
+    )
     provider = Provider()
     flights = FlightsService.from_settings(
         flights_settings, transport=httpx.MockTransport(provider)
@@ -536,6 +539,24 @@ def generate_contract() -> dict[str, Any]:
             estimate(name, "ErrorResponse")
         provider.handler = None
     assert not provider.requests[0].url.params.get("trip_duration")
+
+    # The project's default amounts policy (FLIGHT_AMOUNTS_POLICY unset = hidden):
+    # the same search and answer shape, every amount null.
+    hidden_settings = _settings(flights_enabled=True, travelpayouts_market="it")
+    hidden_provider = Provider()
+    hidden_flights = FlightsService.from_settings(
+        hidden_settings, transport=httpx.MockTransport(hidden_provider)
+    )
+    assert hidden_flights is not None and not hidden_flights.amounts_shown
+    hidden_provider.payload = {
+        "success": True,
+        "currency": "chf",
+        "data": [rec("2027-02-14", 59), rec("2027-02-03", 72.5, number_of_changes=0)],
+    }
+    with _client(hidden_settings, db, flights=hidden_flights) as client:
+        response = client.post(estimates_route, json=flight_request, headers=_bearer(db))
+        add("flights.amounts_hidden", "EstimateResponse", response, method="POST",
+            route=estimates_route, request=flight_request)  # fmt: skip
 
     # The project's default: flight estimates switched off (FLIGHTS_ENABLED=false).
     with _client(_settings(), db) as client:

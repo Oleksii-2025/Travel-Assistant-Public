@@ -11,8 +11,10 @@ PostgreSQL.
 from __future__ import annotations
 
 import ast
+import asyncio
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -23,7 +25,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import PUBLIC_API_V1_ROUTES
-from app.core.config import Settings, load_settings
+from app.core.config import FLIGHT_AMOUNTS_T1T2_V1, Settings, load_settings
 from app.core.errors import PROVIDER_ERROR_RESPONSES, UNLISTED_PROVIDER_ERROR_RESPONSE
 from app.main import create_app
 from app.modules.auth import SessionTokenService
@@ -120,6 +122,7 @@ def settings_with(**changes: Any) -> Settings:
         "travelpayouts_marker": FAKE_MARKER,
         "travelpayouts_market": MARKET,
         "flights_enabled": True,
+        "flight_amounts_policy": FLIGHT_AMOUNTS_T1T2_V1,
         **FAKE_SECRETS,
     }
     values.update(changes)
@@ -684,7 +687,12 @@ def _attribute_uses(path: Path, name: str) -> list[int]:
     ]
 
 
-def test_only_the_service_and_client_use_month_matrix() -> None:
+@pytest.mark.parametrize("name", ["month_matrix", "_month_matrix"])
+def test_only_the_service_and_client_use_month_matrix(name: str) -> None:
+    """The raw ``month_matrix`` result (with value, gate, found_at, actual, ...) is used
+    only by the flights service and client; every other module of ``app/`` — the router
+    included — goes through ``FlightsService.estimate``. The service's own method is
+    private (``_month_matrix``) and is checked by name too."""
     allowed = {
         APP_DIR / "modules" / "flights" / "service.py",
         APP_DIR / "modules" / "flights" / "client.py",
@@ -692,9 +700,18 @@ def test_only_the_service_and_client_use_month_matrix() -> None:
     found = {
         str(path.relative_to(APP_DIR)): lines
         for path in APP_DIR.rglob("*.py")
-        if path not in allowed and (lines := _attribute_uses(path, "month_matrix"))
+        if path not in allowed and (lines := _attribute_uses(path, name))
     }
     assert found == {}, "use FlightsService.estimate, never month_matrix, outside the service"
+
+
+def test_the_service_offers_no_raw_answer_publicly() -> None:
+    """The public surface of FlightsService is exactly this; a raw
+    month-matrix answer (with amounts) is reachable only through a private name."""
+    public = {name for name in vars(FlightsService) if not name.startswith("_")}
+    assert public == {"from_settings", "amounts_shown", "market", "aclose", "estimate"}
+    assert not hasattr(FlightsService, "month_matrix")
+    assert callable(FlightsService._month_matrix)
 
 
 def test_the_router_imports_no_low_level_flights_module() -> None:
@@ -711,3 +728,227 @@ def test_the_checker_finds_a_bypass(tmp_path: Path) -> None:
     assert _attribute_uses(sample, "month_matrix") == [2]
     sample.write_text("async def f(s):\n    return await s.estimate()\n", "utf-8")
     assert _attribute_uses(sample, "month_matrix") == []
+
+
+# --- FLIGHT_AMOUNTS_POLICY ------------------------------------------------
+# Separate from FLIGHTS_ENABLED: the search keeps working, only the amounts are hidden.
+# Distinct amounts, so that a leak would show up in the text of an answer.
+HIDDEN_DATA = [rec("2027-01-14", 4321.5), rec("2027-01-20", 987, number_of_changes=0)]
+HIDDEN_AMOUNT_TEXTS = ("4321.5", "987")
+
+
+def _policy_settings(**changes: Any) -> Settings:
+    return settings_with(**({"flight_amounts_policy": None} | changes))  # None: the default
+
+
+def _walk(value: object) -> Iterator[object]:
+    """Every value inside a result of the service (dataclasses, tuples)."""
+    yield value
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _walk(item)
+    elif hasattr(value, "__dataclass_fields__"):
+        for name in value.__dataclass_fields__:  # type: ignore[union-attr]
+            yield from _walk(getattr(value, name))
+
+
+def _estimate(service: FlightsService, **changes: Any) -> Any:
+    args: dict[str, Any] = {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": date(2027, 1, 14),
+        "cabin": "economy",
+        "one_way": True,
+        "today": TODAY,
+        **changes,
+    }
+
+    async def main() -> Any:
+        async with service:
+            return await service.estimate(**args)
+
+    return asyncio.run(main())
+
+
+def test_the_amounts_policy_is_hidden_by_default() -> None:
+    assert load_settings(_env_file=None).flight_amounts_policy == "hidden"
+    assert _policy_settings().flight_amounts_policy == "hidden"
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "hidden", "true", "True", "1", "yes", "on", "shown", "T1T2-V1", " t1t2-v1",
+     "t1t2-v1 ", "t1t2_v1", "t1t2-v2", "t1t2", "t1t2-v1\n"],
+)  # fmt: skip
+def test_any_other_value_of_the_policy_means_hidden(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("FLIGHT_AMOUNTS_POLICY", value)
+    assert load_settings(_env_file=None).flight_amounts_policy == "hidden"
+    assert _policy_settings(flight_amounts_policy=value).flight_amounts_policy == "hidden"
+
+
+@pytest.mark.parametrize("value", [True, 1, None, ["t1t2-v1"]])
+def test_a_value_of_another_type_means_hidden(value: object) -> None:
+    built = load_settings(_env_file=None, flight_amounts_policy=value)
+    assert built.flight_amounts_policy == "hidden"
+
+
+def test_only_the_exact_value_keeps_the_amounts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FLIGHT_AMOUNTS_POLICY", "t1t2-v1")
+    assert load_settings(_env_file=None).flight_amounts_policy == "t1t2-v1"
+
+
+def test_the_env_example_keeps_the_policy_hidden() -> None:
+    example = (APP_DIR.parents[1] / ".env.example").read_text(encoding="utf-8")
+    assert "# FLIGHT_AMOUNTS_POLICY=hidden\n" in example
+    assert "\nFLIGHT_AMOUNTS_POLICY=" not in example  # never set in the template
+
+
+def test_the_service_hides_every_amount_when_called_directly(provider: Provider) -> None:
+    """No router: a direct call of FlightsService.estimate (any future consumer)."""
+    provider.payload = {"success": True, "currency": "chf", "data": HIDDEN_DATA}
+    estimate = _estimate(service_for(_policy_settings(), provider))
+    assert len(provider.requests) == 1  # the search itself still runs
+    assert estimate.selected is not None
+    assert estimate.selected.depart_date == date(2027, 1, 14)
+    assert estimate.selected.amount is None
+    assert [(d.depart_date, d.amount, d.number_of_changes) for d in estimate.other_dates] == [
+        (date(2027, 1, 20), None, 0)
+    ]
+    assert not any(isinstance(item, (Decimal, float)) for item in _walk(estimate))
+    assert estimate.counts.accepted_records == 2
+    assert estimate.price_kind == "cached_estimate" and estimate.currency == "CHF"
+
+
+def test_the_service_keeps_the_amounts_only_with_the_exact_value(provider: Provider) -> None:
+    provider.payload = {"success": True, "currency": "chf", "data": HIDDEN_DATA}
+    hidden = _estimate(service_for(_policy_settings(), provider))
+    shown = _estimate(service_for(settings_with(), provider))  # t1t2-v1
+    assert shown.selected.amount == Decimal("4321.5")
+    assert [d.amount for d in shown.other_dates] == [Decimal(987)]
+    # Everything but the amounts is the same.
+    assert hidden.counts == shown.counts
+    assert hidden.selected_date == shown.selected_date
+    assert [d.depart_date for d in hidden.other_dates] == [d.depart_date for d in shown.other_dates]
+
+
+def test_a_service_built_without_a_policy_hides_the_amounts(provider: Provider) -> None:
+    provider.payload = {"success": True, "currency": "chf", "data": HIDDEN_DATA}
+    built = service_for(settings_with(), provider)
+    bare = FlightsService(built._client)  # no amounts_policy given
+    assert bare.amounts_shown is False
+    estimate = _estimate(bare)
+    assert estimate.selected.amount is None
+    assert all(d.amount is None for d in estimate.other_dates)
+
+
+@pytest.mark.parametrize("shown", [1, "true", "t1t2-v1", None])
+def test_apply_amounts_policy_keeps_amounts_only_for_true(provider: Provider, shown: Any) -> None:
+    provider.payload = {"success": True, "currency": "chf", "data": HIDDEN_DATA}
+    estimate = _estimate(service_for(settings_with(), provider))
+    hidden = flights_service_module.apply_amounts_policy(estimate, shown=shown)
+    assert hidden.selected.amount is None
+    assert flights_service_module.apply_amounts_policy(estimate, shown=True) is estimate
+
+
+@pytest.mark.parametrize("changes", [{"cabin": "business"}, {"one_way": False}])
+def test_unsupported_modes_are_unchanged_with_hidden_amounts(
+    provider: Provider, changes: dict[str, Any]
+) -> None:
+    estimate = _estimate(service_for(_policy_settings(), provider), **changes)
+    assert estimate.unsupported_reason is not None
+    assert estimate.selected is None and estimate.other_dates == ()
+    assert provider.requests == []
+
+
+def _hidden_client(users: UsersService, provider: Provider) -> TestClient:
+    settings = _policy_settings()
+    app = build(settings, users, flights=service_for(settings, provider))
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_the_api_answers_null_amounts_by_default(
+    users: UsersService, db: FakeDatabase, provider: Provider
+) -> None:
+    provider.payload = {"success": True, "currency": "chf", "data": HIDDEN_DATA}
+    with _hidden_client(users, provider) as client:
+        response = post(client, db)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {
+        "price_kind": "cached_estimate",
+        "currency": "CHF",
+        "selected_date": "2027-01-14",
+        "unsupported_reason": None,
+        "selected": {"depart_date": "2027-01-14", "amount": None, "number_of_changes": 1},
+        "other_dates": [{"depart_date": "2027-01-20", "amount": None, "number_of_changes": 0}],
+    }
+    # JSON null, never removed, "", 0 or another stand-in; no amount in the text at all.
+    assert '"amount":null' in response.text.replace(" ", "")
+    for text in HIDDEN_AMOUNT_TEXTS:
+        assert text not in response.text
+    assert keys(response.json()) & FORBIDDEN == set()
+
+
+def test_the_api_keeps_the_answer_shape_without_estimates(
+    users: UsersService, db: FakeDatabase, provider: Provider
+) -> None:
+    provider.payload = {"success": True, "currency": "chf", "data": []}
+    with _hidden_client(users, provider) as client:
+        empty = post(client, db)
+        unsupported = post(client, db, cabin="business")
+    assert empty.status_code == 200
+    assert empty.json()["selected"] is None and empty.json()["other_dates"] == []
+    assert unsupported.status_code == 200
+    assert unsupported.json()["unsupported_reason"] == "unsupported_cabin"
+    assert unsupported.json()["selected"] is None and unsupported.json()["other_dates"] == []
+
+
+def test_the_policy_does_not_switch_the_search_on(users: UsersService, db: FakeDatabase) -> None:
+    """FLIGHTS_ENABLED still decides alone whether there is a search at all."""
+    for policy in (FLIGHT_AMOUNTS_T1T2_V1, None):
+        settings = settings_with(flights_enabled=False, flight_amounts_policy=policy)
+        app = build(settings, users)
+        assert app.state.flights is None
+        with TestClient(app, raise_server_exceptions=False) as client:
+            response = client.post(URL, json=BODY, headers=auth(db))
+        assert response.status_code == 503
+        assert error(response)["code"] == "service_unavailable"
+
+
+def test_the_app_builds_the_service_with_the_configured_policy(users: UsersService) -> None:
+    assert build(_policy_settings(), users).state.flights.amounts_shown is False
+    assert build(settings_with(), users).state.flights.amounts_shown is True
+
+
+def test_every_return_of_estimate_goes_through_the_policy() -> None:
+    """The one control point: each ``return`` of ``FlightsService.estimate`` is
+    ``self._with_policy(...)``, and only the service runs the normalization in ``app/``."""
+    tree = ast.parse((APP_DIR / "modules" / "flights" / "service.py").read_text("utf-8"))
+    service = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef) and node.name == "FlightsService"
+    )
+    estimate = next(
+        node
+        for node in service.body
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "estimate"
+    )
+    returns = [node for node in ast.walk(estimate) if isinstance(node, ast.Return)]
+    assert returns
+    for node in returns:
+        call = node.value
+        assert isinstance(call, ast.Call)
+        assert isinstance(call.func, ast.Attribute) and call.func.attr == "_with_policy"
+    allowed = {
+        APP_DIR / "modules" / "flights" / "service.py",
+        APP_DIR / "modules" / "flights" / "normalize.py",
+    }
+    found = {
+        str(path.relative_to(APP_DIR)): lines
+        for path in APP_DIR.rglob("*.py")
+        if path not in allowed and (lines := _attribute_uses(path, "normalize_month_matrix"))
+    }
+    assert found == {}

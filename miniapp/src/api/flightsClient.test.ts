@@ -172,6 +172,22 @@ describe("answers", () => {
     expect(result.other_dates.map((day) => day.amount)).toEqual(["72.5", "10000"]);
   });
 
+  it("hidden amounts (amount: null) are accepted as null, the rest as received", async () => {
+    const hidden = {
+      selected: { ...FLIGHT_DAY, amount: null },
+      other_dates: FLIGHT_OTHER_DAYS.map((day) => ({ ...day, amount: null })),
+    };
+    const { api } = client(() => flightEstimates(hidden));
+
+    const result = await api.getFlightEstimates(FLIGHT_REQUEST);
+
+    expect(result).toEqual(flightEstimatesResult(hidden));
+    expect(result.selected?.amount).toBeNull();
+    expect(result.other_dates.map((day) => [day.depart_date, day.amount, day.number_of_changes])).toEqual(
+      FLIGHT_OTHER_DAYS.map((day) => [day.depart_date, null, day.number_of_changes]),
+    );
+  });
+
   it("an empty answer is accepted (no matching cached figures)", async () => {
     const { api } = client(() => flightEstimates({ selected: null, other_dates: [] }));
 
@@ -258,6 +274,13 @@ describe("answers of another shape are refused, never shown in part", () => {
     ["NaN", "NaN"],
     ["Infinity", "Infinity"],
     ["empty", ""],
+    // Only a decimal string or null: no other type stands for a hidden amount.
+    ["zero as a number", 0],
+    ["true", true],
+    ["false", false],
+    ["an object", { value: "59" }],
+    ["an array", ["59"]],
+    ["the string null", "null"],
   ])("amount: %s", async (_name, amount) => {
     await refused({ ...base, selected: { ...FLIGHT_DAY, amount } });
     await refused({ ...base, other_dates: [{ ...FLIGHT_OTHER_DAYS[0], amount }] });
@@ -281,6 +304,13 @@ describe("answers of another shape are refused, never shown in part", () => {
     const body: Record<string, unknown> = { ...base, ...changes };
     for (const [key, value] of Object.entries(changes)) if (value === undefined) delete body[key];
     await refused(body);
+  });
+
+  it("a missing amount is refused, not read as hidden", async () => {
+    const withoutAmount: Record<string, unknown> = { ...FLIGHT_DAY };
+    delete withoutAmount.amount;
+    await refused({ ...base, selected: withoutAmount });
+    await refused({ ...base, other_dates: [withoutAmount] });
   });
 
   it("a day field missing (not read as null)", async () => {

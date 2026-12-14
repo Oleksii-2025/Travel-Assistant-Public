@@ -13,10 +13,13 @@ upper-case latin letters, different; ``selected_date``: from today in Europe/Zur
 + 365 days, both included; ``cabin``: ``economy`` | ``business``; ``one_way``: a JSON
 boolean. Unknown fields are refused. Errors: 422 ``validation_error`` with field names only
 (never the values). **Answer.** Cached estimates only (``price_kind: cached_estimate``,
-CHF). Business or a round trip: 200 with ``unsupported_reason`` and no request to the
-provider. An empty answer is 200 with no estimates — it does not mean there are no flights.
-**Provider failures** use the shared convention (``app.core.errors``): 504 timeout, 503 busy
-(``Retry-After``) or unavailable, 502 auth error or unusable answer.
+CHF). ``amount`` is a decimal string (exact, never a float) while ``FLIGHT_AMOUNTS_POLICY``
+allows amounts, else JSON ``null``: hidden by the project's policy in the service — not "no
+offer", not "unknown price", not zero. The router only writes what it gets. Business or a
+round trip: 200 with ``unsupported_reason`` and no request to the provider. An empty answer
+is 200 with no estimates — it does not mean there are no flights. **Provider failures** use
+the shared convention (``app.core.errors``): 504 timeout, 503 busy (``Retry-After``) or
+unavailable, 502 auth error or unusable answer.
 """
 
 from __future__ import annotations
@@ -74,7 +77,7 @@ class EstimateRequest(BaseModel):
 
 class DayEstimateItem(BaseModel):
     depart_date: date
-    amount: str
+    amount: str | None
     number_of_changes: int | None
 
 
@@ -150,7 +153,9 @@ def _invalid(field: str) -> JSONResponse:
     return JSONResponse(status_code=422, content=body, headers=NO_STORE)
 
 
-def _amount(value: Decimal) -> str:
+def _amount(value: Decimal | None) -> str | None:
+    if value is None:  # hidden by the service (FLIGHT_AMOUNTS_POLICY)
+        return None
     return format(value, "f")  # exact, never in exponent notation
 
 

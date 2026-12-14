@@ -3,9 +3,10 @@
 given explicitly; nothing is filled in by default. ``market`` is not part of the query: one
 client is built for exactly one market (``client.py``). **Response** —
 ``parse_month_matrix`` turns the decoded JSON into ``MonthMatrixRecord`` values, field by
-field, without guessing: Fields are kept as Travelpayouts sent them, typed. ``actual`` is
-kept but says nothing about freshness. ``trip_class`` is kept as a number and is not mapped
-to a cabin. ``found_at`` is the instant written in the answer, as an aware UTC ``datetime``.
+field, without guessing: Fields are kept as Travelpayouts sent them, typed. It is a cached
+figure, never called a ticket price, a guaranteed or a final amount. ``actual`` is kept but
+says nothing about freshness. ``trip_class`` is kept as a number and is not mapped to a
+cabin. ``found_at`` is the instant written in the answer, as an aware UTC ``datetime``.
 Absent or ``null`` optional fields are ``None``. A record has no currency of its own: the
 currency is the top-level field of the answer, which must match the requested one (else the
 whole answer is refused). Unknown extra fields (``distance``, ``duration``,

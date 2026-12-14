@@ -84,6 +84,79 @@ describe("FlightEstimateList", () => {
   });
 });
 
+/** The same answer with every amount hidden by the backend. */
+const HIDDEN: FlightEstimates = {
+  ...RESULT,
+  selected: { ...RESULT.selected!, amount: null },
+  other_dates: RESULT.other_dates.map((day) => ({ ...day, amount: null })),
+};
+
+describe("hidden amounts (amount: null)", () => {
+  it.each(LANGUAGES)("%s: dates and connections stay, no amount, no CHF, one neutral note", (language) => {
+    show(HIDDEN, language);
+    const t = MESSAGES[language];
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/CHF|\d[.,’\u00a0\u202f]?\d{3}[.,]\d{2}|1234|10000|59\b|\b0[.,]00\b/);
+    expect(document.querySelector(".flight-estimate__amount")).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent(t["flights.amounts_hidden"]);
+    expect(screen.queryByText(t["flights.notice"])).not.toBeInTheDocument();
+    expect(screen.queryByText(t["flights.passengers_note"])).not.toBeInTheDocument();
+    expect(screen.queryByText(t["flights.other_dates.note"])).not.toBeInTheDocument();
+    expect(screen.getByText(t["flights.changes.none"])).toBeInTheDocument();
+    expect(screen.getByText(t["flights.changes.unknown"])).toBeInTheDocument();
+  });
+
+  it("keeps the chosen day and every other date in order", () => {
+    show(HIDDEN);
+    const selected = screen.getByRole("region", { name: "Your departure date" });
+    expect(plain(selected.textContent)).toContain("Sun, 14 Feb 2027Direct");
+    const others = screen.getByRole("region", { name: "Other dates this month" });
+    expect(within(others).getAllByRole("listitem").map((item) => plain(item.textContent))).toEqual([
+      "Wed, 3 Feb 2027Connections: not specified",
+      "Sat, 20 Feb 20272 connections",
+    ]);
+    expect(plain(document.querySelector(".flight-estimates__requested")?.textContent ?? null)).toContain("Sun, 14 Feb 2027");
+  });
+
+  it("with string amounts nothing changes: no hidden note", () => {
+    show(RESULT);
+    expect(screen.queryByText(MESSAGES.en["flights.amounts_hidden"])).not.toBeInTheDocument();
+    expect(screen.getByText(MESSAGES.en["flights.other_dates.note"])).toBeInTheDocument();
+  });
+
+  it.each(LANGUAGES)("%s: a mixed answer shows its amounts with their notes and no contradicting note", (language) => {
+    // The chosen day with an amount, the other days hidden.
+    show({ ...RESULT, other_dates: HIDDEN.other_dates }, language);
+    const t = MESSAGES[language];
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent(t["flights.notice"]);
+    expect(note).toHaveTextContent(t["flights.passengers_note"]);
+    expect(note).not.toHaveTextContent(t["flights.amounts_hidden"]);
+    expect(document.querySelectorAll(".flight-estimate__amount")).toHaveLength(1);
+    const others = screen.getByRole("region", { name: t["flights.other_dates.title"] });
+    expect(others).not.toHaveTextContent(/CHF/);
+    expect(within(others).getAllByRole("listitem")).toHaveLength(2);
+    // "Each amount applies only to its date": no amount among the other days, no such note.
+    expect(screen.queryByText(t["flights.other_dates.note"])).not.toBeInTheDocument();
+  });
+
+  it("a mixed answer the other way round: only the other days' amounts, with their notes", () => {
+    show({ ...RESULT, selected: HIDDEN.selected });
+    const selected = screen.getByRole("region", { name: "Your departure date" });
+    expect(plain(selected.textContent)).toContain("Sun, 14 Feb 2027Direct");
+    expect(selected).not.toHaveTextContent(/CHF/);
+    expect(screen.getByText(MESSAGES.en["flights.other_dates.note"])).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent(MESSAGES.en["flights.notice"]);
+    expect(screen.getByRole("note")).not.toHaveTextContent(MESSAGES.en["flights.amounts_hidden"]);
+    expect(document.querySelectorAll(".flight-estimate__amount")).toHaveLength(2);
+  });
+
+  it("an empty answer is unchanged: no hidden note either", () => {
+    show({ ...HIDDEN, selected: null, other_dates: [] });
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+});
+
 describe("flight texts", () => {
   /** What the texts must never suggest: a live, current, lowest or guaranteed price, a
    * "from X" price, a ticket price, a per-person or total price, or that no flights exist. */
@@ -102,15 +175,40 @@ describe("flight texts", () => {
     }
   });
 
+  /** Never "unknown", never a guaranteed or final total. */
   const NOTE: Record<Language, { says: RegExp; never: RegExp }> = {
-    en: { says: /basis of this amount is unknown.*cached observation, not a current offer/, never: /per passenger|per person|total|tax|baggage|luggage/i },
-    fr: { says: /base de ce montant n’est pas connue.*observation en cache, et non d’une offre actuelle/, never: /par passager|par personne|total|taxe|bagage/i },
-    de: { says: /Grundlage dieses Betrags ist nicht bekannt.*zwischengespeicherte Beobachtung, nicht um ein aktuelles Angebot/, never: /pro Person|pro Reisend|gesamt|Steuer|Gebühr|Gepäck/i },
-    it: { says: /base di questo importo non è nota.*osservazione in cache, non di un’offerta attuale/, never: /per passeggero|a persona|totale|tass|bagagl/i },
-    ru: { says: /Основа указанной суммы неизвестна.*кэшированное наблюдение, а не актуальное предложение/, never: /на пассажира|на человека|общ[а-яё]* сумм|итог|налог|сбор|багаж/i },
+    en: { says: /one adult in economy class for a one-way trip\. It usually includes taxes and mandatory fees; baggage and extra charges added by the seller may not be included\. It is a cached observation, not a current offer\./, never: /unknown|guarantee|final price|total/i },
+    fr: { says: /un adulte en classe Économique pour un aller simple\. Il inclut généralement les taxes et frais obligatoires ; les bagages et les frais supplémentaires ajoutés par le vendeur peuvent ne pas être compris\. Il s’agit d’une observation en cache, et non d’une offre actuelle\./, never: /pas connue|inconnu|garanti|prix final|total/i },
+    de: { says: /eine erwachsene Person in der Economy-Klasse für einen einfachen Flug\. Er enthält in der Regel Steuern und Pflichtgebühren; Gepäck und Zusatzgebühren des Verkäufers sind möglicherweise nicht enthalten\. Es handelt sich um eine zwischengespeicherte Beobachtung, nicht um ein aktuelles Angebot\./, never: /nicht bekannt|unbekannt|garantiert|Endpreis|gesamt/i },
+    it: { says: /un adulto in classe Economica per un volo di sola andata\. Di solito include tasse e oneri obbligatori; bagagli e costi aggiuntivi applicati dal venditore potrebbero non essere compresi\. Si tratta di un’osservazione in cache, non di un’offerta attuale\./, never: /non è nota|sconosciut|garantit|prezzo finale|totale/i },
+    ru: { says: /одного взрослого в эконом-классе за перелёт в одну сторону\. Обычно она включает налоги и обязательные сборы; багаж и дополнительные сборы продавца могут не входить\. Это кэшированное наблюдение, а не актуальное предложение\./, never: /неизвестн|гарантир|итогов|окончательн/i },
   };
 
-  it.each(LANGUAGES)("%s: the passengers note says the basis is unknown and nothing more", (language) => {
+  /** The note for hidden amounts: amounts are not shown yet — never "no flights", "no
+   * tickets", "price unknown" or zero. */
+  const HIDDEN_NOTE: Record<Language, { says: RegExp; never: RegExp }> = {
+    en: { says: /^Amounts are not shown in the app yet\./, never: /unknown|no flights|no tickets|sold out|free|\b0\b/i },
+    fr: { says: /^Les montants ne sont pas encore affichés dans l’application\./, never: /inconnu|pas connu|aucun vol|aucun billet|complet|gratuit|\b0\b/i },
+    de: { says: /^Beträge werden in der App noch nicht angezeigt\./, never: /unbekannt|nicht bekannt|keine Flüge|keine Tickets|ausgebucht|kostenlos|\b0\b/i },
+    it: { says: /^Gli importi non sono ancora mostrati nell’app\./, never: /sconosciut|non è not|nessun volo|nessun biglietto|esaurit|gratuit|\b0\b/i },
+    ru: { says: /^Суммы пока не показываются в приложении\./, never: /неизвестн|нет рейсов|рейсов нет|нет билетов|бесплатн|\b0\b/i },
+  };
+
+  it.each(LANGUAGES)("%s: the hidden-amounts note is neutral", (language) => {
+    const text = MESSAGES[language]["flights.amounts_hidden"];
+    expect(text).toMatch(HIDDEN_NOTE[language].says);
+    expect(text).not.toMatch(HIDDEN_NOTE[language].never);
+  });
+
+  it("every language has the texts of hidden amounts", () => {
+    for (const language of LANGUAGES) {
+      for (const key of ["flights.amounts_hidden", "flights.passengers_note"] as const) {
+        expect(MESSAGES[language][key], `${language} ${key}`).toMatch(/\S/);
+      }
+    }
+  });
+
+  it.each(LANGUAGES)("%s: the passengers note states the confirmed basis and nothing more", (language) => {
     const text = MESSAGES[language]["flights.passengers_note"];
     expect(text).toMatch(NOTE[language].says);
     expect(text).not.toMatch(NOTE[language].never);

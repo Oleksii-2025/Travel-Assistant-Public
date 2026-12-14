@@ -322,7 +322,9 @@ function isDayEstimate(value: unknown): value is DayEstimate {
     isObject(value) &&
     hasFields(value, DAY_FIELDS) &&
     isIsoDate(value.depart_date) &&
-    isFlightAmount(value.amount) &&
+    // A decimal string, or null when the backend hides amounts; the field
+    // itself must be there (hasFields) and nothing else is accepted.
+    (value.amount === null || isFlightAmount(value.amount)) &&
     orNull(isCount)(value.number_of_changes)
   );
 }

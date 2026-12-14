@@ -318,11 +318,49 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       const notice = within(results).getByRole("note");
       expect(notice).toHaveTextContent(/cached observations of earlier searches and may be out of date/);
       expect(notice).toHaveTextContent(/not offers and do not guarantee available seats/);
-      expect(notice).toHaveTextContent(/The basis of this amount is unknown\. It is a cached observation, not a current offer\./);
-      expect(notice).not.toHaveTextContent(/per passenger|total|tax|baggage|luggage/i);
+      expect(notice).toHaveTextContent(
+        /The amount is for one adult in economy class for a one-way trip\. It usually includes taxes and mandatory fees; baggage and extra charges added by the seller may not be included\. It is a cached observation, not a current offer\./,
+      );
+      // The basis is described, never called unknown, guaranteed or final.
+      expect(notice).not.toHaveTextContent(/unknown|guaranteed|final price|total/i);
+      expect(notice).not.toHaveTextContent(/Amounts are not shown/);
       expect(within(results).queryByRole("link")).not.toBeInTheDocument();
       expect(within(results).queryAllByRole("button")).toHaveLength(0);
       expect(results).not.toHaveTextContent(/book|buy|live|best|lowest|guaranteed price|from CHF/i);
+    });
+
+    it("hidden amounts (amount: null): the search succeeds, dates and stops stay, no amount or CHF", async () => {
+      const { user, calls } = renderApp(
+        backend((request) => {
+          const month = request.selected_date.slice(0, 7);
+          return answer(request, {
+            selected: { depart_date: request.selected_date, amount: null, number_of_changes: 1 },
+            other_dates: [
+              { depart_date: `${month}-08`, amount: null, number_of_changes: 0 },
+              { depart_date: `${month}-20`, amount: null, number_of_changes: null },
+            ],
+          });
+        }),
+        { flightsEnabled: true },
+      );
+      await fillForm(user);
+      const results = await search(user);
+
+      expect(estimateCalls(calls)).toHaveLength(1);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      const selected = within(results).getByRole("region", { name: "Your departure date" });
+      expect(within(selected).getByText("Thu, 10 Dec 2026")).toBeInTheDocument();
+      expect(within(selected).getByText("1 connection")).toBeInTheDocument();
+      const others = within(results).getByRole("region", { name: "Other dates this month" });
+      expect(within(others).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+        "Tue, 8 Dec 2026Direct",
+        "Sun, 20 Dec 2026Connections: not specified",
+      ]);
+      expect(results).not.toHaveTextContent(/CHF|59|64[.,]5|9[,’]?999/);
+      const note = within(results).getByRole("note");
+      expect(note).toHaveTextContent(/^Amounts are not shown in the app yet\./);
+      expect(note).not.toHaveTextContent(/These amounts|one adult/);
+      expect(within(others).queryByText(/Each amount applies/)).not.toBeInTheDocument();
     });
 
     it("an answer without figures says no cached observations were found, never 'no flights'", async () => {

@@ -21,7 +21,7 @@ import re
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
@@ -44,6 +44,12 @@ _REQUESTOR_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,58}_(?:test|int|prod)"
 
 # Form of a Travelpayouts market code.
 _MARKET = re.compile(r"[a-z]{2}")
+
+# FLIGHT_AMOUNTS_POLICY: the only two values. "hidden" is the default and
+# the meaning of every other value; "t1t2-v1" is the one value that keeps flight amounts.
+FlightAmountsPolicy = Literal["hidden", "t1t2-v1"]
+FLIGHT_AMOUNTS_HIDDEN: Final = "hidden"
+FLIGHT_AMOUNTS_T1T2_V1: Final = "t1t2-v1"
 
 
 class Environment(StrEnum):
@@ -155,6 +161,9 @@ class Settings(BaseSettings):
     # (retryable: false). On: TRAVELPAYOUTS_API_TOKEN and TRAVELPAYOUTS_MARKET are still
     # required (else the same 503). Not a decision to show prices to users.
     flights_enabled: bool = False
+    # Flight amounts policy (not a secret), independent of FLIGHTS_ENABLED: whether
+    # FlightsService.estimate keeps the amounts of the estimates.
+    flight_amounts_policy: FlightAmountsPolicy = FLIGHT_AMOUNTS_HIDDEN
 
     # --- Train search ---
     # Off by default: a missing or empty TRAINS_ENABLED means false. While off, no
@@ -221,6 +230,14 @@ class Settings(BaseSettings):
                 "must be letters, digits, '.', '-' or '_' ending in _test, _int or _prod"
             )
         return value
+
+    @field_validator("flight_amounts_policy", mode="before")
+    @classmethod
+    def _validate_flight_amounts_policy(cls, value: object) -> str:
+        # Fails closed: never an error (the app starts), never a guess from a near value.
+        if isinstance(value, str) and value == FLIGHT_AMOUNTS_T1T2_V1:
+            return FLIGHT_AMOUNTS_T1T2_V1
+        return FLIGHT_AMOUNTS_HIDDEN
 
     @field_validator("travelpayouts_market")
     @classmethod

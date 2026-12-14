@@ -851,8 +851,15 @@
               "type": "string"
             },
             "amount": {
-              "title": "Amount",
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Amount"
             },
             "number_of_changes": {
               "anyOf": [
@@ -2331,6 +2338,42 @@
           "message_key": "errors.provider_error",
           "retryable": false
         }
+      }
+    },
+    {
+      "name": "flights.amounts_hidden",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/estimates",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "selected_date": "2027-02-14",
+        "cabin": "economy",
+        "one_way": true
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "EstimateResponse",
+      "body": {
+        "price_kind": "cached_estimate",
+        "currency": "CHF",
+        "selected_date": "2027-02-14",
+        "unsupported_reason": null,
+        "selected": {
+          "depart_date": "2027-02-14",
+          "amount": null,
+          "number_of_changes": 1
+        },
+        "other_dates": [
+          {
+            "depart_date": "2027-02-03",
+            "amount": null,
+            "number_of_changes": 0
+          }
+        ]
       }
     },
     {
