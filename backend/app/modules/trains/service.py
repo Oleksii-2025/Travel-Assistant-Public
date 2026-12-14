@@ -28,7 +28,7 @@ verified (``ojp_requests``).
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock_time
 from typing import Final, Self
@@ -135,9 +135,10 @@ class TrainsService:
         key = StationKey(query=text, language=ojp_language, number_of_results=count)
 
         async def load() -> StationSearchResult:
-            return await self._client.search_stations(
+            found = await self._client.search_stations(
                 key.query, language=key.language, number_of_results=key.number_of_results
             )
+            return _first_stations(found, key.number_of_results)
 
         try:
             if self._cache is None:
@@ -196,6 +197,12 @@ class TrainsService:
         except OjpRequestError:  # pragma: no cover - the checks above are stricter
             raise TrainSearchInputError("invalid_parameters") from None
         return ConnectionSearch(requested=requested, result=result)
+
+
+def _first_stations(result: StationSearchResult, count: int) -> StationSearchResult:
+    if len(result.stations) <= count:
+        return result
+    return replace(result, stations=result.stations[:count])
 
 
 def _complete(result: StationSearchResult | TripSearchResult) -> bool:

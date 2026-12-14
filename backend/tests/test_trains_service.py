@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
@@ -34,6 +35,7 @@ from app.modules.trains.budget import PostgresOjpBudget
 from app.modules.trains.cache import TrainsCache
 from app.modules.trains.models import ZURICH
 from app.modules.trains.providers.ojp import OjpClient
+from app.modules.trains.providers.ojp_requests import MAX_RESULTS
 from app.modules.trains.service import (
     MAX_QUERY,
     OJP_LANGUAGE,
@@ -131,6 +133,68 @@ def test_connection_search_returns_result_and_departure() -> None:
     assert b"<siri:Language>fr</siri:Language>" in body
     assert b"<NumberOfResults>3</NumberOfResults>" in body
     assert budget.acquired == 1
+
+
+def lir_with_stop_places(count: int) -> bytes:
+    """The saved LIR answer with only its first ``count`` stop places (other places kept)."""
+    blocks = re.findall(rb"\s*<PlaceResult>.*?</PlaceResult>", LIR_XML, flags=re.DOTALL)
+    stops = [block for block in blocks if b"<StopPlace>" in block]
+    others = [block for block in blocks if b"<StopPlace>" not in block]
+    assert len(stops) >= count
+    head, _, rest = LIR_XML.partition(blocks[0])
+    tail = rest.rpartition(blocks[-1].strip())[2]
+    return head + b"".join(stops[:count] + others) + tail
+
+
+def lir_ojp(count: int) -> Ojp:
+    xml = lir_with_stop_places(count)
+    return Ojp(lambda _request: httpx.Response(200, content=xml))
+
+
+def test_more_stations_than_the_limit_are_cut_to_the_limit() -> None:
+    """OJP sent 6 stations for NumberOfResults 5."""
+    everything = run(stations(limit=20), lir_ojp(6), FakeBudget())
+    assert len(everything.stations) == 6
+
+    ojp, budget = lir_ojp(6), FakeBudget()
+    result = run(stations(limit=5), ojp, budget)
+
+    assert len(result.stations) == 5
+    assert result.stations == everything.stations[:5]  # OJP order kept
+    assert (result.other_places, result.skipped, result.problem_codes) == (
+        everything.other_places,
+        everything.skipped,
+        everything.problem_codes,
+    )
+    (body,) = ojp.bodies
+    assert b"<NumberOfResults>5</NumberOfResults>" in body  # the request is unchanged
+    assert budget.acquired == 1
+
+
+@pytest.mark.parametrize(
+    ("limit", "expected"),
+    [(1, 1), (5, 5), (8, 8), (9, 9), (10, 9), (MAX_RESULTS, 9)],
+)
+def test_the_station_limit_bounds(limit: int, expected: int) -> None:
+    ojp = Ojp()  # the saved answer holds 9 stop places
+    result = run(stations(limit=limit), ojp, FakeBudget())
+    assert len(result.stations) == expected
+    assert b"<NumberOfResults>%d</NumberOfResults>" % limit in ojp.bodies[0]
+
+
+def test_a_cut_station_answer_is_cached_per_limit() -> None:
+    ojp, budget = Ojp(), FakeBudget()
+
+    async def searches(service: TrainsService) -> list[int]:
+        found = [
+            await stations(limit=5)(service),
+            await stations(limit=5)(service),
+            await stations(limit=3)(service),
+        ]
+        return [len(result.stations) for result in found]
+
+    assert run_cached(searches, ojp, budget, TrainsCache()) == [5, 5, 3]
+    assert (len(ojp.bodies), budget.acquired) == (2, 2)
 
 
 def test_every_interface_language_has_an_ojp_language() -> None:
