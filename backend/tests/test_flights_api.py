@@ -417,6 +417,49 @@ def test_no_provider_detail_or_diagnostic_reaches_the_answer(
         assert fragment not in text
 
 
+# --- gate -----------------------------------------------------------------
+
+
+def test_records_without_gate_never_reach_the_answer(
+    client: TestClient, db: FakeDatabase, provider: Provider
+) -> None:
+    no_gate = rec("2027-01-16", 3)
+    del no_gate["gate"]
+    provider.payload = {
+        "success": True,
+        "data": [
+            rec("2027-01-14", 10, gate=""),  # cheaper, chosen day, no gate
+            rec("2027-01-14", 59),
+            rec("2027-01-15", 2, gate=None),
+            no_gate,
+            rec("2027-01-17", 4, gate="   "),
+            rec("2027-01-18", 70),
+        ],
+        "currency": "chf",
+    }
+    response = post(client, db)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["selected"] == {"depart_date": "2027-01-14", "amount": "59", "number_of_changes": 1}
+    assert [d["depart_date"] for d in body["other_dates"]] == ["2027-01-18"]
+    assert {d["amount"] for d in body["other_dates"]} == {"70"}
+
+
+def test_an_answer_of_only_records_without_gate_is_an_empty_200(
+    client: TestClient, db: FakeDatabase, provider: Provider
+) -> None:
+    provider.payload = {
+        "success": True,
+        "data": [rec("2027-01-14", gate=""), rec("2027-01-15", gate=None)],
+        "currency": "chf",
+    }
+    response = post(client, db)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["selected"] is None and body["other_dates"] == []
+    assert body["price_kind"] == "cached_estimate" and body["unsupported_reason"] is None
+
+
 # --- dates (Europe/Zurich) --------------------------------------------------------------
 
 

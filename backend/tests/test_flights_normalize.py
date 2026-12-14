@@ -82,6 +82,7 @@ def norm(res: MonthMatrixResult, day: date = DAY, **kw: Any) -> FlightEstimate:
 def balanced(counts: EstimateCounts) -> bool:
     return counts.received_records == (
         counts.rejected_records
+        + counts.missing_gate_records
         + counts.route_mismatch_records
         + counts.out_of_month_records
         + counts.unsupported_trip_class_records
@@ -194,7 +195,7 @@ def test_business_gets_no_figures() -> None:
     estimate = norm(result(rec(14), rec(15)), cabin="business")
     assert estimate.unsupported_reason == "unsupported_cabin"
     assert estimate.selected is None and estimate.other_dates == ()
-    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0)
+    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 
 def test_round_trip_gets_no_figures() -> None:
@@ -364,6 +365,7 @@ def test_counts_balance_with_every_reason_at_once() -> None:
     assert estimate.counts == EstimateCounts(
         received_records=10,
         rejected_records=2,
+        missing_gate_records=0,
         route_mismatch_records=2,
         out_of_month_records=2,
         unsupported_trip_class_records=0,
@@ -475,6 +477,7 @@ def test_counts_balance_with_the_cabin_among_every_reason() -> None:
     assert estimate.counts == EstimateCounts(
         received_records=10,
         rejected_records=1,
+        missing_gate_records=0,
         route_mismatch_records=1,
         out_of_month_records=1,
         unsupported_trip_class_records=3,
@@ -522,6 +525,7 @@ def test_counts_balance_with_out_of_range_values_among_every_reason() -> None:
     assert estimate.counts == EstimateCounts(
         received_records=12,
         rejected_records=5,
+        missing_gate_records=0,
         route_mismatch_records=1,
         out_of_month_records=1,
         unsupported_trip_class_records=1,
@@ -547,6 +551,181 @@ def test_service_shows_no_estimate_from_a_business_record() -> None:
     estimate = estimate_with(recorder(payload)[0])
     assert estimate.selected is None and estimate.other_dates == ()
     assert estimate.counts.unsupported_trip_class_records == 1
+
+
+# --- Gate ---------------------------------------
+
+
+def no_gate(day: int, value: Any = 60, **changes: Any) -> dict[str, Any]:
+    """A record without the ``gate`` field at all."""
+    record = rec(day, value, **changes)
+    del record["gate"]
+    return record
+
+
+BLANK_GATES = ["", " ", "   ", "\t", "\n", " \t\r\n ", "\u00a0", "\u3000"]
+
+
+def test_a_record_without_the_gate_field_is_left_out() -> None:
+    estimate = norm(result(no_gate(14, 59)))
+    assert estimate.selected is None and estimate.other_dates == ()
+    assert estimate.counts.missing_gate_records == 1 and estimate.counts.accepted_records == 0
+
+
+def test_a_null_gate_is_left_out() -> None:
+    estimate = norm(result(rec(14, 59, gate=None)))
+    assert estimate.selected is None and estimate.other_dates == ()
+    assert estimate.counts.missing_gate_records == 1
+
+
+@pytest.mark.parametrize("gate", BLANK_GATES)
+def test_an_empty_or_blank_gate_is_left_out(gate: str) -> None:
+    estimate = norm(result(rec(14, 59, gate=gate), rec(15, 40, gate=gate)))
+    assert estimate.selected is None and estimate.other_dates == ()
+    assert estimate.counts.missing_gate_records == 2 and estimate.counts.accepted_records == 0
+
+
+NON_EMPTY_GATES = [
+    "Example Agency",
+    "x",
+    " Padded Agency ",
+    "0",
+    "-",
+    "null",
+    "None",
+    "\ufeffExample Agency",  # visible text after a BOM
+    "Agency\u200b",  # visible text before a zero width space
+    "\u200bx\u200b",
+]
+
+
+@pytest.mark.parametrize("gate", NON_EMPTY_GATES)
+def test_a_non_empty_gate_passes_the_gate_check(gate: str) -> None:
+    estimate = norm(result(rec(14, 59, gate=gate)))
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.counts.missing_gate_records == 0
+
+
+# Invisible format characters (normalize.INVISIBLE_FORMAT_CHARS), alone or
+# mixed with whitespace, leave nothing visible.
+INVISIBLE_GATES = [
+    "\u200b",
+    "\ufeff",
+    "\u200c",
+    "\u200d",
+    "\u2060",
+    "\u200b\ufeff",
+    " \u200b ",
+    "\t\ufeff\n",
+    "\u00a0\u200b\u3000",
+    " \u200c\u200d\u2060 \r\n",
+]
+
+
+@pytest.mark.parametrize("gate", INVISIBLE_GATES)
+def test_a_gate_of_only_invisible_or_blank_characters_is_left_out(gate: str) -> None:
+    estimate = norm(result(rec(14, 59, gate=gate), rec(15, 40, gate=gate), rec(16, 70)))
+    assert estimate.selected is None
+    assert [d.depart_date.day for d in estimate.other_dates] == [16]
+    assert estimate.counts.missing_gate_records == 2 and balanced(estimate.counts)
+
+
+def test_the_invisible_characters_are_an_explicit_closed_list() -> None:
+    assert frozenset("\u200b\u200c\u200d\u2060\ufeff") == normalize_module.INVISIBLE_FORMAT_CHARS
+
+
+@pytest.mark.parametrize("gate", NON_EMPTY_GATES + INVISIBLE_GATES)
+def test_the_gate_check_never_changes_the_value(gate: str) -> None:
+    res = result(rec(14, gate=gate))
+    before = copy.deepcopy(res)
+    norm(res)
+    assert res == before and res.answer.records[0].gate == gate
+
+
+def test_has_gate_checks_presence_only() -> None:
+    records = result(
+        rec(14, gate="Example Agency"), rec(15, gate=" "), rec(16, gate=None), no_gate(17)
+    ).answer.records
+    assert [normalize_module.has_gate(r) for r in records] == [True, False, False, False]
+
+
+def test_a_gate_of_another_type_is_unreadable_not_a_missing_gate() -> None:
+    estimate = norm(result(rec(14, gate=5), rec(15)))
+    assert estimate.counts.rejected_records == 1 and estimate.counts.missing_gate_records == 0
+
+
+def test_a_record_without_gate_never_sets_the_chosen_day_estimate() -> None:
+    # A cheaper record without a gate on the chosen day: not taken, and no false duplicate.
+    estimate = norm(result(rec(14, 10, gate=""), no_gate(14, 5), rec(14, 59)))
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.counts.duplicate_date_records == 0
+    assert estimate.counts.missing_gate_records == 2
+
+
+def test_records_without_gate_never_reach_other_dates() -> None:
+    estimate = norm(
+        result(rec(14, 59), rec(15, 1, gate=""), no_gate(16, 2), rec(17, 3, gate=None), rec(18))
+    )
+    assert [d.depart_date.day for d in estimate.other_dates] == [18]
+    assert all(d.amount != Decimal(1) for d in estimate.other_dates)
+    assert estimate.counts.missing_gate_records == 3
+
+
+def test_a_record_without_gate_makes_no_false_duplicate_on_another_day() -> None:
+    estimate = norm(result(rec(14), rec(15, 40), rec(15, 30, gate="")))
+    assert estimate.other_dates == (DayEstimate(date(2027, 1, 15), Decimal(40), 0),)
+    assert estimate.counts.duplicate_date_records == 0
+
+
+def test_when_every_record_lacks_a_gate_there_is_no_estimate_and_no_error() -> None:
+    estimate = norm(result(rec(14, gate=""), no_gate(15), rec(16, gate=None), rec(17, gate=" ")))
+    assert estimate.selected is None and estimate.other_dates == ()
+    assert estimate.unsupported_reason is None and estimate.price_kind == "cached_estimate"
+    assert estimate.counts.missing_gate_records == 4 and balanced(estimate.counts)
+
+
+def test_the_gate_is_checked_before_route_month_cabin_window_and_duplicates() -> None:
+    res = result(
+        rec(14, gate="", origin="EAP"),  # missing gate (would be route mismatch)
+        no_gate(15, trip_class=1),  # missing gate (would be another cabin)
+        other_month("2027-02-02", gate=""),  # missing gate (would be out of month)
+        rec(14, 59),  # accepted (chosen day)
+        rec(16, gate="\t"),  # missing gate
+    )
+    estimate = norm(res)
+    assert estimate.counts == EstimateCounts(
+        received_records=5,
+        rejected_records=0,
+        missing_gate_records=4,
+        route_mismatch_records=0,
+        out_of_month_records=0,
+        unsupported_trip_class_records=0,
+        outside_date_window_records=0,
+        duplicate_date_records=0,
+        accepted_records=1,
+    )
+    assert balanced(estimate.counts)
+
+
+def test_counts_balance_with_missing_gates_among_every_reason() -> None:
+    res = result(
+        rec(14, 59),  # accepted
+        rec(15),  # duplicate
+        rec(15),  # duplicate
+        rec(15, gate=""),  # missing gate (does not add a third duplicate)
+        rec(16, value="bad"),  # rejected
+        rec(17, origin="EAP"),  # route mismatch
+        rec(18, trip_class=1),  # another cabin
+        no_gate(19),  # missing gate
+    )
+    counts = norm(res).counts
+    assert counts.missing_gate_records == 2 and counts.duplicate_date_records == 2
+    assert counts.accepted_records == 1 and balanced(counts)
+
+
+def test_unsupported_modes_still_examine_no_record_and_count_no_missing_gate() -> None:
+    estimate = norm(result(rec(14, gate=""), no_gate(15)), cabin="business")
+    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 
 # --- DTO content and counts -----------------------------------------------------------
@@ -579,6 +758,7 @@ def test_counts_are_consistent() -> None:
     assert counts == EstimateCounts(
         received_records=7,
         rejected_records=2,
+        missing_gate_records=0,
         route_mismatch_records=1,
         out_of_month_records=0,
         unsupported_trip_class_records=0,
@@ -712,7 +892,37 @@ def test_service_empty_answer_is_no_estimate_not_an_error() -> None:
     estimate = estimate_with(recorder({"success": True, "data": [], "currency": "chf"})[0])
     assert estimate.selected is None and estimate.other_dates == ()
     assert estimate.unsupported_reason is None
-    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0)
+    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+
+GATE_MIX: list[dict[str, Any]] = [
+    rec(14, 10, gate=""),
+    rec(14, 59),
+    no_gate(15, 1),
+    rec(16, 2, gate=None),
+    rec(17, 3, gate="  "),
+    rec(18, 70),
+]
+
+
+def test_service_applies_the_gate_rule_like_the_pure_function() -> None:
+    # The one way to an estimate (router, and any future consumer) is FlightsService.estimate;
+    # it gives exactly the normalization of the same answer.
+    handler, seen = recorder({"success": True, "data": GATE_MIX, "currency": "chf"})
+    estimate = estimate_with(handler)
+    assert len(seen) == 1
+    assert estimate == norm(result(*GATE_MIX))
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert [d.depart_date.day for d in estimate.other_dates] == [18]
+    assert estimate.counts.missing_gate_records == 4
+
+
+def test_service_answer_with_only_records_without_gate_is_no_estimate_not_an_error() -> None:
+    data = [rec(14, gate=""), no_gate(15), rec(16, gate=None)]
+    estimate = estimate_with(recorder({"success": True, "data": data, "currency": "chf"})[0])
+    assert estimate.selected is None and estimate.other_dates == ()
+    assert estimate.unsupported_reason is None
+    assert estimate.counts.missing_gate_records == 3
 
 
 
@@ -748,6 +958,7 @@ def test_a_file_record_passes_the_route_check_and_is_the_chosen_day() -> None:
     assert estimate.counts == EstimateCounts(
         received_records=1,
         rejected_records=0,
+        missing_gate_records=0,
         route_mismatch_records=0,
         out_of_month_records=0,
         unsupported_trip_class_records=0,
@@ -834,6 +1045,7 @@ def test_past_chosen_and_future_days_of_one_answer() -> None:
     assert estimate.counts == EstimateCounts(
         received_records=4,
         rejected_records=0,
+        missing_gate_records=0,
         route_mismatch_records=0,
         out_of_month_records=0,
         unsupported_trip_class_records=0,
@@ -884,6 +1096,7 @@ def test_mixed_answer_keeps_valid_days_sorted_and_counts_each_record_once() -> N
     assert estimate.counts == EstimateCounts(
         received_records=10,
         rejected_records=0,
+        missing_gate_records=0,
         route_mismatch_records=1,
         out_of_month_records=1,
         unsupported_trip_class_records=1,

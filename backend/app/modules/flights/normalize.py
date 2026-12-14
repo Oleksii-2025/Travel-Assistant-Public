@@ -3,13 +3,18 @@ no settings, no environment, no logging; the input DTOs are not changed (they ar
 Project decisions applied in this order: 1. **Mode.** Only economy and one-way are
 supported. ``business`` → ``unsupported_cabin``; a round trip → ``unsupported_trip_type``
 (the cabin is checked first). No record is examined and no estimate is returned:
-``trip_duration`` never stands for a return date. 2. **Route.** The expected origin and
-destination come from the *request* (``result.query``), never from the answer. Codes are
-never rewritten. 4. **Month.** The requested month comes from the request
-(``result.query.month``). A record of the right route whose ``depart_date`` is in another
-month is counted in ``out_of_month_records`` and used nowhere. 4a. Only ``trip_class == 0``
-is used for the supported (economy) mode; 1, 2, any other value and a missing value
-(``None``) are counted in ``unsupported_trip_class_records`` and used nowhere.
+``trip_duration`` never stands for a return date. 2. **Gate.** A record whose ``gate`` is
+missing, ``null``, empty, or has nothing left once whitespace and the invisible format
+characters of ``INVISIBLE_FORMAT_CHARS`` are disregarded, is left out — after the mode check
+(step 1) and before every later step (route, month, cabin, date window, duplicates) — and
+counted in ``missing_gate_records``: The value itself is never changed. Every consumer gets
+the same rule, because ``FlightsService.estimate`` is the one way to an estimate. 3.
+**Route.** The expected origin and destination come from the *request* (``result.query``),
+never from the answer. Codes are never rewritten. 4. **Month.** The requested month comes
+from the request (``result.query.month``). A record of the right route whose ``depart_date``
+is in another month is counted in ``out_of_month_records`` and used nowhere. 4a. Only
+``trip_class == 0`` is used for the supported (economy) mode; 1, 2, any other value and a
+missing value (``None``) are counted in ``unsupported_trip_class_records`` and used nowhere.
 ``trip_class`` stays out of the normalized result. 4b. **Date window.** A record of another
 day than the chosen one is used only if its ``depart_date`` is in the search window
 ``[today, today + 365 days]``, both included, where ``today`` is the caller's reference day
@@ -19,15 +24,16 @@ nowhere. Records of the chosen day are not filtered here: the window of ``select
 itself is the router's check (422). 5. **Duplicates.** The remaining records are grouped by
 ``depart_date``. A date with more than one record is ambiguous: none of its records is used
 (no first/last pick, no average, no ordering by ``found_at``) and all of them are counted in
-``duplicate_date_records``. **Chosen day.** An estimate for the chosen day exists only for a
-record whose ``depart_date`` equals it exactly; otherwise ``selected`` is ``None`` (no
-estimate for that day) — another day's figure never takes its place. 7. **Other days.**
-Every other unambiguous date of the requested month, each with its own date, sorted by date
-only. 8. **Counts.** For a supported mode: What an estimate is not: ``amount`` is the
-provider's number as sent (``Decimal``, CHF), a cached estimate (``price_kind =
-"cached_estimate"``), never multiplied or converted. A cached observation, not a confirmed
-current offer, and it says nothing about availability. No extra request is ever made for a
-neighbouring month.
+``duplicate_date_records``. Records without a ``gate``, of another route, month or cabin, or
+outside the date window, were removed before, so they never make a date ambiguous. 6.
+**Chosen day.** An estimate for the chosen day exists only for a record whose
+``depart_date`` equals it exactly; otherwise ``selected`` is ``None`` (no estimate for that
+day) — another day's figure never takes its place. 7. **Other days.** Every other
+unambiguous date of the requested month, each with its own date, sorted by date only. 8.
+**Counts.** For a supported mode: What an estimate is not: ``amount`` is the provider's
+number as sent (``Decimal``, CHF), a cached estimate (``price_kind = "cached_estimate"``),
+never multiplied or converted. A cached observation, not a confirmed current offer, and it
+says nothing about availability. No extra request is ever made for a neighbouring month.
 """
 
 from __future__ import annotations
@@ -51,6 +57,12 @@ ECONOMY_TRIP_CLASS: Final = 0
 # Mini App's horizon, features/flights/dates.ts). The one rule for the chosen day (router)
 # and the other days (step 4b).
 MAX_DAYS_AHEAD: Final = 365
+# Invisible format characters disregarded, besides whitespace (``str.isspace``), when
+# deciding whether a ``gate`` is empty (step 2a). An explicit, closed list:
+# U+200B zero width space, U+200C zero width non-joiner, U+200D zero width joiner,
+# U+2060 word joiner, U+FEFF zero width no-break space (BOM). Used only for the check;
+# no character is removed from any value.
+INVISIBLE_FORMAT_CHARS: Final = frozenset("\u200b\u200c\u200d\u2060\ufeff")
 
 
 def in_date_window(day: date, today: date) -> bool:
@@ -71,6 +83,7 @@ class EstimateCounts:
 
     received_records: int
     rejected_records: int  # unreadable
+    missing_gate_records: int
     route_mismatch_records: int  # readable, but another origin or destination
     out_of_month_records: int  # right route, but depart_date outside the requested month
     unsupported_trip_class_records: int  # right route and month, trip_class not 0 (economy)
@@ -79,7 +92,7 @@ class EstimateCounts:
     accepted_records: int  # in ``selected`` or ``other_dates``
 
 
-NO_COUNTS: Final = EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0)
+NO_COUNTS: Final = EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,9 +163,14 @@ def normalize_month_matrix(
     if (selected_date.year, selected_date.month) != (query.month.year, query.month.month):
         raise ValueError("selected_date is outside the requested month")
 
+    # 2.-2a. Readable records (answer.records) with a gate only, before the
+    # route, month, cabin, window and duplicate steps.
+    with_gate = [r for r in answer.records if has_gate(r)]
+    missing_gate = len(answer.records) - len(with_gate)
+
     on_route: list[MonthMatrixRecord] = []
     route_mismatch = 0
-    for record in answer.records:
+    for record in with_gate:
         if record.origin == query.origin and record.destination == query.destination:
             on_route.append(record)
         else:
@@ -188,6 +206,7 @@ def normalize_month_matrix(
     counts = EstimateCounts(
         received_records=answer.received_records,
         rejected_records=answer.rejected_records,
+        missing_gate_records=missing_gate,
         route_mismatch_records=route_mismatch,
         out_of_month_records=out_of_month,
         unsupported_trip_class_records=unsupported_trip_class,
@@ -204,6 +223,18 @@ def normalize_month_matrix(
         unsupported_reason=None,
         counts=counts,
     )
+
+
+def has_gate(record: MonthMatrixRecord) -> bool:
+    """``gate`` is a string with at least one character that is neither whitespace nor in
+    ``INVISIBLE_FORMAT_CHARS`` (step 2a). A missing or ``null`` gate is ``None`` after
+    parsing; a gate of another type never gets here (the record is unreadable).
+    Only presence is checked, the value is not changed: a non-empty gate proves
+    nothing about an offer."""
+    gate = record.gate
+    if not isinstance(gate, str):
+        return False
+    return any(not char.isspace() and char not in INVISIBLE_FORMAT_CHARS for char in gate)
 
 
 def _is_economy(record: MonthMatrixRecord) -> bool:
