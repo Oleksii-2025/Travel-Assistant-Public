@@ -1,0 +1,240 @@
+# Separate from the local development stack in docker-compose.yml, which stays as is.
+#
+# Staged start. Always name the services: a plain "up -d" without
+# service names would start all five at once, including the bot and the tunnel before
+# their stages. This file does not prevent that; only these commands do.
+#
+#
+#   State and diagnostics:
+#     docker compose -f docker-compose.production.yml ps
+#     docker compose -f docker-compose.production.yml logs --tail=100 api
+#     docker compose -f docker-compose.production.yml logs --tail=100 bot
+#     docker compose -f docker-compose.production.yml logs --tail=100 cloudflared
+#     docker compose -f docker-compose.production.yml logs --tail=100 migrate
+#     docker compose -f docker-compose.production.yml logs --tail=100 db
+#   All containers, including the ones that have exited (migrate, a crashed service):
+#     docker compose -f docker-compose.production.yml ps -a
+#   Logs of one service with timestamps (each restart's output follows the previous one):
+#     docker compose -f docker-compose.production.yml logs --timestamps --tail=200 <service>
+#   Why a container stopped or keeps restarting (<container>: its name from "ps -a"):
+#     docker inspect --format '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{end}}' <container>
+#   Check the resolved configuration without printing it:
+#     docker compose -f docker-compose.production.yml config --quiet
+#
+#   Safety of diagnostics: these commands print no secret. Always pass --format to
+#   inspect: its full output contains the container's environment variables, secrets
+#   included. Always pass --quiet to config: the resolved configuration it prints
+#   contains the secrets interpolated from .env.
+#
+#   Restart loops: save the logs BEFORE changing .env. After a configuration change,
+#   "up -d <service>" may recreate the container, and the logs of the old container are
+#   lost with it. Save them to a file only the owner can read:
+#     (umask 077; docker compose -f docker-compose.production.yml logs --timestamps --no-color <service> > <service>-crash.log)
+#   Exit codes: bot 2 = configuration error (for example no TELEGRAM_BOT_TOKEN), bot 1 =
+#   runtime error (for example a token rejected by Telegram); 137 = killed (SIGKILL):
+#   check oom= above, the memory limit may be too low. The api does not necessarily
+#   stop when its Mini App authentication keys are missing (see "Needed by" below):
+#   look for its WARNING in the logs and check that the auth endpoint does not answer 503.
+#
+#
+# Access: no port is published on the host. The only way in is the Cloudflare Tunnel
+# (service "cloudflared"), which reaches the backend as http://api:8000 inside the project
+# network. PostgreSQL is on an internal network shared only with migrate, api and bot.
+#
+# No env_file: every service gets only the variables listed for it, so the tunnel token
+# never reaches the backend and the application secrets never reach cloudflared or
+# PostgreSQL. An empty value means "not set" for the backend (env_ignore_empty).
+#
+# Required (compose stops with an error if one is missing): POSTGRES_DB, POSTGRES_USER,
+# POSTGRES_PASSWORD DATABASE_URL is built here from them. The same POSTGRES_PASSWORD goes to
+# PostgreSQL and, inside DATABASE_URL, to the application, unchanged. It must consist only
+# of the characters A-Z a-z 0-9 . _ ~ - (recommended: a random hex string). Never encode or
+# escape it: it is used as is in both places. Needed by the services that use them (compose
+# does not check them): TELEGRAM_BOT_TOKEN (bot, api): the bot does not start without it
+# (exit code 2). SESSION_SIGNING_KEY (api): without it, or without TELEGRAM_BOT_TOKEN, the
+# api still starts and stays healthy, but Telegram Mini App authentication is unavailable
+# (POST /api/v1/auth/telegram answers 503) and the api logs a WARNING. A signing key that is
+# set but shorter than 32 characters stops the api in production. MINIAPP_URL (api, bot; the
+# tunnel's https address): both start without it; the bot then shows no Mini App button and
+# no signed /out link is built. TUNNEL_TOKEN (cloudflared): the tunnel cannot connect
+# without it. Optional (backend defaults apply when empty):
+#
+#
+#
+# Hardening: all five services run without capabilities (cap_drop:
+
+name: travel-assistant-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardening: &hardening
+  security_opt:
+    - "no-new-privileges:true"
+  cap_drop:
+    - ALL
+
+# Variables shared by every process of the backend image.
+x-backend-env: &backend-env
+  APP_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-}
+  DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-}
+  FLIGHTS_ENABLED: "false"
+  TRAINS_ENABLED: "false"
+  DATABASE_URL: postgresql://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:?Set POSTGRES_DB}
+  DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-}
+
+# Variables of the processes that talk to Telegram users (api and bot).
+x-telegram-env: &telegram-env
+  <<: *backend-env
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  MINIAPP_URL: ${MINIAPP_URL:-}
+  SESSION_TTL: ${SESSION_TTL:-}
+
+services:
+  db:
+    image: postgres:17-alpine
+    # The image's postgres user: no root phase in the entrypoint, no capability needed.
+    user: "70:70"
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    mem_limit: 768m
+    cpus: 0.50
+    pids_limit: 256
+    logging: *logging
+    <<: *hardening
+
+  # One-shot: applies Alembic migrations, then exits. Never restarted automatically;
+  # each "docker compose up" runs it again (upgrade head is a no-op when up to date).
+  migrate:
+    build:
+      # Repository root, so the image can include data/places/places.json; what is
+      # sent is limited by the allowlist in /.dockerignore (no .env, .git, tests).
+      context: .
+      dockerfile: backend/Dockerfile
+    image: travel-assistant-backend:prod
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *backend-env
+    networks:
+      - db
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    # The image's HTTP healthcheck does not apply to a one-shot command.
+    healthcheck:
+      disable: true
+    mem_limit: 512m
+    cpus: 0.40
+    pids_limit: 64
+    logging: *logging
+    <<: *hardening
+
+  # FastAPI backend and the Mini App build (served from the same origin).
+  # Health: the image's own HEALTHCHECK (GET /health inside the container).
+  api:
+    image: travel-assistant-backend:prod
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      <<: *telegram-env
+      SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:-}
+      OUTBOUND_SIGNING_KEY: ${OUTBOUND_SIGNING_KEY:-}
+      INITDATA_MAX_AGE: ${INITDATA_MAX_AGE:-}
+      READY_CHECK_TIMEOUT: ${READY_CHECK_TIMEOUT:-}
+      CSP_MODE: ${CSP_MODE:-}
+      CSP_FRAME_ANCESTORS: ${CSP_FRAME_ANCESTORS:-}
+      HSTS_MAX_AGE: ${HSTS_MAX_AGE:-}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-}
+      RATE_LIMIT_API_PER_MINUTE: ${RATE_LIMIT_API_PER_MINUTE:-}
+      RATE_LIMIT_AUTH_IP_PER_MINUTE: ${RATE_LIMIT_AUTH_IP_PER_MINUTE:-}
+      RATE_LIMIT_AUTH_USER_PER_MINUTE: ${RATE_LIMIT_AUTH_USER_PER_MINUTE:-}
+      RATE_LIMIT_OUT_IP_PER_MINUTE: ${RATE_LIMIT_OUT_IP_PER_MINUTE:-}
+      RATE_LIMIT_MAX_KEYS: ${RATE_LIMIT_MAX_KEYS:-}
+    networks:
+      - db
+      - edge
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 512m
+    cpus: 0.50
+    pids_limit: 128
+    logging: *logging
+    <<: *hardening
+
+  # Telegram bot, long polling: outbound connections only, no HTTP endpoint.
+  bot:
+    image: travel-assistant-backend:prod
+    pull_policy: never
+    command: ["python", "-m", "app.bot"]
+    restart: unless-stopped
+    environment:
+      <<: *telegram-env
+    networks:
+      - db
+      - egress
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # The image's HEALTHCHECK probes the API on port 8000, which the bot does not serve.
+    # Disabled rather than replaced by a check that would always pass.
+    healthcheck:
+      disable: true
+    mem_limit: 384m
+    cpus: 0.35
+    pids_limit: 128
+    logging: *logging
+    <<: *hardening
+
+  # Cloudflare Tunnel (remotely managed, token from TUNNEL_TOKEN). Pinned: release 2026.12.0
+  # (GitHub cloudflare/cloudflared) and the digest of its multi-arch index (linux/amd64,
+  # linux/arm64); Docker verifies the digest when pulling. Update tag and digest together.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command: ["tunnel", "--no-autoupdate", "run"]
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks:
+      - edge
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 128
+    logging: *logging
+    <<: *hardening
+
+networks:
+  # PostgreSQL and the services that need it. Internal: no route outside the host.
+  db:
+    internal: true
+  edge: {}
+  # Outbound access for the bot (Telegram API); nothing else is attached.
+  egress: {}
+
+volumes:
+  pgdata:

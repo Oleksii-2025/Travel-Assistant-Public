@@ -237,6 +237,21 @@ def test_compose_builds_from_the_repository_root() -> None:
     assert "context: ./backend" not in text
 
 
+def test_compose_password_instruction_never_asks_for_url_encoding() -> None:
+    lines = COMPOSE.read_text(encoding="utf-8").splitlines()
+    comments = " ".join(ln.lstrip().lstrip("#").strip() for ln in lines if "#" in ln)
+    assert not re.search(r"(?i)(url|percent|%)[\s-]*(en)?cod", comments)
+    assert not re.search(r"(?i)special characters", comments)
+    assert "POSTGRES_PASSWORD: only A-Z a-z 0-9 . _ ~ - " in comments
+    assert "never encode it: the same value goes to PostgreSQL and into DATABASE_URL" in comments
+    # The connection string itself is unchanged: the password is used as it is.
+    assert (
+        "      DATABASE_URL: postgresql://${POSTGRES_USER:-travel_assistant}:"
+        "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/"
+        "${POSTGRES_DB:-travel_assistant}"
+    ) in lines
+
+
 def test_dockerfile_copies_from_the_root_context() -> None:
     lines = [ln.strip() for ln in DOCKERFILE.read_text(encoding="utf-8").splitlines()]
     copies = [ln for ln in lines if ln.startswith("COPY ") and "--from=" not in ln]

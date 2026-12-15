@@ -2,8 +2,9 @@
 #
 #   docker compose up --build
 #
-# Requires a local .env (copy .env.example) with at least POSTGRES_PASSWORD set. Ports are
-# bound to 127.0.0.1 only.
+# Requires a local .env (copy .env.example) with at least POSTGRES_PASSWORD set.
+# Ports are bound to 127.0.0.1 only. The bot is not part of this stack: run it with
+# "python -m app.bot" (see backend/README.md).
 
 name: travel-assistant
 
@@ -39,6 +40,8 @@ services:
         required: false
     environment: &backend-db-env
       # Overrides any DATABASE_URL from .env: inside compose the host is "db".
+      # POSTGRES_PASSWORD: only A-Z a-z 0-9 . _ ~ - (for example a random hex string);
+      # never encode it: the same value goes to PostgreSQL and into DATABASE_URL.
       DATABASE_URL: postgresql://${POSTGRES_USER:-travel_assistant}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-travel_assistant}
     depends_on:
       db:
