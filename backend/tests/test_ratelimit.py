@@ -203,9 +203,14 @@ def test_client_ip(peer: str | None, forwarded: list[str], trusted: tuple, expec
 
 
 def test_trusted_proxies_setting() -> None:
-    settings = load_settings(_env_file=None, rate_limit_trusted_proxies="10.0.0.0/8, ::1")
+    # The same proxies as FORWARDED_ALLOW_IPS (tests/test_trusted_proxies.py).
+    settings = load_settings(
+        _env_file=None,
+        rate_limit_trusted_proxies="10.0.0.0/24, ::1",
+        forwarded_allow_ips="10.0.0.0/24",
+    )
 
-    assert settings.rate_limit_trusted_proxies == "10.0.0.0/8 ::1"
+    assert settings.rate_limit_trusted_proxies == "10.0.0.0/24 ::1"
     assert load_settings(_env_file=None).rate_limit_trusted_proxies == ""
 
 
@@ -387,7 +392,9 @@ def test_auth_ip_limit_ignores_forged_forwarded_for(db: FakeDatabase, clock: Fak
 
 def test_auth_ip_behind_a_trusted_proxy(db: FakeDatabase, clock: FakeMonotonic) -> None:
     settings = settings_for(
-        rate_limit_auth_ip_per_minute=1, rate_limit_trusted_proxies="10.0.0.0/8"
+        rate_limit_auth_ip_per_minute=1,
+        rate_limit_trusted_proxies="10.0.0.5",
+        forwarded_allow_ips="10.0.0.5",
     )
     proxy = ("10.0.0.5", 4321)
     with client_for(settings, UsersService(db.unit_of_work), clock, proxy) as test_client:

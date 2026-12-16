@@ -33,6 +33,14 @@ ENV_FILE = PROJECT_ROOT / ".env"
 
 MIN_SIGNING_KEY_LENGTH = 32
 
+# Trusted proxies (FORWARDED_ALLOW_IPS, RATE_LIMIT_TRUSTED_PROXIES). The widest network
+# accepted per address family: an IPv4 /24 (256 addresses) or an IPv6 /64 (one standard IPv6
+# subnet). The proxy to trust is one container in one small network of this project
+# (cloudflared in "edge"): its own address, or at most that network. Anything wider reaches
+# past it into other networks; Docker's default address pools hand out whole /16 and /20
+# blocks, and 10/8, 172.16/12 and 192.168/16 span every private network of the host.
+MAX_PROXY_PREFIX: Final[dict[int, int]] = {4: 24, 6: 64}
+
 # One https origin for CSP: lower-case host name (labels of letters, digits and hyphens),
 # optional port; no wildcard, path, query or credentials.
 _HTTPS_ORIGIN = re.compile(
@@ -148,6 +156,20 @@ class Settings(BaseSettings):
     # Proxies whose X-Forwarded-For is trusted for the client IP: IPs or CIDRs separated
     # by spaces or commas. Empty (default): the header is ignored, the peer address counts.
     rate_limit_trusted_proxies: str = ""
+    # The same variable uvicorn reads for --proxy-headers (it rewrites the client address
+    # and the scheme only for these peers). Read here only to be checked: comma-separated
+    # IPs or CIDRs, never "*" or a wide network, and the same proxies as
+    # RATE_LIMIT_TRUSTED_PROXIES (loopback aside). Either way no external proxy is
+    # trusted by default: when the variable is absent, uvicorn trusts its own default,
+    # 127.0.0.1 and ::1 (processes inside the container only); when it is set to an empty
+    # string, uvicorn trusts no address at all.
+    forwarded_allow_ips: str = ""
+    # uvicorn's command line also takes --forwarded-allow-ips from UVICORN_FORWARDED_ALLOW_IPS
+    # (its auto_envvar_prefix "UVICORN"), and that value goes to uvicorn instead of
+    # FORWARDED_ALLOW_IPS, past the checks above ("*" would trust every peer). Read here
+    # only to refuse it: any non-empty value stops the start. Empty is the same as unset
+    # (the command line ignores an empty variable).
+    uvicorn_forwarded_allow_ips: str = ""
 
     # --- Travelpayouts ---
     travelpayouts_api_token: SecretStr | None = None
@@ -273,11 +295,48 @@ class Settings(BaseSettings):
         # Messages never echo the value.
         items = value.replace(",", " ").split()
         for item in items:
-            try:
-                ipaddress.ip_network(item, strict=False)
-            except ValueError:
-                raise ValueError("must be IP addresses or CIDR networks") from None
+            _proxy_network(item)
         return " ".join(items)
+
+    @field_validator("forwarded_allow_ips")
+    @classmethod
+    def _validate_forwarded_allow_ips(cls, value: str) -> str:
+        # Exactly the form uvicorn understands: items separated by commas, spaces around
+        # them allowed. uvicorn keeps anything else as a literal that matches no peer, so
+        # a typo would silently trust nothing, and "*" would trust every peer.
+        if not value.strip():
+            return ""
+        items = [item.strip() for item in value.split(",")]
+        for item in items:
+            if not item or any(char.isspace() for char in item):
+                raise ValueError("must be IP addresses or CIDR networks separated by commas")
+            _proxy_network(item)
+        return ",".join(items)
+
+    @field_validator("uvicorn_forwarded_allow_ips")
+    @classmethod
+    def _refuse_uvicorn_forwarded_allow_ips(cls, value: str) -> str:
+        # Never echo the value; whitespace only is refused too (uvicorn would get it).
+        if value != "":
+            raise ValueError(
+                "must not be set: trusted proxies go in FORWARDED_ALLOW_IPS and"
+                " RATE_LIMIT_TRUSTED_PROXIES, where they are checked"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _validate_proxy_lists_match(self) -> Settings:
+        # uvicorn (client address and scheme) and the rate limits (client_ip) must trust
+        # the same proxies, or the two would disagree about who the client is. Loopback
+        # is left aside: it is uvicorn's own default and never an external proxy.
+        if _external_proxies(self.forwarded_allow_ips) != _external_proxies(
+            self.rate_limit_trusted_proxies
+        ):
+            raise ValueError(
+                "FORWARDED_ALLOW_IPS and RATE_LIMIT_TRUSTED_PROXIES must list the same"
+                " proxies (loopback aside)"
+            )
+        return self
 
     @field_validator("places_catalog_path", "miniapp_dist_path")
     @classmethod
@@ -349,6 +408,32 @@ def _weak_keys_message(names: list[str]) -> str:
     return f"signing keys must be at least {MIN_SIGNING_KEY_LENGTH} characters: " + ", ".join(
         n.upper() for n in names
     )
+
+
+def _proxy_network(item: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network:
+    """One trusted proxy: an IP address or a narrow CIDR network. Messages never echo it.
+
+    Parsed strictly (no host bits), as uvicorn parses FORWARDED_ALLOW_IPS: "10.0.0.5/24"
+    would be a literal to uvicorn, matching nothing, but a network to a lenient parser.
+    """
+    try:
+        network = ipaddress.ip_network(item, strict=True)
+    except ValueError:
+        raise ValueError("must be IP addresses or CIDR networks without host bits") from None
+    if network.network_address.is_unspecified:
+        raise ValueError("must not include an unspecified address (0.0.0.0, ::)")
+    if network.prefixlen < MAX_PROXY_PREFIX[network.version]:
+        raise ValueError(
+            "networks must be no wider than /"
+            f"{MAX_PROXY_PREFIX[4]} (IPv4) or /{MAX_PROXY_PREFIX[6]} (IPv6)"
+        )
+    return network
+
+
+def _external_proxies(value: str) -> frozenset[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+    """The non-loopback networks of an already validated proxy list."""
+    networks = (_proxy_network(item) for item in value.replace(",", " ").split())
+    return frozenset(network for network in networks if not network.is_loopback)
 
 
 def _url_password(url: str) -> str | None:
