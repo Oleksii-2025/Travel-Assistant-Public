@@ -318,3 +318,53 @@ def test_final_image_gets_only_the_mini_app_build() -> None:
     )
     assert check < base.index("USER app")
     assert PurePosixPath(MINIAPP_IN_IMAGE).is_absolute()
+
+
+
+VITE_CONFIG = REPO / "miniapp" / "vite.config.ts"
+FRONTEND_COPIES = [
+    "COPY miniapp/package.json miniapp/package-lock.json ./",
+    "COPY miniapp/index.html miniapp/vite.config.ts miniapp/tsconfig.json"
+    " miniapp/tsconfig.node.json ./",
+    "COPY miniapp/src ./src",
+]
+
+
+def _instructions() -> list[str]:
+    """Every non-comment line of the Dockerfile, before the first FROM included."""
+    lines = (raw.strip() for raw in DOCKERFILE.read_text(encoding="utf-8").splitlines())
+    return [line for line in lines if line and not line.startswith("#")]
+
+
+def test_the_image_build_takes_no_vite_switch() -> None:
+    instructions = _instructions()
+    assert not [line for line in instructions if line.split()[0].upper() == "ARG"]
+    assert not [line for line in instructions if "VITE_" in line]
+    frontend = _stages()["frontend"]
+    # No ENV in the Node stage, and Vite is run with nothing set on its command line.
+    assert not [line for line in frontend if line.split()[0].upper() == "ENV"]
+    assert [line for line in frontend if "vite" in line and "build" in line] == [
+        "RUN npx vite build"
+    ]
+
+
+def test_the_mini_app_build_copies_only_its_sources_and_no_env_file() -> None:
+    frontend = _stages()["frontend"]
+    copies = [line for line in frontend if line.split()[0].upper() in {"COPY", "ADD"}]
+    assert copies == FRONTEND_COPIES
+    for line in copies:
+        for source in line.split()[1:-1]:
+            # Named files and src/ only: never the whole miniapp/ directory or a .env file
+            # (Vite would read miniapp/.env* while building; .dockerignore also drops them).
+            assert source.startswith("miniapp/") and source.rstrip("/") != "miniapp", line
+            assert ".env" not in source, line
+
+
+def test_vite_config_sets_no_switch_and_no_env_source() -> None:
+    # The build gets its VITE_* values only from the environment, never from the config:
+    # no fixed value (define), no other env directory or prefix, no loadEnv.
+    text = VITE_CONFIG.read_text(encoding="utf-8")
+    assert "VITE_" not in text
+    assert not re.search(r"\bdefine\s*:", text)
+    for word in ("envDir", "envPrefix", "loadEnv", "process.env"):
+        assert word not in text, word

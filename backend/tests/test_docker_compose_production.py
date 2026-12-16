@@ -141,6 +141,13 @@ def test_backend_image_is_built_once_from_the_repository_root(
     assert services["bot"]["pull_policy"] == "never"
 
 
+def test_the_image_build_gets_no_build_arguments(services: dict[str, dict[str, Any]]) -> None:
+    build = services["migrate"]["build"]
+    for key in ("args", "secrets", "ssh", "target", "additional_contexts", "dockerfile_inline"):
+        assert key not in build, key
+    assert "VITE_" not in PROD_COMPOSE.read_text(encoding="utf-8")
+
+
 def test_commands(services: dict[str, dict[str, Any]]) -> None:
     assert services["bot"]["command"] == ["python", "-m", "app.bot"]
     assert services["migrate"]["command"] == ["alembic", "upgrade", "head"]
