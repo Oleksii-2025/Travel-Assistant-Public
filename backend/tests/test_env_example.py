@@ -370,8 +370,10 @@ VARIABLES: dict[str, tuple[str, str, bool]] = {
     "RATE_LIMIT_OUT_IP_PER_MINUTE": (DEMO, "60", True),
     # A number, not a key: "KEYS" in the name says nothing about secrecy.
     "RATE_LIMIT_MAX_KEYS": (DEMO, "10000", True),
-    # Empty is the default:
+    # Empty is the default: X-Forwarded-For is ignored. Production fixes both lists to
+    # cloudflared's address in docker-compose.production.yml, not in .env.
     "RATE_LIMIT_TRUSTED_PROXIES": (EMPTY, "", True),
+    "FORWARDED_ALLOW_IPS": (EMPTY, "", True),
     # App
     "APP_ENV": (DEMO, "development", False),
     "DEFAULT_LANGUAGE": (DEMO, "en", False),

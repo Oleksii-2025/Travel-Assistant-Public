@@ -12,6 +12,7 @@ must stay a separate file.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import string
 from typing import Any
@@ -20,6 +21,7 @@ import pytest
 import yaml
 
 from app.core.config import Settings
+from app.core.ratelimit import RateLimits
 from tests.test_docker_build import COMPOSE as LOCAL_COMPOSE
 from tests.test_docker_build import REPO
 
@@ -40,6 +42,13 @@ BUDGET_MB = 3 * 1024
 BUDGET_CPUS = 2.0
 
 PIDS_LIMITS = {"db": 256, "api": 128, "bot": 128, "migrate": 64, "cloudflared": 128}
+
+EDGE_SUBNET = "192.168.250.0/27"
+EDGE_GATEWAY = "192.168.250.1"
+EDGE_IP_RANGE = "192.168.250.16/28"
+CLOUDFLARED_IP = "192.168.250.10"
+TRUSTED_PROXY = "192.168.250.10/32"
+PROXY_VARIABLES = ("FORWARDED_ALLOW_IPS", "RATE_LIMIT_TRUSTED_PROXIES")
 
 # Variables that are not backend settings: PostgreSQL's own and the tunnel token.
 NON_SETTINGS_VARIABLES = {"POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "TUNNEL_TOKEN"}
@@ -205,9 +214,10 @@ def test_project_networks(compose: dict[str, Any], services: dict[str, dict[str,
     assert networks["db"]["internal"] is True
     for name in ("edge", "egress"):
         assert not (networks[name] or {}).get("internal", False)
+    # No network is borrowed from outside the project.
     for network in networks.values():
         assert "external" not in (network or {})
-        assert "ipam" not in (network or {})
+    assert [name for name, network in networks.items() if "ipam" in (network or {})] == ["edge"]
     attached = {name: set(service["networks"]) for name, service in services.items()}
     assert attached == {
         "db": {"db"},
@@ -231,11 +241,93 @@ def test_tunnel_and_backend_share_a_network(services: dict[str, dict[str, Any]])
     assert set(services["cloudflared"]["networks"]) & set(services["api"]["networks"])
 
 
-def test_trusted_proxies_are_not_configured_yet(services: dict[str, dict[str, Any]]) -> None:
-    for service in services.values():
+# --- edge network and trusted proxy --------------------------------------
+
+
+def _edge_ipam(compose: dict[str, Any]) -> dict[str, str]:
+    config = compose["networks"]["edge"]["ipam"]["config"]
+    assert isinstance(config, list) and len(config) == 1, "edge: exactly one IPAM pool"
+    return config[0]
+
+
+def test_edge_network_has_the_fixed_subnet(compose: dict[str, Any]) -> None:
+    edge = compose["networks"]["edge"]
+    assert edge["driver"] == "bridge"
+    assert set(edge) == {"driver", "ipam"}  # no internal, external, IPv6 or driver options
+    assert set(edge["ipam"]) == {"config"}  # Docker's default IPAM driver
+    assert _edge_ipam(compose) == {
+        "subnet": EDGE_SUBNET,
+        "gateway": EDGE_GATEWAY,
+        "ip_range": EDGE_IP_RANGE,
+    }
+
+
+def test_edge_addresses_are_consistent(compose: dict[str, Any]) -> None:
+    ipam = _edge_ipam(compose)
+    subnet = ipaddress.ip_network(ipam["subnet"])  # strict: no host bits
+    gateway = ipaddress.ip_address(ipam["gateway"])
+    ip_range = ipaddress.ip_network(ipam["ip_range"])
+    assert subnet.version == 4
+    assert gateway in subnet
+    assert gateway not in {subnet.network_address, subnet.broadcast_address}
+    assert ip_range.subnet_of(subnet)
+    assert gateway not in ip_range
+
+
+def test_cloudflared_has_a_fixed_address_on_edge_only(
+    compose: dict[str, Any], services: dict[str, dict[str, Any]]
+) -> None:
+    assert services["cloudflared"]["networks"] == {"edge": {"ipv4_address": CLOUDFLARED_IP}}
+    ipam = _edge_ipam(compose)
+    subnet = ipaddress.ip_network(ipam["subnet"])
+    address = ipaddress.ip_address(CLOUDFLARED_IP)
+    assert address in subnet
+    assert address not in {
+        subnet.network_address,
+        subnet.broadcast_address,
+        ipaddress.ip_address(ipam["gateway"]),
+    }
+    # Outside the automatic range: Docker never gives this address to another container.
+    assert address not in ipaddress.ip_network(ipam["ip_range"])
+
+
+def test_no_other_service_has_a_fixed_address(services: dict[str, dict[str, Any]]) -> None:
+    for name, service in services.items():
+        if name == "cloudflared":
+            continue
+        assert isinstance(service["networks"], list), name
+    assert "ipv6_address" not in PROD_COMPOSE.read_text(encoding="utf-8")
+
+
+def test_trusted_proxy_variables_only_for_the_api(services: dict[str, dict[str, Any]]) -> None:
+    for name, service in services.items():
         env = _environment(service)
-        assert "RATE_LIMIT_TRUSTED_PROXIES" not in env
-        assert "FORWARDED_ALLOW_IPS" not in env
+        found = [key for key in PROXY_VARIABLES if key in env]
+        assert found == (list(PROXY_VARIABLES) if name == "api" else []), name
+
+
+def test_the_api_trusts_only_cloudflared(services: dict[str, dict[str, Any]]) -> None:
+    env = _environment(services["api"])
+    forwarded, rate_limit = (env[key] for key in PROXY_VARIABLES)
+    assert forwarded == rate_limit == TRUSTED_PROXY
+    trusted = ipaddress.ip_network(forwarded)
+    # Exactly cloudflared's own address, never the edge subnet or a wider network.
+    assert trusted.prefixlen == 32
+    assert trusted == ipaddress.ip_network(f"{CLOUDFLARED_IP}/32")
+    assert trusted != ipaddress.ip_network(EDGE_SUBNET)
+
+
+def test_the_trusted_proxy_passes_the_backend_checks(
+    services: dict[str, dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The values as the api gets them pass the settings checks (same list, narrow, not "*").
+    for key in PROXY_VARIABLES:
+        monkeypatch.setenv(key, _environment(services["api"])[key])
+    settings = Settings()
+    assert settings.forwarded_allow_ips == TRUSTED_PROXY
+    assert RateLimits.from_settings(settings).trusted_proxies == (
+        ipaddress.ip_network(TRUSTED_PROXY),
+    )
 
 
 # --- data ----------------------------------------------------------------------------
@@ -399,6 +491,8 @@ def test_fixed_values_are_only_non_secret_switches(services: dict[str, dict[str,
         expected[(name, "APP_ENV")] = "production"
         expected[(name, "FLIGHTS_ENABLED")] = "false"
         expected[(name, "TRAINS_ENABLED")] = "false"
+    for key in PROXY_VARIABLES:
+        expected[("api", key)] = TRUSTED_PROXY
     assert fixed == expected
 
 
@@ -810,7 +904,8 @@ def test_production_mode_with_empty_optional_values_is_valid(
     assert settings.flights_enabled is False
     assert settings.trains_enabled is False
     assert settings.telegram_bot_token is None
-    assert settings.rate_limit_trusted_proxies == ""
+    assert settings.rate_limit_trusted_proxies == TRUSTED_PROXY
+    assert settings.forwarded_allow_ips == TRUSTED_PROXY
 
 
 def test_the_build_context_rules_still_apply() -> None:

@@ -60,6 +60,13 @@
 # without it. Optional (backend defaults apply when empty):
 #
 #
+# Trusted proxy: the network "edge" has a fixed subnet 192.168.250.0/27 (gateway
+# 192.168.250.1; addresses given out automatically only from 192.168.250.16/28), and
+# cloudflared always gets 192.168.250.10, outside that range. The api trusts X-Forwarded-For
+# and X-Forwarded-Proto only from that one address: FORWARDED_ALLOW_IPS and
+# RATE_LIMIT_TRUSTED_PROXIES are both 192.168.250.10/32, fixed here (not taken from .env),
+# never the whole subnet. The backend refuses to start if the two differ or are wider.
+#
 #
 # Hardening: all five services run without capabilities (cap_drop:
 
@@ -168,6 +175,9 @@ services:
       RATE_LIMIT_AUTH_USER_PER_MINUTE: ${RATE_LIMIT_AUTH_USER_PER_MINUTE:-}
       RATE_LIMIT_OUT_IP_PER_MINUTE: ${RATE_LIMIT_OUT_IP_PER_MINUTE:-}
       RATE_LIMIT_MAX_KEYS: ${RATE_LIMIT_MAX_KEYS:-}
+      # Only cloudflared's fixed address; both lists must be identical.
+      FORWARDED_ALLOW_IPS: "192.168.250.10/32"
+      RATE_LIMIT_TRUSTED_PROXIES: "192.168.250.10/32"
     networks:
       - db
       - edge
@@ -218,7 +228,8 @@ services:
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     networks:
-      - edge
+      edge:
+        ipv4_address: 192.168.250.10
     depends_on:
       api:
         condition: service_healthy
@@ -232,7 +243,15 @@ networks:
   # PostgreSQL and the services that need it. Internal: no route outside the host.
   db:
     internal: true
-  edge: {}
+  # cloudflared and api: the tunnel's way to the backend, and outbound access (not internal:
+  # cloudflared connects out to Cloudflare).
+  edge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.250.0/27
+          gateway: 192.168.250.1
+          ip_range: 192.168.250.16/28
   # Outbound access for the bot (Telegram API); nothing else is attached.
   egress: {}
 
