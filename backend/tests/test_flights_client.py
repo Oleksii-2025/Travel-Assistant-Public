@@ -32,24 +32,23 @@ from app.core.logging import _QUIET_LOGGERS as QUIET_LOGGERS
 from app.modules.flights import client as client_module
 from app.modules.flights.client import (
     MAX_RESPONSE_BYTES,
-    MAX_RETRY_AFTER,
     MONTH_MATRIX_URL,
     USER_AGENT,
     MonthMatrixResult,
     TravelpayoutsClient,
 )
-from app.modules.flights.markets import OBSERVED_MARKETS, is_accepted_market
+from app.modules.flights.markets import ACCEPTED_MARKETS, PROJECT_MARKET, is_accepted_market
 from app.modules.flights.schemas import (
     MonthMatrixFormatError,
     MonthMatrixQuery,
     MonthMatrixQueryError,
     parse_month_matrix,
 )
-from tests.fakes import FAKE_SECRETS
+from tests.fakes import FAKE_SECRETS, FakeFlightsBudget
 
 TOKEN = FAKE_SECRETS["travelpayouts_api_token"]
 NOW = datetime(2026, 12, 12, 21, 35, tzinfo=UTC)
-MARKET = "fr"  # any accepted value: tests do not choose the product's market
+MARKET = "ch"  # any accepted value: tests do not choose the product's market
 
 Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -67,6 +66,7 @@ def query(**changes: Any) -> MonthMatrixQuery:
     return MonthMatrixQuery(**values)
 
 
+# Invented values in the shape of the provider's answers.
 RECORD: dict[str, Any] = {
     "depart_date": "2027-01-14",
     "return_date": "",
@@ -107,7 +107,11 @@ def ok(body: object = None) -> Handler:
 
 def make_client(handler: Handler, *, market: str = MARKET) -> TravelpayoutsClient:
     return TravelpayoutsClient(
-        SecretStr(TOKEN), market=market, transport=httpx.MockTransport(handler), clock=lambda: NOW
+        SecretStr(TOKEN),
+        market=market,
+        budget=FakeFlightsBudget(),
+        transport=httpx.MockTransport(handler),
+        clock=lambda: NOW,
     )
 
 
@@ -165,7 +169,7 @@ def test_query_parameters_are_exactly_the_given_ones() -> None:
         ("destination", "PAR"),
         ("month", "2027-01-01"),
         ("currency", "chf"),
-        ("market", "fr"),
+        ("market", "ch"),
         ("one_way", "true"),
         ("limit", "31"),
     ]
@@ -180,7 +184,7 @@ def test_optional_parameters_are_sent_only_when_given() -> None:
     assert params["show_to_affiliates"] == "false"
 
 
-@pytest.mark.parametrize("market", sorted(OBSERVED_MARKETS))
+@pytest.mark.parametrize("market", sorted(ACCEPTED_MARKETS))
 def test_market_is_always_sent_explicitly(market: str) -> None:
     handler, seen = recording(ok())
 
@@ -192,10 +196,18 @@ def test_market_is_always_sent_explicitly(market: str) -> None:
     assert seen[0].url.params.get_list("market") == [market]
 
 
-@pytest.mark.parametrize("market", ["", " ", "ch", "FR", "fr ", "xx", "f", "fra", None, 1])
+@pytest.mark.parametrize(
+    "market",
+    ["", " ", "CH", "ch ", " ch", "Ch", "fr", "it", "at", "ru", "us", "de", "xx", "che", None, 1],
+)
 def test_client_refuses_a_missing_empty_or_unknown_market(market: Any) -> None:
     with pytest.raises(ConfigurationError) as caught:
-        TravelpayoutsClient(SecretStr(TOKEN), market=market, transport=httpx.MockTransport(ok()))
+        TravelpayoutsClient(
+            SecretStr(TOKEN),
+            market=market,
+            budget=FakeFlightsBudget(),
+            transport=httpx.MockTransport(ok()),
+        )
     assert "market" in str(caught.value)
     if isinstance(market, str) and market.strip():
         assert market.strip() not in str(caught.value).split()
@@ -203,25 +215,33 @@ def test_client_refuses_a_missing_empty_or_unknown_market(market: Any) -> None:
 
 def test_market_is_a_required_argument() -> None:
     with pytest.raises(TypeError):
-        TravelpayoutsClient(SecretStr(TOKEN))  # type: ignore[call-arg]
+        TravelpayoutsClient(SecretStr(TOKEN), budget=FakeFlightsBudget())  # type: ignore[call-arg]
 
 
-def test_markets_list_is_not_a_choice() -> None:
-    assert "ch" not in OBSERVED_MARKETS
-    assert is_accepted_market("it") and not is_accepted_market("IT")
-    assert not is_accepted_market("fr", frozenset({"it"}))
+def test_the_one_accepted_market_is_ch() -> None:
+    """``ch`` only; other markets are no fallback."""
+    assert PROJECT_MARKET == "ch" and frozenset({"ch"}) == ACCEPTED_MARKETS
+    assert is_accepted_market("ch") and not is_accepted_market("CH")
+    for other in ("at", "fr", "it", "ru", "us", "de"):
+        assert not is_accepted_market(other)
+    assert not is_accepted_market("ch", frozenset({"it"}))
 
 
 @pytest.mark.parametrize("token", ["", "with space", "tab\there", "ünïcode", "line\nbreak"])
 def test_client_refuses_an_invalid_token(token: str) -> None:
     with pytest.raises(ConfigurationError) as caught:
-        TravelpayoutsClient(SecretStr(token), market=MARKET, transport=httpx.MockTransport(ok()))
+        TravelpayoutsClient(
+            SecretStr(token),
+            market=MARKET,
+            budget=FakeFlightsBudget(),
+            transport=httpx.MockTransport(ok()),
+        )
     assert token.strip() == "" or token not in str(caught.value)
 
 
 def test_token_must_be_a_secret() -> None:
     with pytest.raises(ConfigurationError):
-        TravelpayoutsClient(TOKEN, market=MARKET)  # type: ignore[arg-type]
+        TravelpayoutsClient(TOKEN, market=MARKET, budget=FakeFlightsBudget())  # type: ignore[arg-type]
 
 
 # --- query validation ---------------------------------------------------------------
@@ -303,7 +323,7 @@ def test_an_invalid_query_sends_nothing() -> None:
 
 def test_valid_answer_is_parsed_field_by_field() -> None:
     result = fetch(ok())
-    assert result.market == "fr" and result.query == query() and result.received_at == NOW
+    assert result.market == "ch" and result.query == query() and result.received_at == NOW
     assert result.answer.currency == "CHF"
     assert result.answer.rejected_records == 0
     first, second = result.answer.records
@@ -516,13 +536,17 @@ def test_other_client_errors(code: int) -> None:
     [
         ("30", 30),
         (" 7 ", 7),
-        ("9999999", None),
-        ("Wed, 21 Oct 2026 07:28:00 GMT", None),
-        (None, None),
-        ("999999", MAX_RETRY_AFTER),
+        ("0", 1),
+        ("9999999", 60),
+        ("Wed, 21 Oct 2026 07:28:00 GMT", 1),  # in the past of the fake budget's clock
+        (None, 60),
+        ("999999", 60),
     ],
 )
-def test_rate_limited(header: str | None, expected: int | None) -> None:
+def test_rate_limited(header: str | None, expected: int) -> None:
+    """A 429 is raised with the shared pause as ``retry_after``: Retry-After
+    bounded to 1..60 s, 60 s without a usable value (Travelpayouts blocks until the end
+    of the minute). Both header forms: tests/test_flights_retry_after.py."""
     headers = {"Retry-After": header} if header is not None else {}
     with pytest.raises(ProviderRateLimited) as caught:
         fetch(status(429, headers=headers))
@@ -684,7 +708,9 @@ def test_without_a_mock_no_real_request_can_leave() -> None:
     fails before any byte is sent to Travelpayouts."""
 
     async def main() -> None:
-        async with TravelpayoutsClient(SecretStr(TOKEN), market=MARKET) as client:
+        async with TravelpayoutsClient(
+            SecretStr(TOKEN), market=MARKET, budget=FakeFlightsBudget()
+        ) as client:
             await client.month_matrix(query())
 
     with pytest.raises(AssertionError, match="real network access in tests"):

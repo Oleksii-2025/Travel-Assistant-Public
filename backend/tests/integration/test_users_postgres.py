@@ -6,43 +6,37 @@ dropped and recreated by the migrations).
 
 from __future__ import annotations
 
-import io
 import os
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from sqlalchemy.exc import IntegrityError, OperationalError
 
-from app.core.config import get_settings, load_settings
+from app.core.config import load_settings
 from app.db import Database
 from app.modules.users import UserSettings, UserSettingsUpdate, UsersService
 from app.modules.users.repository import UserRepository
+from tests.integration.alembic_guard import downgrade, upgrade
 
 pytestmark = pytest.mark.integration
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
-BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 if not TEST_DATABASE_URL:
     pytest.skip("TEST_DATABASE_URL is not set", allow_module_level=True)
 
 
 @pytest.fixture
-def database(monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]:
+def database(alembic_config: Config) -> Iterator[Database]:
     assert TEST_DATABASE_URL is not None
-    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
-    get_settings.cache_clear()
-    config = Config(str(BACKEND_DIR / "alembic.ini"), stdout=io.StringIO())
-    config.attributes["configure_logger"] = False
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
+    config = alembic_config
+    downgrade(config, "base")
+    upgrade(config, "head")
     db = Database.from_settings(load_settings(_env_file=None, database_url=TEST_DATABASE_URL))
     yield db
     db.dispose()
-    command.downgrade(config, "base")
+    downgrade(config, "base")
 
 
 def test_service_round_trip(database: Database) -> None:

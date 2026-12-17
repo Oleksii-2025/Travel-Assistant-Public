@@ -9,31 +9,28 @@ surviving restarts. Small limits keep them fast; the window logic is the same.
 from __future__ import annotations
 
 import asyncio
-import io
 import logging
 import multiprocessing
 import os
 import threading
 from collections.abc import Iterator
-from pathlib import Path
 
 import httpx
 import pytest
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import make_url, text
 
-from app.core.config import get_settings, load_settings
+from app.core.config import load_settings
 from app.core.errors import ProviderRateLimited, ProviderUnavailable
 from app.db import Database
 from app.modules.trains.budget import OjpRequestLog, PostgresOjpBudget
 from app.modules.trains.service import TrainsService
 from tests.fakes import FAKE_OJP_REQUESTOR_REF, FAKE_SECRETS
+from tests.integration.alembic_guard import downgrade, upgrade
 
 pytestmark = pytest.mark.integration
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
-BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 if not TEST_DATABASE_URL:
     pytest.skip("TEST_DATABASE_URL is not set", allow_module_level=True)
@@ -45,18 +42,15 @@ def _database() -> Database:
 
 
 @pytest.fixture
-def database(monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]:
+def database(alembic_config: Config) -> Iterator[Database]:
     assert TEST_DATABASE_URL is not None
-    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
-    get_settings.cache_clear()
-    config = Config(str(BACKEND_DIR / "alembic.ini"), stdout=io.StringIO())
-    config.attributes["configure_logger"] = False
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
+    config = alembic_config
+    downgrade(config, "base")
+    upgrade(config, "head")
     db = _database()
     yield db
     db.dispose()
-    command.downgrade(config, "base")
+    downgrade(config, "base")
 
 
 def acquire(budget: PostgresOjpBudget) -> str | None:

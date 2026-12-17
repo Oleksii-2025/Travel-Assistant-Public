@@ -50,7 +50,8 @@ _HTTPS_ORIGIN = re.compile(
 
 _REQUESTOR_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,58}_(?:test|int|prod)")
 
-# Form of a Travelpayouts market code.
+# Form of a Travelpayouts market code. Which code is accepted is decided in the flights
+# module (ACCEPTED_MARKETS: only "ch"), not here.
 _MARKET = re.compile(r"[a-z]{2}")
 
 # FLIGHT_AMOUNTS_POLICY: the only two values. "hidden" is the default and
@@ -175,7 +176,9 @@ class Settings(BaseSettings):
     travelpayouts_api_token: SecretStr | None = None
     travelpayouts_marker: str | None = None
     # Data API market (not a secret). Here only its form is checked (two lower-case letters,
-    # unchanged);
+    # unchanged); FlightsService.from_settings also requires the project's market "ch"
+    # (flights/markets.py ACCEPTED_MARKETS). Unset or any other value: no flights service is
+    # built.
     travelpayouts_market: str | None = None
     # Flight estimates switch. Off by default: a missing or empty
     # FLIGHTS_ENABLED means false. While off, no FlightsService (Travelpayouts client) is

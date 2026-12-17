@@ -51,7 +51,7 @@ from app.modules.places.router import PlacesResponse
 from app.modules.trains.router import ConnectionsResponse, StationsResponse
 from app.modules.users import UsersService
 from app.modules.users.router import MeResponse
-from tests.fakes import FAKE_MARKER, FAKE_SECRETS, FakeBudget
+from tests.fakes import FAKE_MARKER, FAKE_SECRETS, FakeBudget, FakeFlightsBudget
 from tests.test_auth_api import TELEGRAM_ID, USER, init_data
 from tests.test_flights_api import Provider, rec
 from tests.test_trains_api import SEARCH, MonotonicClock, Ojp, trains_service
@@ -73,7 +73,8 @@ RECORDED_HEADERS: Final = ("cache-control", "retry-after", "www-authenticate")
 # Mini App routes are all of /api/v1 except the service endpoints.
 SERVICE_ROUTES: Final = {f"{API_V1_PREFIX}/health", f"{API_V1_PREFIX}/ready"}
 # Backend routes the Mini App does not call yet, so not in the shared file (the Mini App's
-# contract test requires a call for every route of the file).
+# contract test requires a call for every route of the file). Empty since the
+# API client calls flight estimates (the flight search screen).
 NOT_YET_IN_MINI_APP: Final[set[tuple[str, str]]] = set()
 
 RESPONSE_MODELS: Final[dict[str, type[BaseModel]]] = {
@@ -486,11 +487,11 @@ def generate_contract() -> dict[str, Any]:
     # market, made-up month-matrix answers. Today is 2027-01-15 in Zurich (NOW). Amounts
     # kept here (FLIGHT_AMOUNTS_POLICY=t1t2-v1), hidden in the next block.
     flights_settings = _settings(
-        flights_enabled=True, travelpayouts_market="it", flight_amounts_policy="t1t2-v1"
+        flights_enabled=True, travelpayouts_market="ch", flight_amounts_policy="t1t2-v1"
     )
     provider = Provider()
     flights = FlightsService.from_settings(
-        flights_settings, transport=httpx.MockTransport(provider)
+        flights_settings, transport=httpx.MockTransport(provider), budget=FakeFlightsBudget()
     )
     assert flights is not None
     flight_request = {
@@ -515,6 +516,9 @@ def generate_contract() -> dict[str, Any]:
         bearer = _bearer(db)
 
         def estimate(name: str, schema: str, **changes: Any) -> None:
+            # Each example gets its own provider answer: the estimates cache
+            # would otherwise serve the previous answer for the same query.
+            flights._cache.clear()
             request = flight_request | changes
             response = client.post(estimates_route, json=request, headers=bearer)
             add(name, schema, response, method="POST", route=estimates_route, request=request)
@@ -542,10 +546,10 @@ def generate_contract() -> dict[str, Any]:
 
     # The project's default amounts policy (FLIGHT_AMOUNTS_POLICY unset = hidden):
     # the same search and answer shape, every amount null.
-    hidden_settings = _settings(flights_enabled=True, travelpayouts_market="it")
+    hidden_settings = _settings(flights_enabled=True, travelpayouts_market="ch")
     hidden_provider = Provider()
     hidden_flights = FlightsService.from_settings(
-        hidden_settings, transport=httpx.MockTransport(hidden_provider)
+        hidden_settings, transport=httpx.MockTransport(hidden_provider), budget=FakeFlightsBudget()
     )
     assert hidden_flights is not None and not hidden_flights.amounts_shown
     hidden_provider.payload = {

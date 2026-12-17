@@ -42,9 +42,10 @@ def _normalise(sql: str) -> str:
 
 def test_single_head_and_linear_history() -> None:
     script = ScriptDirectory.from_config(_config(io.StringIO()))
-    assert script.get_heads() == ["0002"]
+    assert script.get_heads() == ["0003"]
     assert script.get_revision("0001").down_revision is None
     assert script.get_revision("0002").down_revision == "0001"
+    assert script.get_revision("0003").down_revision == "0002"
 
 
 def test_offline_upgrade_creates_ojp_request_log() -> None:
@@ -65,6 +66,43 @@ def test_offline_downgrade_drops_ojp_request_log() -> None:
     sql = _offline_sql("0002:0001", downgrade=True)
     assert "DROP INDEX ix_ojp_request_log_requested_at" in sql
     assert "DROP TABLE ojp_request_log" in sql
+
+
+@pytest.mark.parametrize("table", ["travelpayouts_request_log", "travelpayouts_pause"])
+def test_offline_upgrade_0003_matches_the_orm_models(table: str) -> None:
+    """Migration 0003 produces exactly the DDL of the budget's models."""
+    sql = _normalise(_offline_sql("0002:0003"))
+    expected = str(
+        CreateTable(Base.metadata.tables[table]).compile(dialect=postgresql.dialect())
+    ).strip()
+    assert _normalise(expected) in sql
+    for index in Base.metadata.tables[table].indexes:
+        compiled = str(CreateIndex(index).compile(dialect=postgresql.dialect())).strip()
+        assert _normalise(compiled) in sql
+    assert "UPDATE alembic_version SET version_num='0003'" in sql
+
+
+def test_offline_upgrade_0003_creates_only_the_budget_tables() -> None:
+    sql = _offline_sql("0002:0003")
+    assert sorted(set(_created_tables(sql))) == ["travelpayouts_pause", "travelpayouts_request_log"]
+    assert "CREATE INDEX ix_travelpayouts_request_log_requested_at" in sql
+    assert "CONSTRAINT ck_travelpayouts_pause_single_row CHECK (id = 1)" in sql
+    # Existing tables are not touched.
+    for statement in ("ALTER TABLE", "DROP TABLE", "ojp_request_log", "users"):
+        assert statement not in sql, statement
+
+
+def test_offline_downgrade_0003_drops_only_the_budget_tables() -> None:
+    sql = _offline_sql("0003:0002", downgrade=True)
+    assert "DROP TABLE travelpayouts_pause" in sql
+    assert "DROP INDEX ix_travelpayouts_request_log_requested_at" in sql
+    assert "DROP TABLE travelpayouts_request_log" in sql
+    assert "ojp_request_log" not in sql and "DROP TABLE users" not in sql
+    assert "UPDATE alembic_version SET version_num='0002'" in sql
+
+
+def _created_tables(sql: str) -> list[str]:
+    return [line.split()[2] for line in sql.splitlines() if line.startswith("CREATE TABLE ")]
 
 
 def test_offline_upgrade_creates_users_table() -> None:

@@ -32,10 +32,10 @@ from app.modules.flights.schemas import (
     parse_month_matrix,
 )
 from app.modules.flights.service import FlightsService
-from tests.fakes import FAKE_SECRETS
+from tests.fakes import FAKE_SECRETS, FakeFlightsBudget
 
 TOKEN = FAKE_SECRETS["travelpayouts_api_token"]
-MARKET = "it"  # any accepted value: tests do not choose the product's market
+MARKET = "ch"  # any accepted value: tests do not choose the product's market
 QUERY = MonthMatrixQuery(
     origin="GVA", destination="ROM", month=date(2027, 1, 1), currency="CHF", one_way=True, limit=31
 )
@@ -76,7 +76,9 @@ def service_for(handler: Any) -> FlightsService:
         travelpayouts_api_token=TOKEN,
         travelpayouts_market=MARKET,
     )
-    service = FlightsService.from_settings(settings, transport=httpx.MockTransport(handler))
+    service = FlightsService.from_settings(
+        settings, transport=httpx.MockTransport(handler), budget=FakeFlightsBudget()
+    )
     assert service is not None
     return service
 

@@ -1,5 +1,7 @@
 """Clearly fake values used to prove that secrets never leak into responses or logs."""
 
+from datetime import UTC, datetime
+
 FAKE_SECRETS: dict[str, str] = {
     "telegram_bot_token": "fake-telegram-token-for-tests-0001",
     "telegram_webhook_secret": "fake-webhook-secret-for-tests-0006",
@@ -31,3 +33,45 @@ class FakeBudget:
         if self.error is not None:
             raise self.error
         self.acquired += 1
+
+
+FAKE_BUDGET_NOW = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+
+
+class FakeFlightsBudget:
+    """Test-only ``FlightsRequestBudget``: counts acquisitions and records the
+    pauses after a 429 (the seconds ``pause_seconds`` gives with the fixed clock ``now``;
+    the hints received in ``hints``), or raises a prepared error.
+
+    Proves call order (budget before send, pause after 429) in unit tests; the real shared
+    budget is ``PostgresTravelpayoutsBudget``
+    (tests/integration/test_travelpayouts_budget_postgres.py).
+    """
+
+    def __init__(
+        self,
+        error: Exception | None = None,
+        pause_error: Exception | None = None,
+        now: datetime = FAKE_BUDGET_NOW,
+    ) -> None:
+        self.acquired = 0
+        self.pauses: list[int] = []
+        self.hints: list[tuple[object, object]] = []
+        self.error = error
+        self.pause_error = pause_error
+        self.now = now
+
+    async def acquire(self) -> None:
+        if self.error is not None:
+            raise self.error
+        self.acquired += 1
+
+    async def pause(self, retry_after: object, rate_limit_reset: object = None) -> int:
+        from app.modules.flights.budget import pause_seconds
+
+        self.hints.append((retry_after, rate_limit_reset))
+        seconds = pause_seconds(retry_after, self.now, rate_limit_reset)  # type: ignore[arg-type]
+        self.pauses.append(seconds)
+        if self.pause_error is not None:
+            raise self.pause_error
+        return seconds

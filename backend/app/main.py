@@ -47,26 +47,38 @@ def create_app(
     trains: TrainsService | None = None,
     flights: FlightsService | None = None,
 ) -> FastAPI:
-    """Build the app. ``database`` lets tests inject a fake. Otherwise an engine is created when
-    ``DATABASE_URL`` is set; creating it opens no connection, so the app also starts while
-    PostgreSQL is down (``/ready`` then answers 503). ``users`` (user lookup for Mini App
-    auth) and ``clock`` (Unix time) let tests inject fakes. By default users come from
-    ``UsersService`` over the real database; without one, and without Mini App auth
-    settings, the app still starts and ``POST /api/v1/auth/telegram`` answers 503.
-    ``places`` lets tests inject a service; by default the local catalog is loaded once here
-    (``PLACES_CATALOG_PATH``). If it is missing or invalid the app still starts and ``GET
-    /api/v1/places`` answers 503. ``trains`` lets tests inject a service (its OJP client on
-    a mock transport). By default it comes from ``TrainsService.from_settings`` — the only
-    factory, with the shared PostgreSQL request budget and this process's cache; without
-    trains settings or a database the app still starts and ``/api/v1/trains/*`` answer 503.
-    With ``TRAINS_ENABLED`` off (the default) no service is built and the endpoints answer
-    503 even if one is injected. A service built here is closed on shutdown; an injected one
-    belongs to the caller. ``flights`` lets tests inject a service (its Travelpayouts client
-    on a mock transport). By default it comes from ``FlightsService.from_settings`` — the
-    only factory of the client — and only while ``FLIGHTS_ENABLED`` is on (off by default:
-    no service, no client, ``POST /api/v1/flights/estimates`` answers 503, even if one is
-    injected). A service built here is closed on shutdown; an injected one belongs to the
-    caller."""
+    """Build the app.
+
+    ``database`` lets tests inject a fake. Otherwise an engine is created when
+    ``DATABASE_URL`` is set; creating it opens no connection, so the app also
+    starts while PostgreSQL is down (``/ready`` then answers 503).
+
+    ``users`` (user lookup for Mini App auth) and ``clock`` (Unix time) let tests inject
+    fakes. By default users come from ``UsersService`` over the real database; without
+    one, and without Mini App auth settings, the app still starts and
+    ``POST /api/v1/auth/telegram`` answers 503.
+
+    ``places`` lets tests inject a service; by default the local catalog is loaded once
+    here (``PLACES_CATALOG_PATH``). If it is missing or invalid the app still starts and
+    ``GET /api/v1/places`` answers 503.
+
+    ``trains`` lets tests inject a service (its OJP client on a mock transport). By
+    default it comes from ``TrainsService.from_settings`` — the only factory, with the
+    shared PostgreSQL request budget and this process's cache; without trains settings or
+    a database the app still starts and ``/api/v1/trains/*`` answer 503. With
+    ``TRAINS_ENABLED`` off (the default) no service is built and the endpoints answer 503
+    even if one is injected. A service built here is closed on shutdown; an injected one
+    belongs to the caller.
+
+    ``flights`` lets tests inject a service (its Travelpayouts client on a mock
+    transport). By default it comes from ``FlightsService.from_settings`` — the only
+    factory of the client — and only while ``FLIGHTS_ENABLED`` is on (off by default: no
+    service, no client, ``POST /api/v1/flights/estimates`` answers 503, even if one is
+    injected). It is built over the database (the shared request budget);
+    without a database, a usable token or market the app still starts and the endpoint
+    answers 503. A service built here is closed on shutdown; an injected one belongs to
+    the caller.
+    """
     if settings is None:
         settings = get_settings()
     configure_logging(settings.log_level, settings.secret_values())
@@ -86,8 +98,8 @@ def create_app(
         trains = owned_trains
     owned_flights: FlightsService | None = None
     # FLIGHTS_ENABLED off (the default): no service at all, so nothing can reach Travelpayouts.
-    if flights is None and settings.flights_enabled:
-        owned_flights = FlightsService.from_settings(settings)
+    if flights is None and settings.flights_enabled and isinstance(database, Database):
+        owned_flights = FlightsService.from_settings(settings, database)
         flights = owned_flights
 
     @asynccontextmanager

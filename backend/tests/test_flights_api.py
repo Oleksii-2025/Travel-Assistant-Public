@@ -33,7 +33,7 @@ from app.modules.flights import service as flights_service_module
 from app.modules.flights.service import FlightsService
 from app.modules.trains import router as trains_router_module
 from app.modules.users import UsersService
-from tests.fakes import FAKE_MARKER, FAKE_SECRETS
+from tests.fakes import FAKE_MARKER, FAKE_SECRETS, FakeFlightsBudget
 from tests.test_users import Clock, FakeDatabase
 
 URL = "/api/v1/flights/estimates"
@@ -44,7 +44,7 @@ TODAY = date(2026, 12, 12)
 TTL = 43_200
 USER = 3001
 TOKEN = FAKE_SECRETS["travelpayouts_api_token"]
-MARKET = "it"  # any accepted value: tests do not choose the product's market
+MARKET = "ch"  # any accepted value: tests do not choose the product's market
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 BODY: dict[str, Any] = {
     "origin": "ZRH",
@@ -148,7 +148,9 @@ def provider() -> Provider:
 
 
 def service_for(settings: Settings, provider: Provider) -> FlightsService:
-    service = FlightsService.from_settings(settings, transport=httpx.MockTransport(provider))
+    service = FlightsService.from_settings(
+        settings, transport=httpx.MockTransport(provider), budget=FakeFlightsBudget()
+    )
     assert service is not None
     return service
 
@@ -254,7 +256,7 @@ def test_switched_off_ignores_an_injected_service(
     "changes",
     [
         {"travelpayouts_market": None},
-        {"travelpayouts_market": "ch"},
+        {"travelpayouts_market": "fr"},  # not the project's market: no fallback
         {"travelpayouts_api_token": None},
     ],
 )
@@ -416,8 +418,10 @@ def test_no_provider_detail_or_diagnostic_reaches_the_answer(
     response = post(client, db)
     assert not keys(response.json()) & FORBIDDEN
     text = response.text
-    for fragment in ("Very Special Gate", "Example Agency", "2026-12-06", MARKET, TOKEN, "EAP"):
+    for fragment in ("Very Special Gate", "Example Agency", "2026-12-06", TOKEN, "EAP"):
         assert fragment not in text
+    # "ch" is part of ordinary words ("cached"): the market never appears as a JSON value.
+    assert f'"{MARKET}"' not in text and "market" not in text
 
 
 # --- gate -----------------------------------------------------------------
@@ -558,6 +562,7 @@ def test_other_dates_use_the_zurich_day_of_the_request(
         ({"one_way": 1}, "body.one_way"),
         ({"passengers": 2}, "body.passengers"),
         ({"market": "fr"}, "body.market"),
+        ({"market": "ch"}, "body.market"),  # the Mini App can never set the market
     ],
 )
 def test_invalid_input_is_refused_without_echo(
@@ -647,6 +652,30 @@ def test_provider_429_passes_retry_after(
     provider.handler = lambda r: httpx.Response(429, headers={"Retry-After": "30"})
     response = post(client, db)
     assert response.status_code == 503 and response.headers["retry-after"] == "30"
+
+
+def test_a_repeated_search_is_answered_from_the_estimates_cache(
+    client: TestClient, db: FakeDatabase, provider: Provider
+) -> None:
+    """The same search again (and another day of the month) sends nothing."""
+    first = post(client, db)
+    second = post(client, db)
+    other_day = post(client, db, selected_date="2027-01-15")
+    assert first.status_code == second.status_code == other_day.status_code == 200
+    assert first.json() == second.json()
+    assert other_day.json()["selected"]["depart_date"] == "2027-01-15"
+    assert len(provider.requests) == 1
+
+
+def test_a_provider_failure_is_not_cached_by_the_endpoint(
+    client: TestClient, db: FakeDatabase, provider: Provider
+) -> None:
+    provider.handler = lambda r: httpx.Response(500)
+    assert post(client, db).status_code == 503
+    provider.handler = None
+    response = post(client, db)
+    assert response.status_code == 200 and response.json()["selected"] is not None
+    assert len(provider.requests) == 2
 
 
 def test_the_shared_table_matches_the_trains_convention() -> None:

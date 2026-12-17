@@ -34,7 +34,7 @@ from app.modules.flights.schemas import (
     parse_month_matrix,
 )
 from app.modules.flights.service import FlightsService
-from tests.fakes import FAKE_SECRETS
+from tests.fakes import FAKE_SECRETS, FakeFlightsBudget
 
 TOKEN = FAKE_SECRETS["travelpayouts_api_token"]
 NOW = datetime(2026, 12, 12, 21, 0, tzinfo=UTC)
@@ -70,7 +70,7 @@ def result(*records: object, origin: str = "ZRH", destination: str = "PAR") -> M
     )
     body = {"success": True, "data": list(records), "currency": "chf"}
     answer = parse_month_matrix(body, currency="CHF")
-    return MonthMatrixResult(query=query, market="it", answer=answer, received_at=NOW)
+    return MonthMatrixResult(query=query, market="ch", answer=answer, received_at=NOW)
 
 
 def norm(res: MonthMatrixResult, day: date = DAY, **kw: Any) -> FlightEstimate:
@@ -803,10 +803,12 @@ def service_with(handler: Any, policy: str = FLIGHT_AMOUNTS_T1T2_V1) -> FlightsS
         _env_file=None,
         app_env="test",
         travelpayouts_api_token=TOKEN,
-        travelpayouts_market="it",
+        travelpayouts_market="ch",
         flight_amounts_policy=policy,
     )
-    service = FlightsService.from_settings(settings, transport=httpx.MockTransport(handler))
+    service = FlightsService.from_settings(
+        settings, transport=httpx.MockTransport(handler), budget=FakeFlightsBudget()
+    )
     assert service is not None
     return service
 
@@ -846,7 +848,7 @@ def test_service_sends_one_request_for_the_month_and_normalizes() -> None:
     params = seen[0].url.params
     assert params["origin"] == "ZRH" and params["destination"] == "PAR"
     assert params["month"] == "2027-01-01" and params["one_way"] == "true"
-    assert params["currency"] == "chf" and params["market"] == "it" and params["limit"] == "31"
+    assert params["currency"] == "chf" and params["market"] == "ch" and params["limit"] == "31"
     assert "trip_duration" not in params
     assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
     assert [d.depart_date.day for d in estimate.other_dates] == [15]
@@ -964,7 +966,7 @@ def test_a_file_record_passes_the_route_check_and_is_the_chosen_day() -> None:
         one_way=True,
         limit=31,
     )
-    res = MonthMatrixResult(query=query, market="it", answer=answer, received_at=NOW)
+    res = MonthMatrixResult(query=query, market="ch", answer=answer, received_at=NOW)
 
     estimate = normalize_month_matrix(res, date(2027, 1, 6), "economy", True, today=TODAY)
 
@@ -1002,7 +1004,7 @@ def month_result(month: date, *records: object) -> MonthMatrixResult:
     )
     body = {"success": True, "data": list(records), "currency": "chf"}
     answer = parse_month_matrix(body, currency="CHF")
-    return MonthMatrixResult(query=query, market="it", answer=answer, received_at=NOW)
+    return MonthMatrixResult(query=query, market="ch", answer=answer, received_at=NOW)
 
 
 def on(day: date, value: Any = 60, **changes: Any) -> dict[str, Any]:

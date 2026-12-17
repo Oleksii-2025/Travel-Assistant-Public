@@ -491,9 +491,18 @@ def test_no_secrets_or_init_data_in_responses_or_logs(
 
 
 def test_no_new_tables_or_migrations() -> None:
-    assert set(Base.metadata.tables) == {"users", "ojp_request_log"}
+    assert set(Base.metadata.tables) == {
+        "users",
+        "ojp_request_log",
+        "travelpayouts_request_log",
+        "travelpayouts_pause",
+    }
     versions = sorted(p.name for p in (BACKEND_DIR / "migrations" / "versions").glob("*.py"))
-    assert versions == ["0001_create_users.py", "0002_create_ojp_request_log.py"]
+    assert versions == [
+        "0001_create_users.py",
+        "0002_create_ojp_request_log.py",
+        "0003_create_travelpayouts_budget.py",
+    ]
 
 
 def test_route_is_documented_as_a_public_post(client: TestClient) -> None:

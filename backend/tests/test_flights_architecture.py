@@ -193,3 +193,190 @@ def test_checker_accepts_the_allowed_forms() -> None:
     assert violations(SERVICE_MODULE, service) == []
     assert violations(CLIENT_MODULE, client) == []
     assert violations(OTHER, "from app.modules.flights.service import FlightsService\n") == []
+
+
+# --- Shared request budget, single flight, markets ---
+
+FLIGHTS_DIR = APP_DIR / "modules" / "flights"
+
+
+def _function(path: Path, cls: str, name: str) -> ast.AsyncFunctionDef | ast.FunctionDef:
+    tree = ast.parse(path.read_text("utf-8"))
+    owner = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == cls)
+    return next(
+        n
+        for n in owner.body
+        if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == name
+    )
+
+
+def _self_calls(node: ast.AST) -> list[tuple[int, str]]:
+    """``(line, dotted name)`` of every ``self.<...>(...)`` call, in source order."""
+    found: list[tuple[int, str]] = []
+    for call in ast.walk(node):
+        if isinstance(call, ast.Call):
+            parts: list[str] = []
+            target: ast.expr = call.func
+            while isinstance(target, ast.Attribute):
+                parts.append(target.attr)
+                target = target.value
+            if isinstance(target, ast.Name) and target.id == "self" and parts:
+                found.append((call.lineno, ".".join(reversed(parts))))
+    return sorted(found)
+
+
+def test_the_client_takes_the_budget_before_it_sends() -> None:
+    """``month_matrix`` awaits ``self._budget.acquire()`` before ``self._exchange``, and
+    ``_exchange`` (the only code that sends) is called from nowhere else."""
+    client_path = FLIGHTS_DIR / "client.py"
+    calls = [name for _, name in _self_calls(_function(client_path, CLASS, "month_matrix"))]
+    assert "_budget.acquire" in calls and "_exchange" in calls
+    assert calls.index("_budget.acquire") < calls.index("_exchange")
+    tree = ast.parse(client_path.read_text("utf-8"))
+    senders = [
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and node.attr == "_exchange"
+        and isinstance(node.ctx, ast.Load)
+    ]
+    assert len(senders) == 1
+    stream_calls = [
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and node.attr in {"stream", "get", "send", "request"}
+        and isinstance(node.value, ast.Attribute)
+        and node.value.attr == "_http"
+    ]
+    assert len(stream_calls) == 1  # one place that talks to Travelpayouts
+
+
+def test_the_budget_is_built_only_by_the_flights_service_factory() -> None:
+    """``PostgresTravelpayoutsBudget`` is created only in ``FlightsService.from_settings``;
+    nothing else in ``app/`` builds a client or a budget of its own."""
+    hits: list[str] = []
+    for path in APP_DIR.rglob("*.py"):
+        tree = ast.parse(path.read_text("utf-8"))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "PostgresTravelpayoutsBudget"
+            ):
+                hits.append(f"{path.relative_to(APP_DIR).as_posix()}:{node.lineno}")
+    factory = _function(FLIGHTS_DIR / "service.py", "FlightsService", "from_settings")
+    lines = {
+        node.lineno
+        for node in ast.walk(factory)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "PostgresTravelpayoutsBudget"
+    }
+    assert len(hits) == 1 and hits == [f"modules/flights/service.py:{min(lines)}"]
+
+
+def test_the_router_reaches_neither_the_client_nor_the_budget() -> None:
+    tree = ast.parse((FLIGHTS_DIR / "router.py").read_text("utf-8"))
+    imported = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
+    imported |= {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    }
+    for module in (
+        CLIENT_MODULE,
+        "app.modules.flights.budget",
+        "app.db",
+        "app.db.session",
+        "httpx",
+        "sqlalchemy",
+    ):
+        assert module not in imported, module
+    names = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    for private in (
+        "_month_matrix",
+        "_month_matrix_shared",
+        "_month_matrix_cached",
+        "_cache",
+        "_client",
+        "_budget",
+        "_exchange",
+    ):
+        assert private not in names, private
+
+
+def test_the_service_routes_estimates_through_the_cache_and_single_flight() -> None:
+    """estimate → _month_matrix_cached → _month_matrix_shared → _month_matrix."""
+    estimate = _function(FLIGHTS_DIR / "service.py", "FlightsService", "estimate")
+    calls = [name for _, name in _self_calls(estimate)]
+    assert "_month_matrix_cached" in calls
+    assert "_month_matrix_shared" not in calls and "_month_matrix" not in calls
+    cached = _function(FLIGHTS_DIR / "service.py", "FlightsService", "_month_matrix_cached")
+    cached_calls = [name for _, name in _self_calls(cached)]
+    assert "_month_matrix_shared" in cached_calls and "_month_matrix" not in cached_calls
+    shared = _function(FLIGHTS_DIR / "service.py", "FlightsService", "_month_matrix_shared")
+    assert "_month_matrix" in [name for _, name in _self_calls(shared)]
+
+
+def test_without_a_database_there_is_no_flights_service() -> None:
+    from app.core.config import load_settings
+    from app.modules.flights.service import FlightsService
+
+    settings = load_settings(
+        _env_file=None,
+        app_env="test",
+        travelpayouts_api_token="fake-travelpayouts-token-for-tests-0002",
+        travelpayouts_market="ch",
+        flights_enabled=True,
+    )
+    assert FlightsService.from_settings(settings) is None
+    assert FlightsService.from_settings(settings, None) is None
+
+
+def test_create_app_builds_flights_only_over_a_database() -> None:
+    """``main.py`` passes the application's ``Database`` to the factory and builds no
+    service without one."""
+    tree = ast.parse((APP_DIR / "main.py").read_text("utf-8"))
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "from_settings"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "FlightsService"
+    ]
+    assert len(calls) == 1
+    (call,) = calls
+    assert [ast.unparse(arg) for arg in call.args] == ["settings", "database"]
+    assert call.keywords == []  # no test budget and no transport in the application
+
+
+def test_flights_are_off_by_default_and_need_an_explicit_market() -> None:
+    from app.core.config import load_settings
+    from app.modules.flights.markets import ACCEPTED_MARKETS
+
+    defaults = load_settings(_env_file=None)
+    assert defaults.flights_enabled is False
+    assert defaults.travelpayouts_market is None  # no default market, also not "ch"
+    assert frozenset({"ch"}) == ACCEPTED_MARKETS  # One market
+
+
+def test_no_market_fallback_in_the_flights_code() -> None:
+    """No module picks a market by itself: no string literal equal to a market value is
+    used outside ``markets.py`` (where the accepted list lives)."""
+    from app.modules.flights.markets import ACCEPTED_MARKETS
+
+    candidates = ACCEPTED_MARKETS | {"at", "fr", "it", "ru", "us", "de"}
+    for path in FLIGHTS_DIR.glob("*.py"):
+        if path.name == "markets.py":
+            continue
+        tree = ast.parse(path.read_text("utf-8"))
+        literals = {
+            node.value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        }
+        assert not (literals & candidates), path.name

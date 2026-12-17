@@ -1,24 +1,28 @@
-"""Shared request budget of the OJP key in PostgreSQL. Hence the journal lives in the
-existing PostgreSQL: table ``ojp_request_log`` — one row per request that was allowed to be
-sent; ``acquire()`` is ONE transaction: ``pg_advisory_xact_lock(OJP_BUDGET_LOCK_ID)``
-serializes every caller of every process, then the time is read from PostgreSQL
-(``clock_timestamp()`` after the lock, so all processes share one clock), rows older than 24
-h are deleted, both windows are counted and — only if both have room — the new row is
-inserted. Commit releases the lock; a full window → ``ProviderRateLimited``
-(``budget_minute`` / ``budget_day``) with the seconds until the window has room
-(``retry_after``, at least 1), nothing inserted; PostgreSQL unavailable, slow
-(``lock_timeout`` / ``statement_timeout``) or failing → ``ProviderUnavailable("ojp",
-"budget_unavailable")`` — fail closed: OJP is not called. Database details are never put in
-the error or the log. The budget is enforced inside ``OjpClient.post`` (the only place that
-sends a request), so no caller can reach OJP around it. Logs carry only fixed reason codes.
+"""Shared request budget of the OJP key in PostgreSQL.
+
+Project decisions: at most ``MINUTE_LIMIT`` (45) requests in any 60 s and
+``DAY_LIMIT`` (20 000) in any 24 h, shared by every process, worker, replica and restart,
+for the bot and the Mini App alike. Hence the journal lives in the existing PostgreSQL:
+
+* table ``ojp_request_log`` — one row per request that was allowed to be sent;
+* ``acquire()`` is ONE transaction: ``pg_advisory_xact_lock(OJP_BUDGET_LOCK_ID)``
+  serializes every caller of every process, then the time is read from PostgreSQL
+  (``clock_timestamp()`` after the lock, so all processes share one clock), rows older
+  than 24 h are deleted, both windows are counted and — only if both have room — the new
+  row is inserted. Commit releases the lock;
+* a full window → ``ProviderRateLimited`` (``budget_minute`` / ``budget_day``) with the
+  seconds until the window has room (``retry_after``, at least 1), nothing inserted;
+* PostgreSQL unavailable, slow (``lock_timeout`` / ``statement_timeout``) or failing →
+  ``ProviderUnavailable("ojp", "budget_unavailable")`` — fail closed: OJP is not called.
+  Database details are never put in the error or the log.
+
+The budget is enforced inside ``OjpClient.post`` (the only place that sends a request),
+so no caller can reach OJP around it. Logs carry only fixed reason codes.
 """
 
 from __future__ import annotations
 
 import logging
-import math
-from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Protocol
 
@@ -28,6 +32,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.core.errors import ProviderRateLimited, ProviderUnavailable
+from app.core.request_budget import Window, refusal
 from app.db.base import Base
 from app.db.session import Database
 
@@ -61,37 +66,23 @@ class OjpRequestLog(Base):
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-@dataclass(frozen=True, slots=True)
-class Window:
-    reason: str
-    limit: int
-    length: timedelta
-
-
 def budget_windows(per_minute: int = MINUTE_LIMIT, per_day: int = DAY_LIMIT) -> tuple[Window, ...]:
     if per_minute < 1 or per_day < 1:
         raise ValueError("budget limits must be positive")
     return (Window("budget_minute", per_minute, MINUTE), Window("budget_day", per_day, DAY))
 
 
-def refusal(
-    now: datetime, windows: Sequence[Window], blocking: Sequence[datetime | None]
-) -> tuple[str, int] | None:
-    """``(reason, retry_after)`` of the window that blocks longest, or ``None``.
-
-    ``blocking[i]`` is ``None`` if window ``i`` has room, else the time of the request that
-    must leave it first (the ``count - limit + 1``-th oldest inside it). A request at
-    ``t`` stays inside a window while ``t > now - length``.
-    """
-    waits = [
-        ((moment + window.length - now).total_seconds(), window.reason)
-        for window, moment in zip(windows, blocking, strict=True)
-        if moment is not None
-    ]
-    if not waits:
-        return None
-    wait, reason = max(waits)
-    return reason, max(1, math.ceil(wait))
+__all__ = [
+    "DAY_LIMIT",
+    "MINUTE_LIMIT",
+    "OJP_BUDGET_LOCK_ID",
+    "OjpRequestLog",
+    "PostgresOjpBudget",
+    "RequestBudget",
+    "Window",
+    "budget_windows",
+    "refusal",
+]
 
 
 class PostgresOjpBudget:
