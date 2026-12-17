@@ -3,6 +3,9 @@
  * Travelpayouts). The answers are test data shaped like the backend's contract.
  */
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -91,7 +94,7 @@ function fakeWebApp(): TelegramWebApp {
 
 function renderApp(
   handler: ReturnType<typeof backend>,
-  options: { flightsEnabled?: boolean; trainsEnabled?: boolean } = {},
+  options: { flightsEnabled?: boolean; trainsEnabled?: boolean; now?: number } = {},
 ) {
   const fake = fakeFetch(handler);
   const client = createApiClient({ getInitData: () => INIT_DATA, fetchImpl: fake.fetchImpl });
@@ -100,7 +103,7 @@ function renderApp(
   if (options.trainsEnabled !== undefined) props.trainsEnabled = options.trainsEnabled;
   render(
     <I18nProvider initialLanguage="en">
-      <App webApp={fakeWebApp()} hasInitData client={client} now={() => NOW} {...props} />
+      <App webApp={fakeWebApp()} hasInitData client={client} now={() => options.now ?? NOW} {...props} />
     </I18nProvider>,
   );
   return { calls: fake.calls, user: userEvent.setup() };
@@ -570,6 +573,8 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       [502, "provider_error", false, "The estimate data could not be used this time. Please try again later.", false],
       [503, "service_unavailable", false, "Flight estimates are switched off at the moment. They cannot be used for now.", false],
       [503, "provider_unavailable", true, "Please try again in a few minutes.", true],
+      // The shared request budget is used up or a provider 429 paused the requests.
+      [503, "provider_busy", true, "Estimate searches are temporarily limited. Please try again a little later.", true],
       [504, "provider_timeout", true, "The estimate data took too long to arrive. Please try again.", true],
     ])("%i %s (retryable %s)", async (status, code, retryable, text, retry) => {
       const { user, calls } = renderApp(backend(() => apiError(status, code, retryable)), { flightsEnabled: true });
@@ -622,5 +627,88 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       expect(screen.queryByRole("button", { name: "Search flights" })).not.toBeInTheDocument();
       expect(screen.queryByText(/CHF/)).not.toBeInTheDocument();
     });
+  });
+});
+
+/**
+ * The answers are the backend's contract examples (src/test/contract/api-contract.json),
+ * written by backend/tests/test_api_contract.py from POST /api/v1/flights/estimates →
+ * FlightsService → TravelpayoutsClient over a mocked Travelpayouts (no network). Today there
+ * is 15 January 2027 in Zurich, the search Zurich → Paris on 14 February 2027.
+ */
+describe("end to end with the backend's contract answers", () => {
+  interface Example {
+    name: string;
+    request: unknown;
+    status: number;
+    headers: Record<string, string>;
+    body: unknown;
+  }
+  const contract = JSON.parse(
+    // Vitest runs from the Mini App's root (jsdom: import.meta.url is not a file URL here).
+    readFileSync(join(process.cwd(), "src", "test", "contract", "api-contract.json"), "utf-8"),
+  ) as { examples: Example[] };
+  const example = (name: string): Example => {
+    const found = contract.examples.find((item) => item.name === name);
+    if (found === undefined) throw new Error(`no contract example ${name}`);
+    return found;
+  };
+  const CONTRACT_NOW = Date.parse("2027-01-15T10:00:00Z");
+
+  async function searchWith(name: string) {
+    const recorded = example(name);
+    const { user, calls } = renderApp(
+      backend(() => json(recorded.status, recorded.body, recorded.headers)),
+      { flightsEnabled: true, now: CONTRACT_NOW },
+    );
+    await chooseSwiss(user, "From", /Zurich Airport/);
+    await pick(user, /^To:/, "Paris", /^Paris\s*City/);
+    await user.click(screen.getByRole("button", { name: /^Departure date/ }));
+    await user.click(screen.getByRole("button", { name: "Next month" }));
+    await user.click(screen.getByRole("button", { name: "Sunday, 14 February 2027" }));
+    await user.click(searchButton());
+    // The form sends exactly the request the backend's example was made with.
+    await waitFor(() => expect(bodies(calls)).toEqual([recorded.request]));
+    return { user, calls };
+  }
+
+  it("estimates: the chosen day and the other days as the backend answered them", async () => {
+    await searchWith("flights.estimates");
+    const results = await screen.findByRole("region", { name: "Cached estimates" });
+    const selected = within(results).getByRole("region", { name: "Your departure date" });
+    expect((selected.textContent ?? "").replace(/\u00a0/g, " ")).toContain("Sun, 14 Feb 2027CHF 59.00");
+    const others = within(results).getByRole("region", { name: "Other dates this month" });
+    expect(within(others).getAllByRole("listitem").map((item) => (item.textContent ?? "").replace(/\u00a0/g, " "))).toEqual([
+      "Wed, 3 Feb 2027CHF 72.50Direct",
+      "Sat, 20 Feb 2027CHF 10,000.00Connections: not specified",
+    ]);
+    expect(screen.queryByRole("link")).not.toBeInTheDocument(); // no seller link
+  });
+
+  it("hidden amounts (the project's default policy): dates and stops, no amount", async () => {
+    await searchWith("flights.amounts_hidden");
+    const results = await screen.findByRole("region", { name: "Cached estimates" });
+    expect(results).not.toHaveTextContent(/CHF/);
+    expect(within(results).getByRole("note")).toHaveTextContent(/^Amounts are not shown in the app yet\./);
+  });
+
+  it("no results: says no cached figures were found, never 'no flights'", async () => {
+    await searchWith("flights.empty");
+    const results = await screen.findByRole("region", { name: "Cached estimates" });
+    expect(results).toHaveTextContent(/No suitable cached/i);
+    expect(results).not.toHaveTextContent(/no flights/i);
+  });
+
+  it.each([
+    ["flights.provider_busy", "Estimate searches are temporarily limited. Please try again a little later.", true],
+    ["flights.provider_unavailable", "Please try again in a few minutes.", true],
+    ["flights.provider_timeout", "The estimate data took too long to arrive. Please try again.", true],
+    ["flights.provider_error", "The estimate data could not be used this time. Please try again later.", false],
+  ])("%s: a clear message, retry only when it can help", async (name, text, retry) => {
+    await searchWith(name);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(within(alert).queryByRole("button", { name: "Try again" }) !== null).toBe(retry);
+    expect(screen.queryByText(/CHF/)).not.toBeInTheDocument();
   });
 });

@@ -80,6 +80,9 @@ export type FlightResults =
       kind: ApiErrorKind;
       /** HTTP status; null without a response (network) or for an unexpected error. */
       httpStatus: number | null;
+      /** The backend's error code (e.g. `provider_busy`: the shared request budget or a
+       * pause after a provider 429); only chooses the message, never shown. */
+      code: string | null;
       /** Whether "Try again" is offered: the backend's `retryable` (api/errors.ts). */
       retryable: boolean;
     };

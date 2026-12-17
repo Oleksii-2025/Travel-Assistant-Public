@@ -76,6 +76,8 @@ function errorText(results: Extract<FlightResults, { status: "error" }>): Messag
     case "rate_limited":
       return "status.rate_limited.body";
     case "unavailable":
+      // The shared request budget is used up or the provider asked us to pause.
+      if (results.code === "provider_busy") return "flights.error.busy";
       if (results.httpStatus === 502) return "flights.error.provider";
       if (results.httpStatus === 504) return "flights.error.timeout";
       return "status.unavailable.body";
@@ -216,7 +218,7 @@ export function FlightSearchScreen({
         controller.current = null;
         // An answer about another day than the one asked for is never shown as its own.
         if (result.selected_date !== query.selected_date) {
-          onResults({ status: "error", query, kind: "server", httpStatus: null, retryable: true });
+          onResults({ status: "error", query, kind: "server", httpStatus: null, code: null, retryable: true });
           return;
         }
         onResults({ status: "done", query, result });
@@ -235,6 +237,7 @@ export function FlightSearchScreen({
           query,
           kind,
           httpStatus: error instanceof ApiError ? error.status : null,
+          code: error instanceof ApiError ? error.code : null,
           // Errors other than ApiError (a bug) may be tried again.
           retryable: error instanceof ApiError ? error.retryable : true,
         });
