@@ -173,6 +173,10 @@
         }
       },
       "properties": {
+        "guest": {
+          "title": "Guest",
+          "type": "boolean"
+        },
         "language": {
           "enum": [
             "fr",
@@ -204,12 +208,28 @@
               "type": "null"
             }
           ]
+        },
+        "partner_links_available": {
+          "title": "Partner Links Available",
+          "type": "boolean"
+        },
+        "flights_available": {
+          "title": "Flights Available",
+          "type": "boolean"
+        },
+        "trains_available": {
+          "title": "Trains Available",
+          "type": "boolean"
         }
       },
       "required": [
+        "guest",
         "language",
         "home_airport",
-        "home_airport_place"
+        "home_airport_place",
+        "partner_links_available",
+        "flights_available",
+        "trains_available"
       ],
       "title": "MeResponse",
       "type": "object"
@@ -871,12 +891,53 @@
                 }
               ],
               "title": "Number Of Changes"
+            },
+            "freshness": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "t1",
+                    "t2"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Freshness"
+            },
+            "observed_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Observed At"
+            },
+            "observed_hours_ago": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Observed Hours Ago"
             }
           },
           "required": [
             "depart_date",
             "amount",
-            "number_of_changes"
+            "number_of_changes",
+            "freshness",
+            "observed_at",
+            "observed_hours_ago"
           ],
           "title": "DayEstimateItem",
           "type": "object"
@@ -913,6 +974,10 @@
           ],
           "title": "Unsupported Reason"
         },
+        "amounts_shown": {
+          "title": "Amounts Shown",
+          "type": "boolean"
+        },
         "selected": {
           "anyOf": [
             {
@@ -936,10 +1001,322 @@
         "currency",
         "selected_date",
         "unsupported_reason",
+        "amounts_shown",
         "selected",
         "other_dates"
       ],
       "title": "EstimateResponse",
+      "type": "object"
+    },
+    "PartnerLinkResponse": {
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Url"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "PartnerLinkResponse",
+      "type": "object"
+    },
+    "ObservationsResponse": {
+      "$defs": {
+        "ObservationConnectionItem": {
+          "properties": {
+            "arrival_airport": {
+              "title": "Arrival Airport",
+              "type": "string"
+            },
+            "departure_airport": {
+              "title": "Departure Airport",
+              "type": "string"
+            },
+            "minutes": {
+              "title": "Minutes",
+              "type": "integer"
+            },
+            "airport_change": {
+              "title": "Airport Change",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "arrival_airport",
+            "departure_airport",
+            "minutes",
+            "airport_change"
+          ],
+          "title": "ObservationConnectionItem",
+          "type": "object"
+        },
+        "ObservationDirectionItem": {
+          "properties": {
+            "departure": {
+              "$ref": "#/$defs/ObservationTimeItem"
+            },
+            "arrival": {
+              "$ref": "#/$defs/ObservationTimeItem"
+            },
+            "duration_minutes": {
+              "title": "Duration Minutes",
+              "type": "integer"
+            },
+            "legs": {
+              "items": {
+                "$ref": "#/$defs/ObservationLegItem"
+              },
+              "title": "Legs",
+              "type": "array"
+            },
+            "connections": {
+              "items": {
+                "$ref": "#/$defs/ObservationConnectionItem"
+              },
+              "title": "Connections",
+              "type": "array"
+            }
+          },
+          "required": [
+            "departure",
+            "arrival",
+            "duration_minutes",
+            "legs",
+            "connections"
+          ],
+          "title": "ObservationDirectionItem",
+          "type": "object"
+        },
+        "ObservationItem": {
+          "properties": {
+            "amount": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Amount"
+            },
+            "freshness": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "t1",
+                    "t2"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Freshness"
+            },
+            "observed_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Observed At"
+            },
+            "observed_hours_ago": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Observed Hours Ago"
+            },
+            "baggage": {
+              "enum": [
+                "included",
+                "unknown"
+              ],
+              "title": "Baggage",
+              "type": "string"
+            },
+            "outbound": {
+              "$ref": "#/$defs/ObservationDirectionItem"
+            },
+            "inbound": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ObservationDirectionItem"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "amount",
+            "freshness",
+            "observed_at",
+            "observed_hours_ago",
+            "baggage",
+            "outbound",
+            "inbound"
+          ],
+          "title": "ObservationItem",
+          "type": "object"
+        },
+        "ObservationLegItem": {
+          "properties": {
+            "origin": {
+              "title": "Origin",
+              "type": "string"
+            },
+            "destination": {
+              "title": "Destination",
+              "type": "string"
+            },
+            "departure": {
+              "$ref": "#/$defs/ObservationTimeItem"
+            },
+            "arrival": {
+              "$ref": "#/$defs/ObservationTimeItem"
+            },
+            "carrier": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Carrier"
+            },
+            "flight_number": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Flight Number"
+            }
+          },
+          "required": [
+            "origin",
+            "destination",
+            "departure",
+            "arrival",
+            "carrier",
+            "flight_number"
+          ],
+          "title": "ObservationLegItem",
+          "type": "object"
+        },
+        "ObservationTimeItem": {
+          "properties": {
+            "local": {
+              "title": "Local",
+              "type": "string"
+            },
+            "utc_offset_minutes": {
+              "title": "Utc Offset Minutes",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "local",
+            "utc_offset_minutes"
+          ],
+          "title": "ObservationTimeItem",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "price_kind": {
+          "const": "cached_observation",
+          "title": "Price Kind",
+          "type": "string"
+        },
+        "currency": {
+          "const": "CHF",
+          "title": "Currency",
+          "type": "string"
+        },
+        "trip_type": {
+          "enum": [
+            "one_way",
+            "round_trip"
+          ],
+          "title": "Trip Type",
+          "type": "string"
+        },
+        "depart_date": {
+          "format": "date",
+          "title": "Depart Date",
+          "type": "string"
+        },
+        "return_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Return Date"
+        },
+        "status": {
+          "enum": [
+            "found",
+            "no_data",
+            "stale"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "amounts_shown": {
+          "title": "Amounts Shown",
+          "type": "boolean"
+        },
+        "observations": {
+          "items": {
+            "$ref": "#/$defs/ObservationItem"
+          },
+          "title": "Observations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "price_kind",
+        "currency",
+        "trip_type",
+        "depart_date",
+        "return_date",
+        "status",
+        "amounts_shown",
+        "observations"
+      ],
+      "title": "ObservationsResponse",
       "type": "object"
     },
     "ErrorResponse": {
@@ -1062,6 +1439,82 @@
         "error": {
           "code": "user_not_registered",
           "message_key": "errors.user_not_registered",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "guest.session",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/auth/guest",
+      "request": {},
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "SessionResponse",
+      "body": {
+        "access_token": "fake-session-token",
+        "token_type": "bearer",
+        "expires_in": 3600
+      }
+    },
+    {
+      "name": "guest.me",
+      "origin": "api",
+      "method": "GET",
+      "route": "/api/v1/me",
+      "request": {},
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "MeResponse",
+      "body": {
+        "guest": true,
+        "language": "fr",
+        "home_airport": null,
+        "home_airport_place": null,
+        "partner_links_available": false,
+        "flights_available": false,
+        "trains_available": true
+      }
+    },
+    {
+      "name": "guest.not_allowed",
+      "origin": "api",
+      "method": "PATCH",
+      "route": "/api/v1/me",
+      "request": {
+        "home_airport": "GVA"
+      },
+      "status": 403,
+      "headers": {},
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "guest_not_allowed",
+          "message_key": "errors.guest_not_allowed",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "guest.switched_off",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/auth/guest",
+      "request": {},
+      "status": 403,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "guest_access_disabled",
+          "message_key": "errors.guest_access_disabled",
           "retryable": false
         }
       }
@@ -1244,9 +1697,13 @@
       },
       "schema": "MeResponse",
       "body": {
+        "guest": false,
         "language": "en",
         "home_airport": null,
-        "home_airport_place": null
+        "home_airport_place": null,
+        "partner_links_available": false,
+        "flights_available": false,
+        "trains_available": true
       }
     },
     {
@@ -1263,6 +1720,7 @@
       },
       "schema": "MeResponse",
       "body": {
+        "guest": false,
         "language": "en",
         "home_airport": "GVA",
         "home_airport_place": {
@@ -1274,7 +1732,10 @@
           "country": "CH",
           "city_code": null,
           "airports": []
-        }
+        },
+        "partner_links_available": false,
+        "flights_available": false,
+        "trains_available": true
       }
     },
     {
@@ -2114,21 +2575,39 @@
         "currency": "CHF",
         "selected_date": "2027-02-14",
         "unsupported_reason": null,
+        "amounts_shown": true,
         "selected": {
           "depart_date": "2027-02-14",
           "amount": "59",
-          "number_of_changes": 1
+          "number_of_changes": 1,
+          "freshness": "t1",
+          "observed_at": "2027-01-14T20:00:00Z",
+          "observed_hours_ago": 12
         },
         "other_dates": [
           {
             "depart_date": "2027-02-03",
             "amount": "72.5",
-            "number_of_changes": 0
+            "number_of_changes": 0,
+            "freshness": "t2",
+            "observed_at": "2027-01-13T06:00:00Z",
+            "observed_hours_ago": 50
           },
           {
             "depart_date": "2027-02-20",
             "amount": "10000",
-            "number_of_changes": null
+            "number_of_changes": null,
+            "freshness": "t1",
+            "observed_at": "2027-01-15T05:00:00Z",
+            "observed_hours_ago": 3
+          },
+          {
+            "depart_date": "2027-02-25",
+            "amount": null,
+            "number_of_changes": 1,
+            "freshness": null,
+            "observed_at": null,
+            "observed_hours_ago": null
           }
         ]
       }
@@ -2155,6 +2634,7 @@
         "currency": "CHF",
         "selected_date": "2027-02-14",
         "unsupported_reason": null,
+        "amounts_shown": true,
         "selected": null,
         "other_dates": []
       }
@@ -2181,6 +2661,7 @@
         "currency": "CHF",
         "selected_date": "2027-02-14",
         "unsupported_reason": "unsupported_cabin",
+        "amounts_shown": true,
         "selected": null,
         "other_dates": []
       }
@@ -2207,6 +2688,7 @@
         "currency": "CHF",
         "selected_date": "2027-02-14",
         "unsupported_reason": "unsupported_trip_type",
+        "amounts_shown": true,
         "selected": null,
         "other_dates": []
       }
@@ -2362,16 +2844,23 @@
         "currency": "CHF",
         "selected_date": "2027-02-14",
         "unsupported_reason": null,
+        "amounts_shown": false,
         "selected": {
           "depart_date": "2027-02-14",
           "amount": null,
-          "number_of_changes": 1
+          "number_of_changes": 1,
+          "freshness": null,
+          "observed_at": null,
+          "observed_hours_ago": null
         },
         "other_dates": [
           {
             "depart_date": "2027-02-03",
             "amount": null,
-            "number_of_changes": 0
+            "number_of_changes": 0,
+            "freshness": null,
+            "observed_at": null,
+            "observed_hours_ago": null
           }
         ]
       }
@@ -2387,6 +2876,649 @@
         "selected_date": "2027-02-14",
         "cabin": "economy",
         "one_way": true
+      },
+      "status": 503,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "service_unavailable",
+          "message_key": "errors.service_unavailable",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "partner_link.link",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/partner-link",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "depart_date": "2027-02-14",
+        "return_date": "2027-02-20",
+        "cabin": "economy",
+        "adults": 1,
+        "children": 0,
+        "infants": 0
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "PartnerLinkResponse",
+      "body": {
+        "url": "https://app.example.test/out?u=https%3A%2F%2Fpartner.example%2Fclick%3Fm%3D777002%26u%3DZRH1402PAR20021&exp=1800086400&sig=Ux6ShrEOe7B21TVjWNnP97v4ETqsCFMPIjuS9iiqI2k"
+      }
+    },
+    {
+      "name": "partner_link.none",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/partner-link",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "depart_date": "2027-02-14",
+        "return_date": "2027-02-20",
+        "cabin": "economy",
+        "adults": 2,
+        "children": 0,
+        "infants": 0
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "PartnerLinkResponse",
+      "body": {
+        "url": null
+      }
+    },
+    {
+      "name": "partner_link.validation",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/partner-link",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "depart_date": "2027-02-14",
+        "return_date": "2027-02-20",
+        "cabin": "economy",
+        "adults": 1,
+        "children": 0,
+        "infants": 0,
+        "source": "telegram_bot"
+      },
+      "status": 422,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "validation_error",
+          "message_key": "errors.validation_error",
+          "retryable": false,
+          "fields": [
+            "body.source"
+          ]
+        }
+      }
+    },
+    {
+      "name": "partner_link.switched_off",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/partner-link",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "depart_date": "2027-02-14",
+        "return_date": "2027-02-20",
+        "cabin": "economy",
+        "adults": 1,
+        "children": 0,
+        "infants": 0
+      },
+      "status": 503,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "service_unavailable",
+          "message_key": "errors.service_unavailable",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "observations.one_way",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": null
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ObservationsResponse",
+      "body": {
+        "price_kind": "cached_observation",
+        "currency": "CHF",
+        "trip_type": "one_way",
+        "depart_date": "2027-01-23",
+        "return_date": null,
+        "status": "found",
+        "amounts_shown": true,
+        "observations": [
+          {
+            "amount": "151.5",
+            "freshness": "t2",
+            "observed_at": "2027-01-13T06:00:00Z",
+            "observed_hours_ago": 50,
+            "baggage": "unknown",
+            "outbound": {
+              "departure": {
+                "local": "2027-01-23T06:30",
+                "utc_offset_minutes": 60
+              },
+              "arrival": {
+                "local": "2027-01-23T09:30",
+                "utc_offset_minutes": 0
+              },
+              "duration_minutes": 240,
+              "legs": [
+                {
+                  "origin": "ZRH",
+                  "destination": "FRA",
+                  "departure": {
+                    "local": "2027-01-23T06:30",
+                    "utc_offset_minutes": 60
+                  },
+                  "arrival": {
+                    "local": "2027-01-23T07:25",
+                    "utc_offset_minutes": 60
+                  },
+                  "carrier": "LH",
+                  "flight_number": "1185"
+                },
+                {
+                  "origin": "FRA",
+                  "destination": "LHR",
+                  "departure": {
+                    "local": "2027-01-23T08:45",
+                    "utc_offset_minutes": 60
+                  },
+                  "arrival": {
+                    "local": "2027-01-23T09:30",
+                    "utc_offset_minutes": 0
+                  },
+                  "carrier": "LH",
+                  "flight_number": "900"
+                }
+              ],
+              "connections": [
+                {
+                  "arrival_airport": "FRA",
+                  "departure_airport": "FRA",
+                  "minutes": 80,
+                  "airport_change": false
+                }
+              ]
+            },
+            "inbound": null
+          },
+          {
+            "amount": "182",
+            "freshness": "t1",
+            "observed_at": "2027-01-15T05:00:00Z",
+            "observed_hours_ago": 3,
+            "baggage": "included",
+            "outbound": {
+              "departure": {
+                "local": "2027-01-23T07:05",
+                "utc_offset_minutes": 60
+              },
+              "arrival": {
+                "local": "2027-01-23T07:50",
+                "utc_offset_minutes": 0
+              },
+              "duration_minutes": 105,
+              "legs": [
+                {
+                  "origin": "ZRH",
+                  "destination": "LHR",
+                  "departure": {
+                    "local": "2027-01-23T07:05",
+                    "utc_offset_minutes": 60
+                  },
+                  "arrival": {
+                    "local": "2027-01-23T07:50",
+                    "utc_offset_minutes": 0
+                  },
+                  "carrier": "LX",
+                  "flight_number": "318"
+                }
+              ],
+              "connections": []
+            },
+            "inbound": null
+          },
+          {
+            "amount": "240",
+            "freshness": "t1",
+            "observed_at": "2027-01-15T05:00:00Z",
+            "observed_hours_ago": 3,
+            "baggage": "unknown",
+            "outbound": {
+              "departure": {
+                "local": "2027-01-23T13:10",
+                "utc_offset_minutes": 60
+              },
+              "arrival": {
+                "local": "2027-01-23T13:55",
+                "utc_offset_minutes": 0
+              },
+              "duration_minutes": 105,
+              "legs": [
+                {
+                  "origin": "ZRH",
+                  "destination": "LHR",
+                  "departure": {
+                    "local": "2027-01-23T13:10",
+                    "utc_offset_minutes": 60
+                  },
+                  "arrival": {
+                    "local": "2027-01-23T13:55",
+                    "utc_offset_minutes": 0
+                  },
+                  "carrier": null,
+                  "flight_number": null
+                }
+              ],
+              "connections": []
+            },
+            "inbound": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "observations.round_trip",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": "2027-01-24"
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ObservationsResponse",
+      "body": {
+        "price_kind": "cached_observation",
+        "currency": "CHF",
+        "trip_type": "round_trip",
+        "depart_date": "2027-01-23",
+        "return_date": "2027-01-24",
+        "status": "found",
+        "amounts_shown": true,
+        "observations": [
+          {
+            "amount": "431.5",
+            "freshness": "t1",
+            "observed_at": "2027-01-15T05:00:00Z",
+            "observed_hours_ago": 3,
+            "baggage": "unknown",
+            "outbound": {
+              "departure": {
+                "local": "2027-01-23T06:30",
+                "utc_offset_minutes": 60
+              },
+              "arrival": {
+                "local": "2027-01-23T09:30",
+                "utc_offset_minutes": 0
+              },
+              "duration_minutes": 240,
+              "legs": [
+                {
+                  "origin": "ZRH",
+                  "destination": "FRA",
+                  "departure": {
+                    "local": "2027-01-23T06:30",
+                    "utc_offset_minutes": 60
+                  },
+                  "arrival": {
+                    "local": "2027-01-23T07:25",
+                    "utc_offset_minutes": 60
+                  },
+                  "carrier": "LH",
+                  "flight_number": "1185"
+                },
+                {
+                  "origin": "FRA",
+                  "destination": "LHR",
+                  "departure": {
+                    "local": "2027-01-23T08:45",
+                    "utc_offset_minutes": 60
+                  },
+                  "arrival": {
+                    "local": "2027-01-23T09:30",
+                    "utc_offset_minutes": 0
+                  },
+                  "carrier": "LH",
+                  "flight_number": "900"
+                }
+              ],
+              "connections": [
+                {
+                  "arrival_airport": "FRA",
+                  "departure_airport": "FRA",
+                  "minutes": 80,
+                  "airport_change": false
+                }
+              ]
+            },
+            "inbound": {
+              "departure": {
+                "local": "2027-01-24T18:00",
+                "utc_offset_minutes": 0
+              },
+              "arrival": {
+                "local": "2027-01-24T20:40",
+                "utc_offset_minutes": 60
+              },
+              "duration_minutes": 100,
+              "legs": [
+                {
+                  "origin": "LHR",
+                  "destination": "ZRH",
+                  "departure": {
+                    "local": "2027-01-24T18:00",
+                    "utc_offset_minutes": 0
+                  },
+                  "arrival": {
+                    "local": "2027-01-24T20:40",
+                    "utc_offset_minutes": 60
+                  },
+                  "carrier": "LX",
+                  "flight_number": "325"
+                }
+              ],
+              "connections": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "observations.no_data",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": null
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ObservationsResponse",
+      "body": {
+        "price_kind": "cached_observation",
+        "currency": "CHF",
+        "trip_type": "one_way",
+        "depart_date": "2027-01-23",
+        "return_date": null,
+        "status": "no_data",
+        "amounts_shown": true,
+        "observations": []
+      }
+    },
+    {
+      "name": "observations.stale",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": null
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ObservationsResponse",
+      "body": {
+        "price_kind": "cached_observation",
+        "currency": "CHF",
+        "trip_type": "one_way",
+        "depart_date": "2027-01-23",
+        "return_date": null,
+        "status": "stale",
+        "amounts_shown": true,
+        "observations": []
+      }
+    },
+    {
+      "name": "observations.validation",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "ZRH",
+        "depart_date": "2027-01-23",
+        "return_date": null
+      },
+      "status": 422,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "validation_error",
+          "message_key": "errors.validation_error",
+          "retryable": false,
+          "fields": [
+            "body.destination"
+          ]
+        }
+      }
+    },
+    {
+      "name": "observations.provider_busy",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": null
+      },
+      "status": 503,
+      "headers": {
+        "cache-control": "no-store",
+        "retry-after": "12"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "provider_busy",
+          "message_key": "errors.provider_busy",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "name": "observations.provider_unavailable",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": null
+      },
+      "status": 503,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "provider_unavailable",
+          "message_key": "errors.provider_unavailable",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "name": "observations.provider_timeout",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": null
+      },
+      "status": 504,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "provider_timeout",
+          "message_key": "errors.provider_timeout",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "name": "observations.provider_error",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": null
+      },
+      "status": 502,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ErrorResponse",
+      "body": {
+        "error": {
+          "code": "provider_error",
+          "message_key": "errors.provider_error",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "name": "observations.amounts_hidden",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": null
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "ObservationsResponse",
+      "body": {
+        "price_kind": "cached_observation",
+        "currency": "CHF",
+        "trip_type": "one_way",
+        "depart_date": "2027-01-23",
+        "return_date": null,
+        "status": "found",
+        "amounts_shown": false,
+        "observations": [
+          {
+            "amount": null,
+            "freshness": null,
+            "observed_at": null,
+            "observed_hours_ago": null,
+            "baggage": "unknown",
+            "outbound": {
+              "departure": {
+                "local": "2027-01-23T07:05",
+                "utc_offset_minutes": 60
+              },
+              "arrival": {
+                "local": "2027-01-23T07:50",
+                "utc_offset_minutes": 0
+              },
+              "duration_minutes": 105,
+              "legs": [
+                {
+                  "origin": "ZRH",
+                  "destination": "LHR",
+                  "departure": {
+                    "local": "2027-01-23T07:05",
+                    "utc_offset_minutes": 60
+                  },
+                  "arrival": {
+                    "local": "2027-01-23T07:50",
+                    "utc_offset_minutes": 0
+                  },
+                  "carrier": "LX",
+                  "flight_number": "318"
+                }
+              ],
+              "connections": []
+            },
+            "inbound": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "observations.switched_off",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/observations",
+      "request": {
+        "origin": "ZRH",
+        "destination": "LHR",
+        "depart_date": "2027-01-23",
+        "return_date": null
       },
       "status": 503,
       "headers": {

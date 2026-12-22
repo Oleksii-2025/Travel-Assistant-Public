@@ -1,11 +1,19 @@
 /**
- * Client of the backend API (same origin: relative URLs, no CORS). Flow: 1. POST
- * /api/v1/auth/telegram with the raw initData → a Bearer session token, kept in memory by
- * SessionStore; 2. private requests carry `Authorization: Bearer <token>` (never a URL
- * parameter); 3. a 401 from a private request clears the token, exchanges the current initData
- * once more and repeats the request once; a second failure is reported as "unauthorized" (the
- * app then asks to reopen the Mini App: initData is valid for one hour only). Nothing here
- * logs: no console calls, and errors carry only their kind and status.
+ * Client of the backend API (same origin: relative URLs, no CORS).
+ *
+ * Flow:
+ * 1. POST /api/v1/auth/telegram with the raw initData → a Bearer session token, kept in
+ *    memory by SessionStore;
+ * 2. private requests carry `Authorization: Bearer <token>` (never a URL parameter);
+ * 3. a 401 from a private request clears the token, exchanges the current initData once
+ *    more and repeats the request once; a second failure is reported as "unauthorized"
+ *    (the app then asks to reopen the Mini App: initData is valid for one hour only).
+ *
+ * Outside Telegram (no initData) step 1 is POST /api/v1/auth/guest instead: a
+ * short guest session of the website, kept and renewed the same way. initData that is
+ * refused never falls back to a guest session. No cookie is sent or read in either case.
+ *
+ * Nothing here logs: no console calls, and errors carry only their kind and status.
  */
 
 import { ApiError, errorFromResponse, isAbortError, networkError } from "./errors";
@@ -15,16 +23,26 @@ import { isIsoDate } from "../features/flights/dates";
 import {
   FLIGHT_CURRENCY,
   FLIGHT_PRICE_KIND,
+  FRESHNESS_HOURS,
   MAX_FLIGHT_AMOUNT,
+  OBSERVATION_PRICE_KIND,
   TRAINS_SOURCE,
+  type AirportTime,
   type ConnectionsQuery,
   type ConnectionsResult,
   type DayEstimate,
   type FlightEstimates,
   type FlightEstimatesRequest,
+  type FlightObservation,
+  type FlightObservations,
+  type FlightObservationsRequest,
   type LegPlace,
   type Me,
   type MeUpdate,
+  type ObservationConnection,
+  type ObservationDirection,
+  type ObservationLeg,
+  type PartnerLinkRequest,
   type Place,
   type PlacesQuery,
   type RequestedDeparture,
@@ -40,14 +58,22 @@ import {
 export interface ApiClientOptions {
   /** The raw Telegram initData, or null outside Telegram. */
   getInitData: () => string | null;
+  /** The interface language, sent by a guest as `Accept-Language` so that names of places
+   * and stations follow it (a Telegram user's saved language is on the server). */
+  getLanguage?: () => string;
   fetchImpl?: typeof fetch;
   /** Milliseconds since the epoch (tests pass a fixed clock). */
   now?: () => number;
   /** Prefix of the API paths; "" for the same origin. */
   baseUrl?: string;
+  /** The origin a partner link (`/out`) must be on: the app's own https
+   * origin, which the backend's MINIAPP_URL names. Defaults to `location.origin` when it
+   * is https; without one (plain http, no window) every partner link is refused. */
+  linkOrigin?: string | null;
 }
 
 export interface ApiClient {
+  /** Exchange initData for a session, or start a guest session without it (no-op while the session is valid). */
   authenticate(): Promise<void>;
   searchPlaces(query: PlacesQuery): Promise<Place[]>;
   /** GET /api/v1/places/swiss-departures: the Swiss departure airports (ZRH, GVA, BSL)
@@ -65,19 +91,35 @@ export interface ApiClient {
   /** POST /api/v1/flights/estimates: cached estimates for one departure day (not live
    * prices, not offers). The body has exactly the five fields of the request. */
   getFlightEstimates(request: FlightEstimatesRequest, signal?: AbortSignal): Promise<FlightEstimates>;
+  /** POST /api/v1/flights/partner-link: the signed `/out` link to Aviasales for one
+   * search, or null (no link: show no button). Asked only on an explicit action of the
+   * user. The body has exactly the eight fields of the request. */
+  getPartnerLink(request: PartnerLinkRequest, signal?: AbortSignal): Promise<string | null>;
+  /** POST /api/v1/flights/observations: cached observations of Travelpayouts
+   * GraphQL for one route and day(s), economy (not live offers). Exactly four fields. */
+  getFlightObservations(request: FlightObservationsRequest, signal?: AbortSignal): Promise<FlightObservations>;
   /** Forget the session (e.g. before retrying from scratch). */
   clearSession(): void;
 }
 
 const AUTH_PATH = "/api/v1/auth/telegram";
+const GUEST_PATH = "/api/v1/auth/guest";
 const PLACES_PATH = "/api/v1/places";
 const SWISS_DEPARTURES_PATH = "/api/v1/places/swiss-departures";
 const ME_PATH = "/api/v1/me";
 const STATIONS_PATH = "/api/v1/trains/stations";
 const CONNECTIONS_PATH = "/api/v1/trains/connections";
 const FLIGHT_ESTIMATES_PATH = "/api/v1/flights/estimates";
+const PARTNER_LINK_PATH = "/api/v1/flights/partner-link";
+const FLIGHT_OBSERVATIONS_PATH = "/api/v1/flights/observations";
 
-function isMe(value: unknown): value is Me {
+/** What the backend says is available, and whether this is a guest; read by `toMe` (missing or not `true`: false). */
+type Availability = "guest" | "partner_links_available" | "flights_available" | "trains_available";
+/** The parts of GET/PATCH /api/v1/me that must be there; without the availability fields
+ * an answer still opens the app. */
+type MeBody = Omit<Me, Availability> & Partial<Record<Availability, unknown>>;
+
+function isMe(value: unknown): value is MeBody {
   if (typeof value !== "object" || value === null) return false;
   const me = value as Record<string, unknown>;
   return (
@@ -86,6 +128,19 @@ function isMe(value: unknown): value is Me {
     (me.home_airport === null || typeof me.home_airport === "string") &&
     (me.home_airport_place === null || isPlace(me.home_airport_place))
   );
+}
+
+/** A checked answer as `Me`: something is available only for exactly `true`. */
+function toMe(body: MeBody): Me {
+  return {
+    guest: body.guest === true,
+    language: body.language,
+    home_airport: body.home_airport,
+    home_airport_place: body.home_airport_place,
+    partner_links_available: body.partner_links_available === true,
+    flights_available: body.flights_available === true,
+    trains_available: body.trains_available === true,
+  };
 }
 
 function isSessionResponse(value: unknown): value is SessionResponse {
@@ -310,8 +365,16 @@ export function isFlightAmount(value: unknown): value is string {
   return wholeNumber < max || (wholeNumber === max && fractionIsZero);
 }
 
-const FLIGHT_FIELDS = ["price_kind", "currency", "selected_date", "unsupported_reason", "selected", "other_dates"];
-const DAY_FIELDS = ["depart_date", "amount", "number_of_changes"];
+const FLIGHT_FIELDS = [
+  "price_kind",
+  "currency",
+  "selected_date",
+  "unsupported_reason",
+  "amounts_shown",
+  "selected",
+  "other_dates",
+];
+const DAY_FIELDS = ["depart_date", "amount", "number_of_changes", "freshness", "observed_at", "observed_hours_ago"];
 const UNSUPPORTED_REASONS: readonly unknown[] = ["unsupported_cabin", "unsupported_trip_type"];
 
 /** Every named field is present (a missing one is not read as null). */
@@ -325,13 +388,44 @@ function isDayEstimate(value: unknown): value is DayEstimate {
     // A decimal string, or null when the backend hides amounts; the field
     // itself must be there (hasFields) and nothing else is accepted.
     (value.amount === null || isFlightAmount(value.amount)) &&
-    orNull(isCount)(value.number_of_changes)
+    orNull(isCount)(value.number_of_changes) &&
+    hasServerFreshness(value)
+  );
+}
+
+/**
+ * An amount comes only with the backend's permission to show it — its class
+ * ("t1" | "t2"), the observation time in UTC and the whole hours since, within that
+ * class's bounds; a day without an amount has all three null. Anything else (an amount
+ * without a class, a class without an amount, an hour count outside its class) makes the
+ * whole answer malformed: the app never decides an age, and never shows an amount the
+ * backend did not clear.
+ */
+function hasServerFreshness(day: Json): boolean {
+  if (day.amount === null) {
+    return day.freshness === null && day.observed_at === null && day.observed_hours_ago === null;
+  }
+  if (day.freshness !== "t1" && day.freshness !== "t2") return false;
+  const bounds = FRESHNESS_HOURS[day.freshness];
+  return (
+    isInstant(day.observed_at) &&
+    day.observed_at.endsWith("Z") &&
+    isCount(day.observed_hours_ago) &&
+    day.observed_hours_ago >= bounds.min &&
+    day.observed_hours_ago <= bounds.max
   );
 }
 
 /** Only the fields of the contract are kept: nothing else of an answer reaches the app. */
 function dayEstimate(day: DayEstimate): DayEstimate {
-  return { depart_date: day.depart_date, amount: day.amount, number_of_changes: day.number_of_changes };
+  return {
+    depart_date: day.depart_date,
+    amount: day.amount,
+    number_of_changes: day.number_of_changes,
+    freshness: day.freshness,
+    observed_at: day.observed_at,
+    observed_hours_ago: day.observed_hours_ago,
+  };
 }
 
 function flightEstimatesFrom(body: unknown): FlightEstimates {
@@ -342,6 +436,7 @@ function flightEstimatesFrom(body: unknown): FlightEstimates {
     body.currency !== FLIGHT_CURRENCY ||
     !isIsoDate(body.selected_date) ||
     !(body.unsupported_reason === null || UNSUPPORTED_REASONS.includes(body.unsupported_reason)) ||
+    !isBool(body.amounts_shown) ||
     !orNull(isDayEstimate)(body.selected) ||
     !listOf(isDayEstimate)(body.other_dates)
   ) {
@@ -354,7 +449,10 @@ function flightEstimatesFrom(body: unknown): FlightEstimates {
   // chosen day; the other days are in its month, without it, strictly ascending
   // (YYYY-MM-DD strings sort as dates).
   const month = selectedDate.slice(0, 7);
+  const amountsShown = body.amounts_shown;
   const consistent =
+    // Amounts switched off by the policy: not one amount may come.
+    (amountsShown || ((selected === null || selected.amount === null) && others.every((day) => day.amount === null))) &&
     (body.unsupported_reason === null || (selected === null && others.length === 0)) &&
     (selected === null || selected.depart_date === selectedDate) &&
     others.every(
@@ -369,9 +467,229 @@ function flightEstimatesFrom(body: unknown): FlightEstimates {
     currency: FLIGHT_CURRENCY,
     selected_date: selectedDate,
     unsupported_reason: body.unsupported_reason as FlightEstimates["unsupported_reason"],
+    amounts_shown: amountsShown,
     selected: selected === null ? null : dayEstimate(selected),
     other_dates: others.map(dayEstimate),
   };
+}
+
+// --- Flight observations ---------------------------------------------------
+
+const IATA_CODE = /^[A-Z]{3}$/;
+const LOCAL_TIME = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}$/;
+const MAX_OFFSET_MINUTES = 14 * 60;
+const OBSERVATION_FIELDS = [
+  "price_kind",
+  "currency",
+  "trip_type",
+  "depart_date",
+  "return_date",
+  "status",
+  "amounts_shown",
+  "observations",
+];
+const OBSERVATION_ITEM_FIELDS = [
+  "amount",
+  "freshness",
+  "observed_at",
+  "observed_hours_ago",
+  "baggage",
+  "outbound",
+  "inbound",
+];
+const isIata = (value: unknown): value is string => typeof value === "string" && IATA_CODE.test(value);
+
+function isAirportTime(value: unknown): value is AirportTime {
+  return (
+    isObject(value) &&
+    hasFields(value, ["local", "utc_offset_minutes"]) &&
+    typeof value.local === "string" &&
+    LOCAL_TIME.test(value.local) &&
+    isIsoDate(value.local.slice(0, 10)) &&
+    typeof value.utc_offset_minutes === "number" &&
+    Number.isInteger(value.utc_offset_minutes) &&
+    Math.abs(value.utc_offset_minutes) <= MAX_OFFSET_MINUTES
+  );
+}
+
+function isObservationLeg(value: unknown): value is ObservationLeg {
+  return (
+    isObject(value) &&
+    hasFields(value, ["origin", "destination", "departure", "arrival", "carrier", "flight_number"]) &&
+    isIata(value.origin) &&
+    isIata(value.destination) &&
+    isAirportTime(value.departure) &&
+    isAirportTime(value.arrival) &&
+    orNull(isString)(value.carrier) &&
+    orNull(isString)(value.flight_number)
+  );
+}
+
+function isObservationConnection(value: unknown): value is ObservationConnection {
+  return (
+    isObject(value) &&
+    hasFields(value, ["arrival_airport", "departure_airport", "minutes", "airport_change"]) &&
+    isIata(value.arrival_airport) &&
+    isIata(value.departure_airport) &&
+    isCount(value.minutes) &&
+    isBool(value.airport_change) &&
+    value.airport_change === (value.arrival_airport !== value.departure_airport)
+  );
+}
+
+function isObservationDirection(value: unknown): value is ObservationDirection {
+  return (
+    isObject(value) &&
+    hasFields(value, ["departure", "arrival", "duration_minutes", "legs", "connections"]) &&
+    isAirportTime(value.departure) &&
+    isAirportTime(value.arrival) &&
+    isCount(value.duration_minutes) &&
+    listOf(isObservationLeg)(value.legs) &&
+    value.legs.length > 0 &&
+    listOf(isObservationConnection)(value.connections) &&
+    value.connections.length === value.legs.length - 1
+  );
+}
+
+function isFlightObservation(value: unknown): value is FlightObservation {
+  return (
+    isObject(value) &&
+    hasFields(value, OBSERVATION_ITEM_FIELDS) &&
+    (value.amount === null || isFlightAmount(value.amount)) &&
+    hasServerFreshness(value) &&
+    (value.baggage === "included" || value.baggage === "unknown") &&
+    isObservationDirection(value.outbound) &&
+    orNull(isObservationDirection)(value.inbound)
+  );
+}
+
+const localDay = (time: AirportTime): string => time.local.slice(0, 10);
+
+function observationDirection(direction: ObservationDirection): ObservationDirection {
+  const time = (value: AirportTime): AirportTime => ({ local: value.local, utc_offset_minutes: value.utc_offset_minutes });
+  return {
+    departure: time(direction.departure),
+    arrival: time(direction.arrival),
+    duration_minutes: direction.duration_minutes,
+    legs: direction.legs.map((leg) => ({
+      origin: leg.origin,
+      destination: leg.destination,
+      departure: time(leg.departure),
+      arrival: time(leg.arrival),
+      carrier: leg.carrier,
+      flight_number: leg.flight_number,
+    })),
+    connections: direction.connections.map((item) => ({
+      arrival_airport: item.arrival_airport,
+      departure_airport: item.departure_airport,
+      minutes: item.minutes,
+      airport_change: item.airport_change,
+    })),
+  };
+}
+
+/**
+ * The answer of POST /api/v1/flights/observations, checked against the backend's rules:
+ * one way has no return and no inbound, a round trip both; each outbound leaves on the
+ * departure day and each inbound on the return day (airport time); "found" exactly when
+ * observations are listed; with amounts switched off, not one amount. Anything else is
+ * a malformed answer: nothing of it is shown. Only the fields of the contract are kept.
+ */
+function flightObservationsFrom(body: unknown): FlightObservations {
+  if (
+    !isObject(body) ||
+    !hasFields(body, OBSERVATION_FIELDS) ||
+    body.price_kind !== OBSERVATION_PRICE_KIND ||
+    body.currency !== FLIGHT_CURRENCY ||
+    (body.trip_type !== "one_way" && body.trip_type !== "round_trip") ||
+    !isIsoDate(body.depart_date) ||
+    !orNull(isIsoDate)(body.return_date) ||
+    (body.status !== "found" && body.status !== "no_data" && body.status !== "stale") ||
+    !isBool(body.amounts_shown) ||
+    !listOf(isFlightObservation)(body.observations)
+  ) {
+    throw malformed(200);
+  }
+  const oneWay = body.trip_type === "one_way";
+  const departDate = body.depart_date;
+  const returnDate = body.return_date;
+  const items = body.observations;
+  const consistent =
+    oneWay === (returnDate === null) &&
+    (body.status === "found") === items.length > 0 &&
+    (body.amounts_shown || items.every((item) => item.amount === null)) &&
+    items.every(
+      (item) =>
+        localDay(item.outbound.departure) === departDate &&
+        (oneWay
+          ? item.inbound === null
+          : item.inbound !== null && returnDate !== null && localDay(item.inbound.departure) === returnDate),
+    );
+  if (!consistent) throw malformed(200);
+  return {
+    price_kind: OBSERVATION_PRICE_KIND,
+    currency: FLIGHT_CURRENCY,
+    trip_type: body.trip_type as FlightObservations["trip_type"],
+    depart_date: departDate,
+    return_date: returnDate,
+    status: body.status as FlightObservations["status"],
+    amounts_shown: body.amounts_shown,
+    observations: items.map((item) => ({
+      amount: item.amount,
+      freshness: item.freshness,
+      observed_at: item.observed_at,
+      observed_hours_ago: item.observed_hours_ago,
+      baggage: item.baggage,
+      outbound: observationDirection(item.outbound),
+      inbound: item.inbound === null ? null : observationDirection(item.inbound),
+    })),
+  };
+}
+
+const OUT_PATH = "/out";
+const OUT_PARAMETERS = ["exp", "sig", "u"];
+
+/**
+ * A signed `/out` link of the backend: an absolute https URL whose path is
+ * exactly `/out`, with exactly the parameters `u`, `exp` and `sig`, once each, and
+ * nothing else (no user info, port or fragment). Where it leads is decided by the backend
+ * (its approved host lists and the signature); the app never opens anything else.
+ */
+export function isOutLink(value: unknown): value is string {
+  if (typeof value !== "string" || !value.startsWith("https://") || value.length > 4096) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.port !== "") return false;
+  if (url.pathname !== OUT_PATH || url.hash !== "" || !value.startsWith(`https://${url.host}${OUT_PATH}?`)) {
+    return false;
+  }
+  const names = [...url.searchParams.keys()];
+  return (
+    names.length === OUT_PARAMETERS.length &&
+    [...names].sort().join() === OUT_PARAMETERS.join() &&
+    names.every((name) => (url.searchParams.get(name) ?? "") !== "")
+  );
+}
+
+/** The app's own https origin, or null (then no partner link is accepted). */
+function appOrigin(): string | null {
+  const location = typeof window === "undefined" ? undefined : window.location;
+  return location?.protocol === "https:" ? location.origin : null;
+}
+
+/** `{"url": <signed /out link on linkOrigin> | null}`: anything else is an unusable
+ * answer, so a link to another site is never kept, shown or opened. */
+function partnerLinkFrom(body: unknown, linkOrigin: string | null): string | null {
+  if (!isObject(body) || !hasFields(body, ["url"])) throw malformed(200);
+  if (body.url === null) return null;
+  if (!isOutLink(body.url) || linkOrigin === null || new URL(body.url).origin !== linkOrigin) {
+    throw malformed(200);
+  }
+  return body.url;
 }
 
 function malformed(status: number): ApiError {
@@ -396,20 +714,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const now = options.now ?? (() => Date.now());
   const baseUrl = options.baseUrl ?? "";
+  const linkOrigin = options.linkOrigin === undefined ? appOrigin() : options.linkOrigin;
   const session = new SessionStore();
   let pendingExchange: Promise<string> | null = null;
 
   async function exchange(): Promise<string> {
     const initData = options.getInitData();
-    if (initData === null) {
-      throw new ApiError("unauthorized", null, "no_init_data", false);
-    }
+    const [path, body] = initData === null ? [GUEST_PATH, {}] : [AUTH_PATH, { init_data: initData }];
     let response: Response;
     try {
-      response = await fetchImpl(`${baseUrl}${AUTH_PATH}`, {
+      response = await fetchImpl(`${baseUrl}${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ init_data: initData }),
+        body: JSON.stringify(body),
         credentials: "omit",
         cache: "no-store",
       });
@@ -417,15 +734,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       throw networkError();
     }
     if (!response.ok) throw await errorFromResponse(response, now());
-    let body: unknown;
+    let answer: unknown;
     try {
-      body = await response.json();
+      answer = await response.json();
     } catch {
       throw malformed(response.status);
     }
-    if (!isSessionResponse(body)) throw malformed(response.status);
-    session.set(body.access_token, body.expires_in, now());
-    return body.access_token;
+    if (!isSessionResponse(answer)) throw malformed(response.status);
+    session.set(answer.access_token, answer.expires_in, now());
+    return answer.access_token;
   }
 
   /** A valid token; concurrent callers share one exchange. */
@@ -444,6 +761,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     { signal, body }: { signal?: AbortSignal; body?: unknown } = {},
   ): Promise<unknown> {
     const headers: Record<string, string> = { Accept: "application/json" };
+    if (options.getLanguage !== undefined && options.getInitData() === null) {
+      headers["Accept-Language"] = options.getLanguage();
+    }
     if (body !== undefined) headers["Content-Type"] = "application/json";
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const bearer = await token();
@@ -462,7 +782,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         throw networkError();
       }
       if (response.status === 401 && attempt === 0) {
-        session.clear();
+        // Expired, or the user was deleted: one new exchange. A session another request
+        // has renewed meanwhile is kept: this late 401 is about the old token.
+        if (session.get(now()) === bearer) session.clear();
         continue;
       }
       if (!response.ok) throw await errorFromResponse(response, now());
@@ -504,13 +826,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     async getMe(signal) {
       const body = await authorizedRequest("GET", ME_PATH, { signal });
       if (!isMe(body)) throw malformed(200);
-      return body;
+      return toMe(body);
     },
 
     async updateMe(update) {
       const body = await authorizedRequest("PATCH", ME_PATH, { body: update });
       if (!isMe(body)) throw malformed(200);
-      return body;
+      return toMe(body);
     },
 
     async searchStations({ q, limit, signal }) {
@@ -549,6 +871,32 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       };
       return flightEstimatesFrom(
         await authorizedRequest("POST", FLIGHT_ESTIMATES_PATH, { signal, body }),
+      );
+    },
+    async getPartnerLink(request, signal) {
+      // Exactly the eight fields of the backend's request, whatever else `request` carries.
+      const body: PartnerLinkRequest = {
+        origin: request.origin,
+        destination: request.destination,
+        depart_date: request.depart_date,
+        return_date: request.return_date,
+        cabin: request.cabin,
+        adults: request.adults,
+        children: request.children,
+        infants: request.infants,
+      };
+      return partnerLinkFrom(await authorizedRequest("POST", PARTNER_LINK_PATH, { signal, body }), linkOrigin);
+    },
+    async getFlightObservations(request, signal) {
+      // Exactly the four fields of the backend's request, whatever else `request` carries.
+      const body: FlightObservationsRequest = {
+        origin: request.origin,
+        destination: request.destination,
+        depart_date: request.depart_date,
+        return_date: request.return_date,
+      };
+      return flightObservationsFrom(
+        await authorizedRequest("POST", FLIGHT_OBSERVATIONS_PATH, { signal, body }),
       );
     },
     clearSession() {

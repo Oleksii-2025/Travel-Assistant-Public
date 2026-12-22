@@ -7,14 +7,18 @@ import pytest
 from app.core.config import (
     ENV_FILE,
     FEATURE_REQUIREMENTS,
+    PARTNER_LINKS_PROJECTS,
     ConfigurationError,
     Environment,
     Feature,
     Settings,
     get_settings,
     load_settings,
+    positive_decimal,
 )
 from tests.fakes import FAKE_DB_PASSWORD, FAKE_MARKER, FAKE_OJP_REQUESTOR_REF, FAKE_SECRETS
+
+FAKE_DB_URL = FAKE_SECRETS["database_url"]
 
 ALL_VALUES = {
     **FAKE_SECRETS,
@@ -289,3 +293,404 @@ def test_miniapp_url_rejects_unsafe_values_without_echoing_them(url: str) -> Non
     assert "MINIAPP_URL" in message
     for fragment in ("app.example.test", "fake-pw-0008", "fake-0009", "fake-0010", "99999"):
         assert fragment not in message
+
+
+# PARTNER_LINKS_<P>_ENABLED, TRAVELPAYOUTS_<P>_TRS and TRAVELPAYOUTS_<P>_MARKER for P = BOT
+# and MINIAPP. Every check of the former single project is run for each of them.
+
+INVALID_NUMBERS = [
+    "0",
+    "-1",
+    "abc",
+    "0123",
+    " 123",
+    "123 ",
+    "+123",
+    "1e3",
+    "12.0",
+    "١٢٣",
+    "9223372036854775808",  # bigint + 1
+    "1" * 5000,  # longer than int() accepts: never a ValueError
+    0,
+    -1,
+    True,
+]
+
+PROJECTS = list(PARTNER_LINKS_PROJECTS)
+KINDS = ["trs", "marker"]
+# Test values only; different per project.
+TRS_OF = {"bot": "4242", "miniapp": "4343"}
+MARKER_OF = {"bot": "777001", "miniapp": "777002"}
+
+
+def field(project: str, kind: str) -> str:
+    return f"travelpayouts_{project}_{kind}"
+
+
+def env(project: str, kind: str) -> str:
+    return field(project, kind).upper()
+
+
+def switch(project: str) -> str:
+    return f"partner_links_{project}_enabled"
+
+
+def partner_links(project: str, **changes: object) -> dict[str, object]:
+    """A complete configuration of ``project`` (switch on); the other project is off."""
+    values: dict[str, object] = {
+        switch(project): True,
+        "travelpayouts_api_token": FAKE_SECRETS["travelpayouts_api_token"],
+        field(project, "trs"): TRS_OF[project],
+        field(project, "marker"): MARKER_OF[project],
+        "database_url": FAKE_DB_URL,
+        **changes,
+    }
+    return {name: value for name, value in values.items() if value is not None}
+
+
+def both(**changes: object) -> dict[str, object]:
+    values = {**partner_links("bot"), **partner_links("miniapp"), **changes}
+    return {name: value for name, value in values.items() if value is not None}
+
+
+def listed_names(message: str, project: str) -> list[str]:
+    """The variable names one project's sentence lists (never values)."""
+    sentence = next(
+        part
+        for part in message.split("; ")
+        if f"PARTNER_LINKS_{project.upper()}_ENABLED is on" in part
+    )
+    return sentence.split("missing or invalid: ", 1)[1].split(" (", 1)[0].split(", ")
+
+
+@pytest.mark.parametrize("value", INVALID_NUMBERS)
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("project", PROJECTS)
+def test_an_invalid_number_never_stops_the_start_while_the_project_is_off(
+    project: str, kind: str, value: object
+) -> None:
+    """The project is off (the default), so an invalid optional value cannot
+    block the shared settings; it is kept as written (never corrected: "0123" is not 123)
+    and has no number."""
+    settings = load_settings(_env_file=None, **{field(project, kind): value})
+    assert settings.partner_links_on(project) is False
+    assert getattr(settings, field(project, kind)) == str(value)
+    number = getattr(settings, f"partner_links_{kind}_number")(project)
+    assert number is None
+
+
+@pytest.mark.parametrize("value", INVALID_NUMBERS)
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("project", PROJECTS)
+def test_an_invalid_number_is_an_explicit_error_while_the_project_is_on(
+    project: str, kind: str, value: object
+) -> None:
+    with pytest.raises(ConfigurationError, match=env(project, kind)) as caught:
+        load_settings(_env_file=None, **partner_links(project, **{field(project, kind): value}))
+    message = str(caught.value)
+    assert f"PARTNER_LINKS_{project.upper()}_ENABLED" in message
+    if isinstance(value, str) and value.strip():
+        assert value.strip()[:40] not in message  # the value is never echoed
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+@pytest.mark.parametrize(("value", "number"), [("123", 123), ("4242", 4242), (4242, 4242)])
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("project", PROJECTS)
+def test_a_plain_positive_number_is_its_number(
+    project: str, kind: str, value: object, number: int, enabled: bool
+) -> None:
+    other = {"trs": "5555", "marker": "888888"}["marker" if kind == "trs" else "trs"]
+    changes = {
+        switch(project): enabled,
+        field(project, kind): value,
+        field(project, "marker" if kind == "trs" else "trs"): other,
+    }
+    settings = load_settings(_env_file=None, **partner_links(project, **changes))
+    assert getattr(settings, field(project, kind)) == str(number)
+    assert getattr(settings, f"partner_links_{kind}_number")(project) == number
+
+
+@pytest.mark.parametrize("enabled", ["", "false"])
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("project", PROJECTS)
+def test_a_missing_or_empty_value_is_not_set_and_no_error_while_off(
+    project: str, kind: str, enabled: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(switch(project).upper(), enabled)
+    for written in (None, ""):
+        if written is None:
+            monkeypatch.delenv(env(project, kind), raising=False)
+        else:
+            monkeypatch.setenv(env(project, kind), written)
+        settings = load_settings(_env_file=None)
+        assert getattr(settings, field(project, kind)) is None
+        assert getattr(settings, f"partner_links_{kind}_number")(project) is None
+
+
+@pytest.mark.parametrize("written", [None, ""])
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("project", PROJECTS)
+def test_a_missing_or_empty_value_stops_the_start_while_on(
+    project: str, kind: str, written: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Never a silent switch-off (empty is the same as missing)."""
+    if written is not None:
+        monkeypatch.setenv(env(project, kind), written)
+    with pytest.raises(ConfigurationError, match=env(project, kind)):
+        load_settings(_env_file=None, **partner_links(project, **{field(project, kind): None}))
+
+
+@pytest.mark.parametrize("project", PROJECTS)
+def test_values_from_the_environment_follow_the_switch(
+    project: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(env(project, "trs"), "0123")
+    settings = load_settings(_env_file=None)
+    assert getattr(settings, field(project, "trs")) == "0123"  # off: starts, unchanged
+    monkeypatch.setenv(switch(project).upper(), "true")
+    with pytest.raises(ConfigurationError, match=env(project, "trs")):
+        load_settings(_env_file=None, **partner_links(project, **{field(project, "trs"): None}))
+    monkeypatch.setenv(env(project, "trs"), "123")
+    settings = load_settings(
+        _env_file=None, **partner_links(project, **{field(project, "trs"): None})
+    )
+    assert settings.partner_links_trs_number(project) == 123
+
+
+@pytest.mark.parametrize(
+    ("value", "number"),
+    [
+        ("1", 1),
+        ("777001", 777001),
+        ("9223372036854775807", 2**63 - 1),  # bigint: the largest accepted
+        ("9223372036854775808", None),
+        ("1" * 5000, None),  # no ValueError from int()
+        ("0", None),
+        ("007", None),
+        ("", None),
+        (None, None),
+        ("٣", None),
+        ("12 ", None),
+        (12, None),
+    ],
+)
+def test_positive_decimal_never_corrects_a_value(value: object, number: int | None) -> None:
+    assert positive_decimal(value) == number
+
+
+
+
+def _off_changes(project: str) -> list[dict[str, object]]:
+    return [
+        {name: None for name in partner_links(project) if name != switch(project)},  # 1.
+        {field(project, "trs"): "0123"},  # 2.
+        {"travelpayouts_api_token": None},  # 3.
+        {field(project, "marker"): "fake-marker-0007"},  # 9.
+        {"database_url": None},
+    ]
+
+
+@pytest.mark.parametrize("case", range(5))
+@pytest.mark.parametrize("project", PROJECTS)
+def test_partner_links_off_never_stops_the_start(project: str, case: int) -> None:
+    changes = _off_changes(project)[case]
+    settings = load_settings(
+        _env_file=None, **partner_links(project, **{switch(project): None}, **changes)
+    )
+    assert settings.partner_links_on(project) is False
+
+
+@pytest.mark.parametrize("project", PROJECTS)
+def test_partner_links_on_with_a_complete_configuration_loads(project: str) -> None:  # 4.
+    settings = load_settings(_env_file=None, **partner_links(project))
+    assert settings.partner_links_on(project) is True
+    assert settings.partner_links_project_problems(project) == []
+    assert settings.partner_links_errors() == []
+    assert (
+        settings.partner_links_trs_number(project),
+        settings.partner_links_marker_number(project),
+    ) == (int(TRS_OF[project]), int(MARKER_OF[project]))
+
+
+# (changes, names) with "{p}" standing for the project; "{P}" in names for its capitals.
+_INVALID = [
+    ({"travelpayouts_{p}_trs": None}, ["TRAVELPAYOUTS_{P}_TRS"]),  # 5.
+    ({"travelpayouts_{p}_trs": "+4242"}, ["TRAVELPAYOUTS_{P}_TRS"]),  # 6.
+    ({"travelpayouts_api_token": None}, ["TRAVELPAYOUTS_API_TOKEN"]),  # 7.
+    ({"travelpayouts_api_token": "fake token"}, ["TRAVELPAYOUTS_API_TOKEN"]),  # a space
+    ({"travelpayouts_api_token": "fake-\r\nX-Evil: 1"}, ["TRAVELPAYOUTS_API_TOKEN"]),
+    ({"travelpayouts_{p}_marker": None}, ["TRAVELPAYOUTS_{P}_MARKER"]),
+    ({"travelpayouts_{p}_marker": "0777001"}, ["TRAVELPAYOUTS_{P}_MARKER"]),  # 9.
+    ({"travelpayouts_{p}_marker": "fake-marker-0007"}, ["TRAVELPAYOUTS_{P}_MARKER"]),  # 9.
+    ({"travelpayouts_{p}_marker": "-777001"}, ["TRAVELPAYOUTS_{P}_MARKER"]),  # 9.
+    ({"travelpayouts_{p}_marker": "9" * 30}, ["TRAVELPAYOUTS_{P}_MARKER"]),  # 9.
+    ({"database_url": None}, ["DATABASE_URL"]),
+    (
+        {"travelpayouts_api_token": None, "travelpayouts_{p}_trs": None},
+        ["TRAVELPAYOUTS_API_TOKEN", "TRAVELPAYOUTS_{P}_TRS"],
+    ),
+]
+
+
+@pytest.mark.parametrize("case", range(len(_INVALID)))
+@pytest.mark.parametrize("project", PROJECTS)
+def test_partner_links_on_with_a_missing_or_invalid_value_stops_the_start(
+    project: str, case: int
+) -> None:
+    """With the switch on, an incomplete configuration is an explicit
+    ConfigurationError at load (never a silent switch-off), naming variables only."""
+    template, names_template = _INVALID[case]
+    changes = {name.format(p=project): value for name, value in template.items()}
+    names = [name.format(P=project.upper()) for name in names_template]
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(_env_file=None, **partner_links(project, **changes))
+    message = str(caught.value)
+    assert f"PARTNER_LINKS_{project.upper()}_ENABLED is on, but these are missing or invalid: " in (
+        message
+    )
+    assert listed_names(message, project) == names
+    for secret in (FAKE_SECRETS["travelpayouts_api_token"], "fake token", "X-Evil", "0777001"):
+        assert secret not in message
+
+
+@pytest.mark.parametrize("project", PROJECTS)
+def test_partner_links_switch_is_off_by_default(
+    project: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert load_settings(_env_file=None).partner_links_on(project) is False
+    monkeypatch.setenv(switch(project).upper(), "")
+    assert load_settings(_env_file=None).partner_links_on(project) is False
+    monkeypatch.setenv(switch(project).upper(), "true")
+    settings = load_settings(_env_file=None, **partner_links(project, **{switch(project): None}))
+    assert settings.partner_links_on(project) is True
+
+
+# --- the two projects stay apart ----------------------------------------------
+
+
+def test_one_project_never_reads_the_other_projects_values() -> None:
+    """The bot's project is on and complete; the Mini App's values are invalid but its
+    project is off: they are not checked, and nothing of them becomes the bot's."""
+    settings = load_settings(
+        _env_file=None,
+        **partner_links(
+            "bot", travelpayouts_miniapp_trs="0123", travelpayouts_miniapp_marker="abc"
+        ),
+    )
+    assert settings.partner_links_errors() == []
+    assert settings.partner_links_trs_number("bot") == int(TRS_OF["bot"])
+    assert settings.partner_links_marker_number("bot") == int(MARKER_OF["bot"])
+    assert settings.partner_links_on("miniapp") is False
+
+
+@pytest.mark.parametrize("project", PROJECTS)
+@pytest.mark.parametrize("kind", KINDS)
+def test_no_fallback_to_the_shared_marker_or_the_other_project(project: str, kind: str) -> None:
+    """A project without its own TRS or marker stops the start, even when the Data API
+    marker (TRAVELPAYOUTS_MARKER), the former TRAVELPAYOUTS_TRS and the other project's
+    values are all set: none of them is ever used instead."""
+    other = "miniapp" if project == "bot" else "bot"
+    changes = {
+        field(project, kind): None,
+        "travelpayouts_marker": "777009",
+        field(other, "trs"): TRS_OF[other],
+        field(other, "marker"): MARKER_OF[other],
+    }
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(_env_file=None, **partner_links(project, **changes))
+    assert listed_names(str(caught.value), project) == [env(project, kind)]
+    unchecked = load_settings(_env_file=None).model_copy(update=partner_links(project, **changes))
+    assert getattr(unchecked, f"partner_links_{kind}_number")(project) is None
+
+
+def test_both_projects_on_with_their_own_values_load() -> None:
+    settings = load_settings(_env_file=None, **both())
+    assert settings.partner_links_errors() == []
+    for project in PROJECTS:
+        assert settings.partner_links_on(project) is True
+        assert settings.partner_links_trs_number(project) == int(TRS_OF[project])
+        assert settings.partner_links_marker_number(project) == int(MARKER_OF[project])
+
+
+@pytest.mark.parametrize(
+    ("changes", "names"),
+    [
+        ({"travelpayouts_miniapp_trs": "4242"}, ["TRS"]),
+        ({"travelpayouts_miniapp_marker": "777001"}, ["MARKER"]),
+        (
+            {"travelpayouts_miniapp_trs": "4242", "travelpayouts_miniapp_marker": "777001"},
+            ["TRS", "MARKER"],
+        ),
+    ],
+)
+def test_both_projects_on_with_a_shared_trs_or_marker_stop_the_start(
+    changes: dict[str, object], names: list[str]
+) -> None:
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(_env_file=None, **both(**changes))
+    message = str(caught.value)
+    assert "these must differ: " in message
+    listed = message.split("these must differ: ", 1)[1].split(" (", 1)[0].split(", ")
+    assert listed == [f"TRAVELPAYOUTS_BOT_{n} and TRAVELPAYOUTS_MINIAPP_{n}" for n in names]
+    for value in ("4242", "777001"):
+        assert value not in message
+
+
+@pytest.mark.parametrize("project", PROJECTS)
+def test_a_shared_value_is_allowed_while_only_one_project_is_on(project: str) -> None:
+    other = "miniapp" if project == "bot" else "bot"
+    same = {
+        field(other, "trs"): TRS_OF[project],
+        field(other, "marker"): MARKER_OF[project],
+    }
+    settings = load_settings(_env_file=None, **partner_links(project, **same))
+    assert settings.partner_links_errors() == []
+
+
+@pytest.mark.parametrize("projects", [[], ["bot"], ["miniapp"], ["bot", "miniapp"]])
+def test_the_former_switch_stops_the_start_and_is_never_mapped(projects: list[str]) -> None:
+    """PARTNER_LINKS_ENABLED is refused: it never turns a project
+    on and is never silently ignored."""
+    values: dict[str, object] = {"partner_links_enabled": True}
+    for project in projects:
+        values.update(partner_links(project))
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(_env_file=None, **values)
+    message = str(caught.value)
+    assert "PARTNER_LINKS_ENABLED is no longer read" in message
+    assert "PARTNER_LINKS_BOT_ENABLED" in message and "PARTNER_LINKS_MINIAPP_ENABLED" in message
+    unchecked = load_settings(_env_file=None).model_copy(update={"partner_links_enabled": True})
+    for project in PARTNER_LINKS_PROJECTS:
+        assert unchecked.partner_links_on(project) is False
+
+
+@pytest.mark.parametrize("project", PROJECTS)
+def test_the_former_trs_stops_the_start_only_while_a_project_is_on(project: str) -> None:
+    settings = load_settings(_env_file=None, travelpayouts_trs="4242")
+    assert settings.travelpayouts_trs == "4242" and settings.partner_links_errors() == []
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(_env_file=None, **partner_links(project, travelpayouts_trs="4242"))
+    message = str(caught.value)
+    assert "TRAVELPAYOUTS_TRS is no longer read" in message and "4242" not in message
+
+
+@pytest.mark.parametrize("name", ["web", "Bot", "MINIAPP", "bot ", "", None, 1, "telegram_bot"])
+def test_an_unknown_project_is_refused_never_guessed(name: object) -> None:
+    settings = load_settings(_env_file=None, **both())
+    for method in (
+        settings.partner_links_on,
+        settings.partner_links_trs_number,
+        settings.partner_links_marker_number,
+        settings.partner_links_project_problems,
+    ):
+        with pytest.raises(ValueError, match="unknown Partner Links project"):
+            method(name)  # type: ignore[arg-type]
+
+
+def test_project_identifiers_are_masked_in_logs() -> None:
+    values = load_settings(_env_file=None, **both(), travelpayouts_marker=FAKE_MARKER)
+    masked = values.secret_values()
+    for project in PROJECTS:
+        assert TRS_OF[project] in masked and MARKER_OF[project] in masked
+    assert FAKE_MARKER in masked

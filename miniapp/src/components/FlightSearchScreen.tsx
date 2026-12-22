@@ -1,8 +1,8 @@
-import { useEffect, useRef, type Dispatch, type ReactNode } from "react";
+import { useEffect, useId, useRef, type Dispatch, type ReactNode } from "react";
 
-import type { ApiClient } from "../api/client";
-import { ApiError, isAbortError, type ApiErrorKind } from "../api/errors";
-import type { FlightEstimatesRequest } from "../api/types";
+import { isOutLink, type ApiClient } from "../api/client";
+import { ApiError, SESSION_ERRORS, isAbortError, type ApiErrorKind } from "../api/errors";
+import type { FlightEstimatesRequest, FlightObservationsRequest } from "../api/types";
 import type { Place } from "../api/types";
 import { departureRange, returnRange, type IsoDate } from "../features/flights/dates";
 import {
@@ -14,14 +14,31 @@ import {
   type FlightResults,
   type UnsupportedMode,
 } from "../features/flights/estimates";
+import {
+  NO_PARTNER_LINK,
+  linkStateQuery,
+  partnerLinkBlock,
+  partnerLinkRequest,
+  type LinkBlock,
+  samePartnerRequest,
+  type PartnerLinkState,
+} from "../features/flights/partnerLink";
+import {
+  NO_OBSERVATIONS,
+  observationRequest,
+  sameObservationRequest,
+  type ObservationResults,
+} from "../features/flights/observations";
 import { swissCodes } from "../features/flights/places";
 import type { Panel, SearchAction, SearchState } from "../features/flights/searchForm";
 import { validateSearchForm, type FieldError } from "../features/flights/validation";
+import { useScrollToResults } from "../hooks/useScrollToResults";
 import { useI18n } from "../i18n/i18n";
 import type { MessageKey } from "../i18n/messages";
 import { CalendarSheet } from "./CalendarSheet";
 import { DateFields } from "./DateFields";
 import { FlightEstimateList } from "./FlightEstimateList";
+import { FlightObservationList } from "./FlightObservationList";
 import { PassengersField } from "./PassengersField";
 import { PassengersSheet } from "./PassengersSheet";
 import { PlacePicker } from "./PlacePicker";
@@ -48,15 +65,30 @@ interface FlightSearchScreenProps {
   /** The Flights / Trains switch at the top of the card; none while the
    * train search is off. */
   modeToggle?: ReactNode;
+  /** A website guest: names follow the header language, there are no settings. */
+  guest?: boolean;
   /** The flight estimates search: the build switch VITE_FLIGHTS_ENABLED.
    * Off (the default): the form is exactly as before, its search button disabled. */
   flightsEnabled?: boolean;
   /** The last search, kept by the app (like the train results) across the settings. */
   results?: FlightResults;
   onResults?: (results: FlightResults) => void;
+  /** The Aviasales partner link: the build switch VITE_PARTNER_LINKS_ENABLED.
+   * Off (the default): no request, no button. Needs `flightsEnabled` (the search button). */
+  partnerLinksEnabled?: boolean;
+  /** The link of the last search, kept by the app like the estimates. */
+  partnerLink?: PartnerLinkState;
+  onPartnerLink?: (link: PartnerLinkState) => void;
+  /** Opens a signed `/out` link outside the Mini App (Telegram's `openLink`). */
+  onOpenLink?: (url: string) => void;
+  /** Flight observations: the build switch VITE_FLIGHT_OBSERVATIONS_ENABLED,
+   * effective only with `flightsEnabled`. Off (the default): nothing below changes. On:
+   * the search asks for observations (economy, one way or round trip) instead of
+   * estimates; Business keeps its note. */
+  observationsEnabled?: boolean;
+  observations?: ObservationResults;
+  onObservations?: (results: ObservationResults) => void;
 }
-
-const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "not_registered"]);
 
 const UNSUPPORTED_TEXT: Record<UnsupportedMode, MessageKey> = {
   cabin: "flights.unsupported.cabin",
@@ -64,8 +96,22 @@ const UNSUPPORTED_TEXT: Record<UnsupportedMode, MessageKey> = {
   both: "flights.unsupported.both",
 };
 
+/** Why a search gets no Aviasales link. */
+const LINK_BLOCK_TEXT: Record<LinkBlock, MessageKey> = {
+  same_day: "flights.partner.same_day",
+  horizon: "flights.partner.horizon",
+};
+
+const UNSUPPORTED_LINK_TEXT: Record<UnsupportedMode, MessageKey> = {
+  cabin: "flights.unsupported.cabin.link",
+  trip_type: "flights.unsupported.trip_type.link",
+  both: "flights.unsupported.both.link",
+};
+
 /** What a failed search says: never a code, a URL or anything the server sent. */
-function errorText(results: Extract<FlightResults, { status: "error" }>): MessageKey {
+function errorText(
+  results: Pick<Extract<FlightResults, { status: "error" }>, "kind" | "httpStatus" | "code" | "retryable">,
+): MessageKey {
   if (isFlightsSwitchedOff(results.httpStatus, results.retryable)) return "flights.disabled";
   switch (results.kind) {
     case "validation":
@@ -107,14 +153,27 @@ function noteFor(
 }
 
 /**
- * The flight search form: the route card with trip type, dates and passengers,
- * the place choices and the sheets over it. The form itself lives in the app's reducer,
- * so it survives the pickers, the sheets and the Settings screen. Validation runs on
- * every render (nothing is stored): hints for empty fields, errors for conflicts. When a
- * panel closes, focus goes back to the field that opened it. The search button stays
- * disabled unless the flight estimates are switched on (VITE_FLIGHTS_ENABLED):
- * then it searches cached estimates for economy one way only (business or a
- * round trip get a note and no request), and the results show under the card.
+ * The flight search form: the route card with trip type, dates and passengers, the place
+ * choices and the sheets over it. The form itself lives in the app's reducer, so it survives
+ * the pickers, the sheets and the Settings screen. Validation runs on every render (nothing is
+ * stored): hints for empty fields, errors for conflicts. When a panel closes, focus goes back
+ * to the field that opened it. The search button stays disabled unless the flight estimates
+ * are switched on (VITE_FLIGHTS_ENABLED): then it searches cached estimates for economy one
+ * way only (business or a round trip get a note and no request), and the results show under
+ * the card. With `partnerLinksEnabled` on, the same tap on the search button (an explicit
+ * action of the user, never a render or an automatic update) also asks the backend once for
+ * the Aviasales partner link of the form's search. The button "Open on Aviasales" appears
+ * under the results — or under the error of an estimates search that failed — only once a
+ * signed `/out` link for exactly that search is there; a tap opens it at once through
+ * `onOpenLink`. No link, an error or a changed form: no button and no message. The backend
+ * saying "switched off" (503, not retryable) stops further requests for the session. What the
+ * estimates cannot do — a return trip, Business — the Aviasales link still can. A return on
+ * the same day gets no link and says why. Without the partner link nothing changes: those
+ * modes keep their note and a disabled button. A round trip is searched only through the
+ * partner link, so with the flight search on and the link off (the build switch, the backend's
+ * `partner_links_available` not yet read, false or unreadable, or a 503 of the link) the Round
+ * trip option is disabled at once, before any request, with one line saying that one way still
+ * works. One way never depends on the link.
  */
 export function FlightSearchScreen({
   search,
@@ -125,9 +184,17 @@ export function FlightSearchScreen({
   onRetrySwissList,
   onSessionError,
   modeToggle = null,
+  guest = false,
   flightsEnabled = false,
   results = IDLE,
   onResults = ignore,
+  partnerLinksEnabled = false,
+  partnerLink = NO_PARTNER_LINK,
+  onPartnerLink = ignore,
+  onOpenLink = ignore,
+  observationsEnabled = false,
+  observations = NO_OBSERVATIONS,
+  onObservations = ignore,
 }: FlightSearchScreenProps) {
   const { t } = useI18n();
   const { form, panel } = search;
@@ -173,18 +240,59 @@ export function FlightSearchScreen({
 
   // --- Flight estimates: only while VITE_FLIGHTS_ENABLED is on. The hooks
   // stay above the pickers' early returns, so a search keeps running behind a picker. ---
-  const unsupported = unsupportedMode(form);
-  const request = estimateRequest(form);
-  const loading = results.status === "loading";
-  const canSearch = flightsEnabled && swissAirports !== null && valid && request !== null && !loading;
+  // With observations on they replace the estimates (never both, no
+  // fallback); a round trip is then supported, Business still is not.
+  const observationsOn = flightsEnabled && observationsEnabled;
+  const unsupported: UnsupportedMode | null = observationsOn
+    ? form.cabin !== "economy"
+      ? "cabin"
+      : null
+    : unsupportedMode(form);
+  const request = observationsOn ? null : estimateRequest(form);
+  const observationQuery = observationsOn ? observationRequest(form) : null;
+  const loading = results.status === "loading" || observations.status === "loading";
+  // The partner link of the form's search.
+  const linkBlock = partnerLinkBlock(form, today);
+  const linkQuery = linkBlock === null ? partnerLinkRequest(form) : null;
+  const linkOn = partnerLinksEnabled && partnerLink.status !== "off";
+  // No partner link, no round trip (the estimates are one way only).
+  const roundTripUnavailable = flightsEnabled && !linkOn && !observationsOn;
+  const tripNoteId = useId();
+  const linkLoading = partnerLink.status === "loading";
+  // A mode the estimates do not cover: the search asks for the Aviasales link only.
+  const linkOnly = linkOn && unsupported !== null && linkQuery !== null;
+  const canSearch =
+    flightsEnabled &&
+    swissAirports !== null &&
+    valid &&
+    !loading &&
+    (request !== null || observationQuery !== null || (linkOnly && !linkLoading));
+
+  // What the search button's own request came to: for a mode only the Aviasales link covers
+  // it is the link; otherwise the estimates or observations (a link that comes later under
+  // them does not scroll again).
+  const searchStatus = unsupported !== null ? partnerLink.status : (observationsOn ? observations : results).status;
+  const resultsArea = useScrollToResults(searchStatus, panel !== null);
 
   // One search at a time: a new one (or leaving the screen) cancels the one in flight.
   const controller = useRef<AbortController | null>(null);
+  // The observations search has its own request, cancelled the same way.
+  const observationController = useRef<AbortController | null>(null);
+  // The partner link has its own request, cancelled the same way.
+  const linkController = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
       if (controller.current !== null) {
         controller.current.abort();
         controller.current = null;
+      }
+      if (linkController.current !== null) {
+        linkController.current.abort();
+        linkController.current = null;
+      }
+      if (observationController.current !== null) {
+        observationController.current.abort();
+        observationController.current = null;
       }
     },
     [],
@@ -205,6 +313,69 @@ export function FlightSearchScreen({
     }
     onResults(IDLE);
   }, [shownQuery, request, onResults]);
+
+  // Observations belong to one route and day(s) as well.
+  useEffect(() => {
+    if (observations.status === "loading" && observationController.current === null) onObservations(NO_OBSERVATIONS);
+  }, [observations.status, onObservations]);
+  const shownObservationQuery = observations.status === "idle" ? null : observations.query;
+  useEffect(() => {
+    if (shownObservationQuery === null || sameObservationRequest(shownObservationQuery, observationQuery)) return;
+    if (observationController.current !== null) {
+      observationController.current.abort();
+      observationController.current = null;
+    }
+    onObservations(NO_OBSERVATIONS);
+  }, [shownObservationQuery, observationQuery, onObservations]);
+
+  // A link belongs to one search: once the form asks for another one (route, dates, cabin
+  // or passengers), it is dropped (a request on its way is cancelled), so no button ever
+  // opens another search.
+  const linkStateFor = linkStateQuery(partnerLink);
+  useEffect(() => {
+    if (linkStateFor === null || samePartnerRequest(linkStateFor, linkQuery)) return;
+    if (linkController.current !== null) {
+      linkController.current.abort();
+      linkController.current = null;
+    }
+    onPartnerLink(NO_PARTNER_LINK);
+  }, [linkStateFor, linkQuery, onPartnerLink]);
+  // A link request cancelled by leaving the screen is not left "loading" either.
+  useEffect(() => {
+    if (partnerLink.status === "loading" && linkController.current === null) onPartnerLink(NO_PARTNER_LINK);
+  }, [partnerLink.status, onPartnerLink]);
+
+  const askForLink = () => {
+    if (!linkOn || linkQuery === null) return;
+    // The same search: the link it has, or the request on its way, is kept (never asked twice).
+    if (
+      (partnerLink.status === "ready" || partnerLink.status === "loading") &&
+      samePartnerRequest(partnerLink.query, linkQuery)
+    ) {
+      return;
+    }
+    linkController.current?.abort();
+    const current = new AbortController();
+    linkController.current = current;
+    const query = linkQuery;
+    onPartnerLink({ status: "loading", query });
+    client
+      .getPartnerLink(query, current.signal)
+      .then((url) => {
+        if (current.signal.aborted) return;
+        linkController.current = null;
+        onPartnerLink(url === null ? { status: "unavailable", query } : { status: "ready", query, url });
+      })
+      .catch((error: unknown) => {
+        if (current.signal.aborted || isAbortError(error)) return;
+        linkController.current = null;
+        // Switched off, not configured or not approved: no more requests this session.
+        // Anything else: no link and one neutral line (never a technical message; the
+        // estimates search reports session errors and outages on its own).
+        const off = error instanceof ApiError && isFlightsSwitchedOff(error.status, error.retryable);
+        onPartnerLink(off ? { status: "off" } : { status: "unavailable", query });
+      });
+  };
 
   const run = (query: FlightEstimatesRequest) => {
     controller.current?.abort();
@@ -244,20 +415,70 @@ export function FlightSearchScreen({
       });
   };
 
+  const runObservations = (query: FlightObservationsRequest) => {
+    observationController.current?.abort();
+    const current = new AbortController();
+    observationController.current = current;
+    onObservations({ status: "loading", query });
+    client
+      .getFlightObservations(query, current.signal)
+      .then((result) => {
+        if (current.signal.aborted) return;
+        observationController.current = null;
+        // An answer about other days than the ones asked for is never shown as their own.
+        if (result.depart_date !== query.depart_date || result.return_date !== query.return_date) {
+          onObservations({ status: "error", query, kind: "server", httpStatus: null, code: null, retryable: true });
+          return;
+        }
+        onObservations({ status: "done", query, result });
+      })
+      .catch((error: unknown) => {
+        if (current.signal.aborted || isAbortError(error)) return;
+        observationController.current = null;
+        const kind: ApiErrorKind = error instanceof ApiError ? error.kind : "server";
+        if (SESSION_ERRORS.has(kind)) {
+          onObservations(NO_OBSERVATIONS);
+          onSessionError(kind);
+          return;
+        }
+        onObservations({
+          status: "error",
+          query,
+          kind,
+          httpStatus: error instanceof ApiError ? error.status : null,
+          code: error instanceof ApiError ? error.code : null,
+          retryable: error instanceof ApiError ? error.retryable : true,
+        });
+      });
+  };
+
   const searchAction = flightsEnabled
     ? {
         disabled: !canSearch,
         onSearch: () => {
           // A second tap while a search runs does nothing (the button is disabled too).
-          if (canSearch && request !== null) run(request);
+          if (!canSearch) return;
+          if (observationQuery !== null) runObservations(observationQuery);
+          else if (request !== null) run(request);
+          askForLink();
         },
         note:
           unsupported !== null ? (
-            <p className="route-card__warning" role="status">
-              {t(UNSUPPORTED_TEXT[unsupported])}
-            </p>
+            <>
+              <p className="route-card__warning" role="status">
+                {t(linkOnly ? UNSUPPORTED_LINK_TEXT[unsupported] : UNSUPPORTED_TEXT[unsupported])}
+              </p>
+              {linkOn && linkBlock !== null ? (
+                <p className="route-card__note">{t(LINK_BLOCK_TEXT[linkBlock])}</p>
+              ) : null}
+            </>
           ) : (
-            <p className="route-card__note">{t("flights.search_note")}</p>
+            <>
+              <p className="route-card__note">{t("flights.search_note")}</p>
+              {linkOn && linkBlock !== null ? (
+                <p className="route-card__note">{t(LINK_BLOCK_TEXT[linkBlock])}</p>
+              ) : null}
+            </>
           ),
       }
     : undefined;
@@ -269,6 +490,7 @@ export function FlightSearchScreen({
         selected={form.swissAirport}
         onSelect={(place) => dispatch({ type: "choose_swiss_airport", place })}
         onClose={closePanel}
+        guest={guest}
       />
     );
   }
@@ -280,6 +502,7 @@ export function FlightSearchScreen({
         onSelect={(place) => dispatch({ type: "choose_other_place", place })}
         onClose={closePanel}
         onSessionError={onSessionError}
+        guest={guest}
       />
     );
   }
@@ -304,7 +527,14 @@ export function FlightSearchScreen({
         <TripTypeToggle
           value={form.tripType}
           onChange={(tripType) => dispatch({ type: "set_trip_type", tripType, today })}
+          roundTripUnavailable={roundTripUnavailable}
+          unavailableNoteId={tripNoteId}
         />
+        {roundTripUnavailable ? (
+          <p className="route-card__note" id={tripNoteId}>
+            {t("trip.round_trip_unavailable")}
+          </p>
+        ) : null}
         <DateFields
           tripType={form.tripType}
           departureDate={form.departureDate}
@@ -324,7 +554,7 @@ export function FlightSearchScreen({
         />
       </RouteCard>
       {flightsEnabled ? (
-        <div className="flight-results__area" aria-live="polite">
+        <div ref={resultsArea} className="flight-results__area" aria-live="polite">
           {results.status === "loading" ? (
             <p className="picker__hint" role="status">
               {t("flights.searching")}
@@ -341,6 +571,62 @@ export function FlightSearchScreen({
             </div>
           ) : null}
           {results.status === "done" ? <FlightEstimateList result={visibleEstimates(results.result, today)} /> : null}
+          {observations.status === "loading" ? (
+            <p className="picker__hint" role="status">
+              {t("flights.searching")}
+            </p>
+          ) : null}
+          {observations.status === "error" ? (
+            <div className="inline-error" role="alert">
+              <p>{t(errorText(observations))}</p>
+              {observations.retryable ? (
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => runObservations(observations.query)}
+                >
+                  {t("action.retry")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {observations.status === "done" ? <FlightObservationList result={observations.result} /> : null}
+          {/* After an estimates error too (a timeout, a busy or failing provider)
+              the search can go on at Aviasales: the link is its own request, checked by the
+              backend for exactly this search. Not while the estimates still load. */}
+          {partnerLinksEnabled &&
+          (results.status === "done" ||
+            results.status === "error" ||
+            observations.status === "done" ||
+            observations.status === "error" ||
+            unsupported !== null) &&
+          linkStateFor !== null &&
+          samePartnerRequest(linkStateFor, linkQuery) ? (
+            <div className="flight-partner">
+              {partnerLink.status === "loading" ? (
+                <p className="picker__hint" role="status">
+                  {t("flights.partner.loading")}
+                </p>
+              ) : null}
+              {partnerLink.status === "ready" && isOutLink(partnerLink.url) ? (
+                <>
+                  <button
+                    type="button"
+                    className="button button--ghost flight-partner__open"
+                    onClick={() => {
+                      if (isOutLink(partnerLink.url)) onOpenLink(partnerLink.url);
+                    }}
+                  >
+                    {t("flights.partner.open")}
+                  </button>
+                  <p className="field-note">{t("flights.partner.note")}</p>
+                </>
+              ) : null}
+              {partnerLink.status === "unavailable" ? (
+                <p className="field-note">{t("flights.partner.unavailable")}</p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {datePanel ? (

@@ -114,7 +114,7 @@ def _until_summary_from_the_menu(bot: SearchBot) -> list[dict[str, object]]:
 @pytest.mark.parametrize(
     ("leave", "notice"),
     [
-        ("button", "search.results_unavailable"),
+        ("button", "search.continue_in_app"),
         ("cancel_button", "search.cancelled"),
         ("cancel_command", "search.cancelled"),
     ],

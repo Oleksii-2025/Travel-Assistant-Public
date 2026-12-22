@@ -250,7 +250,7 @@ def test_without_train_settings_the_endpoints_answer_503(
             assert error(response) == {
                 "code": "service_unavailable",
                 "message_key": "errors.service_unavailable",
-                "retryable": True,
+                "retryable": False,
             }
             assert response.headers["Cache-Control"] == NO_STORE
 

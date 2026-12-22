@@ -53,12 +53,50 @@ _REQUESTOR_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,58}_(?:test|int|prod)"
 # Form of a Travelpayouts market code. Which code is accepted is decided in the flights
 # module (ACCEPTED_MARKETS: only "ch"), not here.
 _MARKET = re.compile(r"[a-z]{2}")
+# TRAVELPAYOUTS_TRS and TRAVELPAYOUTS_MARKER as written: decimal
+# digits, no sign, no leading zero, no spaces — so the number sent is exactly the one
+# configured ("0123" is refused, never 123) — and at most a PostgreSQL ``bigint``
+# (``PARTNER_ID_MAX``; the budget stores the marker as one, and the same project bound is
+# kept for ``trs``). The length is checked before ``int()``: Python refuses to convert more
+# than 4300 digits with a ValueError, which must never replace a configuration error.
+_POSITIVE_DECIMAL = re.compile(r"[1-9][0-9]*")
+PARTNER_ID_MAX: Final = 2**63 - 1
+_PARTNER_ID_DIGITS: Final = len(str(PARTNER_ID_MAX))
+
+
+def positive_decimal(value: object, maximum: int = PARTNER_ID_MAX) -> int | None:
+    """The number written as ``value`` — text of ASCII digits without a sign, spaces or
+    leading zero, at most ``maximum`` — else ``None`` (never a corrected value: "0123" is
+    ``None``; never an exception)."""
+    if (
+        isinstance(value, str)
+        and value.isascii()
+        and len(value) <= _PARTNER_ID_DIGITS
+        and _POSITIVE_DECIMAL.fullmatch(value)
+    ):
+        number = int(value)
+        return number if number <= maximum else None
+    return None
+
+
+def is_printable_token(token: str) -> bool:
+    """Visible ASCII only (33..126): no space, control character (CR, LF) or non-ASCII, so
+    the token can never break or inject an HTTP header."""
+    return bool(token) and all(33 <= ord(char) <= 126 for char in token)
+
 
 # FLIGHT_AMOUNTS_POLICY: the only two values. "hidden" is the default and
 # the meaning of every other value; "t1t2-v1" is the one value that keeps flight amounts.
 FlightAmountsPolicy = Literal["hidden", "t1t2-v1"]
 FLIGHT_AMOUNTS_HIDDEN: Final = "hidden"
 FLIGHT_AMOUNTS_T1T2_V1: Final = "t1t2-v1"
+
+# Partner Links projects: one Travelpayouts project per traffic source, each
+# with its own switch, ``trs`` and marker: PARTNER_LINKS_<P>_ENABLED,
+# TRAVELPAYOUTS_<P>_TRS, TRAVELPAYOUTS_<P>_MARKER. No project falls back on another's
+# values or on TRAVELPAYOUTS_MARKER (the Data API / ``/out`` marker). The flights module
+# maps its ``TrafficSource`` onto these names.
+PARTNER_LINKS_PROJECTS: Final[tuple[str, ...]] = ("bot", "miniapp")
 
 
 class Environment(StrEnum):
@@ -73,6 +111,7 @@ class Feature(StrEnum):
     TELEGRAM_BOT = "telegram_bot"
     TELEGRAM_WEBHOOK = "telegram_webhook"
     MINIAPP_AUTH = "miniapp_auth"
+    WEB_GUEST = "web_guest"  # guest sessions of the website
     FLIGHTS = "flights"
     OUTBOUND_LINKS = "outbound_links"
     # The shared signed redirect GET /out. Independent of Travelpayouts: it
@@ -87,6 +126,7 @@ FEATURE_REQUIREMENTS: dict[Feature, tuple[str, ...]] = {
     Feature.TELEGRAM_BOT: ("telegram_bot_token",),
     Feature.TELEGRAM_WEBHOOK: ("telegram_bot_token", "telegram_webhook_secret"),
     Feature.MINIAPP_AUTH: ("telegram_bot_token", "session_signing_key"),
+    Feature.WEB_GUEST: ("session_signing_key",),
     Feature.FLIGHTS: ("travelpayouts_api_token",),
     Feature.OUTBOUND_LINKS: ("travelpayouts_marker", "outbound_signing_key"),
     Feature.OUTBOUND_REDIRECT: ("outbound_signing_key",),
@@ -152,6 +192,11 @@ class Settings(BaseSettings):
     rate_limit_auth_ip_per_minute: int = Field(default=30, ge=1, le=100_000)  # per client IP
     rate_limit_auth_user_per_minute: int = Field(default=10, ge=1, le=100_000)  # per Telegram ID
     rate_limit_out_ip_per_minute: int = Field(default=60, ge=1, le=100_000)  # GET /out, per IP
+    # Website guests, per client network (IPv4 address, IPv6 /64): a guest
+    # session costs nothing to get, so the limits do not count sessions. All requests, and
+    # within them the searches that may reach an external provider.
+    rate_limit_guest_per_minute: int = Field(default=120, ge=1, le=100_000)
+    rate_limit_guest_search_per_minute: int = Field(default=30, ge=1, le=100_000)
     # Bound on the keys each limiter keeps in memory (least recently used are evicted).
     rate_limit_max_keys: int = Field(default=10_000, ge=100, le=1_000_000)
     # Proxies whose X-Forwarded-For is trusted for the client IP: IPs or CIDRs separated
@@ -175,6 +220,10 @@ class Settings(BaseSettings):
     # --- Travelpayouts ---
     travelpayouts_api_token: SecretStr | None = None
     travelpayouts_marker: str | None = None
+    # Former single Partner Links project id. No longer
+    # read by anything — each project has TRAVELPAYOUTS_<P>_TRS. Kept as written; while a
+    # Partner Links project is on, a value here stops the start (never used as a fallback).
+    travelpayouts_trs: str | None = None
     # Data API market (not a secret). Here only its form is checked (two lower-case letters,
     # unchanged); FlightsService.from_settings also requires the project's market "ch"
     # (flights/markets.py ACCEPTED_MARKETS). Unset or any other value: no flights service is
@@ -186,9 +235,36 @@ class Settings(BaseSettings):
     # (retryable: false). On: TRAVELPAYOUTS_API_TOKEN and TRAVELPAYOUTS_MARKET are still
     # required (else the same 503). Not a decision to show prices to users.
     flights_enabled: bool = False
-    # Flight amounts policy (not a secret), independent of FLIGHTS_ENABLED: whether
-    # FlightsService.estimate keeps the amounts of the estimates.
+    # Flight amounts policy (not a secret), independent of FLIGHTS_ENABLED:
+    # whether FlightsService.estimate keeps the amounts of the estimates. Only the exact
+    # value "t1t2-v1" keeps them, and then only for T1/T2 observations
+    # (flights/freshness.py: found_at at most 72 h old on the backend's clock; preliminary
+    # thresholds); anything else (unset, empty, "true", another case or spacing, an
+    # unknown value) means "hidden": every amount is None, the API sends "amount": null.
     flight_amounts_policy: FlightAmountsPolicy = FLIGHT_AMOUNTS_HIDDEN
+    # Flight observations from Travelpayouts GraphQL (not a secret), separate
+    # from FLIGHTS_ENABLED and the estimates. Off by default: a missing or empty value
+    # means false; while off no GraphQL client is built and POST
+    # /api/v1/flights/observations answers 503 (retryable: false). On, it still needs
+    # TRAVELPAYOUTS_API_TOKEN, TRAVELPAYOUTS_MARKET and its own request budget
+    # (migration 0006 applied to the database in use): without them the same 503.
+    # FLIGHT_AMOUNTS_POLICY applies to its amounts as well. Not an approval to show prices to users.
+    flight_observations_enabled: bool = False
+    # Kept only to refuse it: a true value stops the start (ConfigurationError) — never mapped
+    # onto a project and never a silent switch-off.
+    partner_links_enabled: bool = False
+    # Partner Links per project (none of these is a secret). Off by default: a missing or empty
+    # switch means false; while a project is off nothing of it is checked or built. A
+    # project that is on needs TRAVELPAYOUTS_API_TOKEN, its own TRS and marker (plain
+    # positive decimal numbers, at most a bigint, kept exactly as written: "0123" is
+    # refused, never 123) and DATABASE_URL; anything missing or invalid stops the start,
+    # naming variables only.
+    partner_links_bot_enabled: bool = False
+    partner_links_miniapp_enabled: bool = False
+    travelpayouts_bot_trs: str | None = None
+    travelpayouts_bot_marker: str | None = None
+    travelpayouts_miniapp_trs: str | None = None
+    travelpayouts_miniapp_marker: str | None = None
 
     # --- Train search ---
     # Off by default: a missing or empty TRAINS_ENABLED means false. While off, no
@@ -207,6 +283,13 @@ class Settings(BaseSettings):
     # --- Signing keys ---
     session_signing_key: SecretStr | None = None
     outbound_signing_key: SecretStr | None = None
+
+    # --- Website without Telegram ---
+    # Guest sessions for an ordinary browser: POST /api/v1/auth/guest. Off by default (a
+    # missing or empty value means false): the endpoint answers 403 guest_access_disabled,
+    # guest tokens are refused and the site asks to open the app in Telegram. On: needs
+    # SESSION_SIGNING_KEY (else 503), no bot token and no user record.
+    web_guest_enabled: bool = False
 
     # --- Session / initData windows (seconds) ---
     session_ttl: int = Field(default=43_200, gt=0)
@@ -263,6 +346,24 @@ class Settings(BaseSettings):
         if isinstance(value, str) and value == FLIGHT_AMOUNTS_T1T2_V1:
             return FLIGHT_AMOUNTS_T1T2_V1
         return FLIGHT_AMOUNTS_HIDDEN
+
+    @field_validator(
+        "travelpayouts_trs",
+        "travelpayouts_bot_trs",
+        "travelpayouts_bot_marker",
+        "travelpayouts_miniapp_trs",
+        "travelpayouts_miniapp_marker",
+        mode="before",
+    )
+    @classmethod
+    def _keep_travelpayouts_trs_as_written(cls, value: object) -> object:
+        # Never an error here and never a changed value: text is kept as written (empty
+        # means "not set", as for every other setting). A value given in code that is not
+        # text becomes its text (4242 -> "4242"; 0, -1, True, 12.0 stay invalid). The form
+        # is checked only while the project is on (_validate_partner_links).
+        if value is None or isinstance(value, str):
+            return None if value == "" else value
+        return str(value)
 
     @field_validator("travelpayouts_market")
     @classmethod
@@ -350,6 +451,97 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
+    def _validate_partner_links(self) -> Settings:
+        # Every project that is on must have
+        # everything it needs, set and valid, or the start stops with a ConfigurationError
+        # naming the variables (never the values) — never a silent switch-off and never a
+        # value borrowed from the other project. A project that is off is not checked, so
+        # its optional values can never stop the application.
+        errors = self.partner_links_errors()
+        if errors:
+            raise ValueError("; ".join(errors))
+        return self
+
+    def partner_links_on(self, project: str) -> bool:
+        return getattr(self, f"partner_links_{_partner_project(project)}_enabled") is True
+
+    def partner_links_trs_number(self, project: str) -> int | None:
+        """TRAVELPAYOUTS_<P>_TRS as a number by the strict rule, else ``None``."""
+        return positive_decimal(getattr(self, f"travelpayouts_{_partner_project(project)}_trs"))
+
+    def partner_links_marker_number(self, project: str) -> int | None:
+        """TRAVELPAYOUTS_<P>_MARKER as a number by the strict rule, else ``None``."""
+        return positive_decimal(getattr(self, f"travelpayouts_{_partner_project(project)}_marker"))
+
+    def partner_links_project_problems(self, project: str) -> list[str]:
+        """Names of the settings ``project`` needs that are missing or invalid (never
+        values). Says nothing about whether the project is on."""
+        upper = _partner_project(project).upper()
+        token = self.travelpayouts_api_token
+        checks = (
+            (
+                "TRAVELPAYOUTS_API_TOKEN",
+                token is not None and is_printable_token(token.get_secret_value()),
+            ),
+            (f"TRAVELPAYOUTS_{upper}_TRS", self.partner_links_trs_number(project) is not None),
+            (
+                f"TRAVELPAYOUTS_{upper}_MARKER",
+                self.partner_links_marker_number(project) is not None,
+            ),
+            ("DATABASE_URL", _is_set(self.database_url)),
+        )
+        return [name for name, valid in checks if not valid]
+
+    def partner_links_errors(self) -> list[str]:
+        """Why this Partner Links configuration may not start (names only, never values);
+        empty when it may."""
+        errors: list[str] = []
+        if self.partner_links_enabled:
+            errors.append(
+                "PARTNER_LINKS_ENABLED is no longer read: set "
+                "PARTNER_LINKS_BOT_ENABLED and/or PARTNER_LINKS_MINIAPP_ENABLED instead"
+            )
+        on = [project for project in PARTNER_LINKS_PROJECTS if self.partner_links_on(project)]
+        for project in on:
+            problems = self.partner_links_project_problems(project)
+            if problems:
+                upper = project.upper()
+                errors.append(
+                    f"PARTNER_LINKS_{upper}_ENABLED is on, but these are missing or invalid: "
+                    + ", ".join(problems)
+                    + f" (TRAVELPAYOUTS_{upper}_TRS and TRAVELPAYOUTS_{upper}_MARKER: a "
+                    "positive whole number written without a sign, spaces or leading zero)"
+                )
+        if on and _is_set(self.travelpayouts_trs):
+            errors.append(
+                "TRAVELPAYOUTS_TRS is no longer read: each Partner Links project "
+                "has its own TRAVELPAYOUTS_<P>_TRS; remove TRAVELPAYOUTS_TRS"
+            )
+        if len(on) == len(PARTNER_LINKS_PROJECTS) and not errors:
+            same = [
+                f"TRAVELPAYOUTS_BOT_{kind} and TRAVELPAYOUTS_MINIAPP_{kind}"
+                for kind, number in (
+                    ("TRS", self.partner_links_trs_number),
+                    ("MARKER", self.partner_links_marker_number),
+                )
+                if number("bot") == number("miniapp")
+            ]
+            if same:
+                errors.append(
+                    "PARTNER_LINKS_BOT_ENABLED and PARTNER_LINKS_MINIAPP_ENABLED are on, but "
+                    "these must differ: "
+                    + ", ".join(same)
+                    + " (each project needs its own trs; the request budget is counted per "
+                    "marker, and per-project quotas within one marker do not exist)"
+                )
+        return errors
+
+    @property
+    def travelpayouts_marker_number(self) -> int | None:
+        """``TRAVELPAYOUTS_MARKER`` as a number by the same rule as the TRS, else ``None``."""
+        return positive_decimal(self.travelpayouts_marker)
+
+    @model_validator(mode="after")
     def _validate_signing_keys_in_production(self) -> Settings:
         # A weak key that is set is never acceptable in production, even before its
         # feature is enabled. Absent keys are checked by require().
@@ -378,7 +570,7 @@ class Settings(BaseSettings):
         for name, field_value in self:
             if isinstance(field_value, SecretStr):
                 values.append(field_value.get_secret_value())
-            elif name == "travelpayouts_marker" and field_value:
+            elif name in _MASKED_IDENTIFIERS and field_value:
                 values.append(str(field_value))
         if self.database_url is not None:
             password = _url_password(self.database_url.get_secret_value())
@@ -397,6 +589,28 @@ def _plain(value: SecretStr | str | None) -> str:
     if isinstance(value, SecretStr):
         return value.get_secret_value()
     return value
+
+
+# Not secrets, but masked in logs: the Data API / ``/out`` marker and, the
+# marker and ``trs`` of each Partner Links project (and the former single ``trs``).
+_MASKED_IDENTIFIERS: Final = frozenset(
+    {
+        "travelpayouts_marker",
+        "travelpayouts_trs",
+        "travelpayouts_bot_trs",
+        "travelpayouts_bot_marker",
+        "travelpayouts_miniapp_trs",
+        "travelpayouts_miniapp_marker",
+    }
+)
+
+
+def _partner_project(project: object) -> str:
+    """``project`` if it is one of ``PARTNER_LINKS_PROJECTS`` (exact text), else an error:
+    never a guess and never another project."""
+    if type(project) is not str or project not in PARTNER_LINKS_PROJECTS:
+        raise ValueError("unknown Partner Links project")
+    return project
 
 
 def _is_set(value: SecretStr | str | None) -> bool:

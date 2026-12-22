@@ -57,8 +57,27 @@
 # set but shorter than 32 characters stops the api in production. MINIAPP_URL (api, bot; the
 # tunnel's https address): both start without it; the bot then shows no Mini App button and
 # no signed /out link is built. TUNNEL_TOKEN (cloudflared): the tunnel cannot connect
-# without it. Optional (backend defaults apply when empty):
+# without it. Optional (backend defaults apply when empty): OUTBOUND_SIGNING_KEY, LOG_LEVEL,
+# DEFAULT_LANGUAGE, SESSION_TTL, INITDATA_MAX_AGE, DB_CONNECT_TIMEOUT, READY_CHECK_TIMEOUT,
+# CSP_MODE, CSP_FRAME_ANCESTORS, HSTS_MAX_AGE, RATE_LIMIT_ENABLED,
+# RATE_LIMIT_API_PER_MINUTE, RATE_LIMIT_AUTH_IP_PER_MINUTE, RATE_LIMIT_AUTH_USER_PER_MINUTE,
+# RATE_LIMIT_OUT_IP_PER_MINUTE, RATE_LIMIT_GUEST_PER_MINUTE,
+# RATE_LIMIT_GUEST_SEARCH_PER_MINUTE, RATE_LIMIT_MAX_KEYS Website without Telegram (off when
+# unset or empty): WEB_GUEST_ENABLED (api only): exactly true or false. No build switch: the
+# Mini App asks the api at run time, so a change needs only "up -d" of the api, no new
+# image. On, it needs SESSION_SIGNING_KEY (without it the site answers 503). Flights and
+# trains (both off when unset or empty): FLIGHTS_ENABLED, TRAINS_ENABLED: exactly true or
+# false. One value serves both sides: the backend at start and the Mini App at build time
+# (VITE_FLIGHTS_ENABLED, VITE_TRAINS_ENABLED); any other word stops the image build. After
+# changing one, build the image again ("build"), then "up -d" the api (and the bot, whose
+# Help and Privacy texts follow the same switches). The api also tells the Mini App what is
+# really available (GET /api/v1/me), so a missing key never leaves a search that can only
+# answer 503. TRAVELPAYOUTS_API_TOKEN, TRAVELPAYOUTS_MARKET (api only): needed by flights.
+# OJP_API_KEY, OJP_REQUESTOR_REF (api only): needed by trains. The two keys are secrets:
+# they reach only the api container at run time, never the image build.
 #
+# Fixed here on purpose: * FLIGHT_AMOUNTS_POLICY "hidden": no flight amount leaves the
+# backend. * FLIGHT_OBSERVATIONS_ENABLED "false": Travelpayouts GraphQL is off.
 #
 # Trusted proxy: the network "edge" has a fixed subnet 192.168.250.0/27 (gateway
 # 192.168.250.1; addresses given out automatically only from 192.168.250.16/28), and
@@ -89,8 +108,8 @@ x-backend-env: &backend-env
   APP_ENV: production
   LOG_LEVEL: ${LOG_LEVEL:-}
   DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-}
-  FLIGHTS_ENABLED: "false"
-  TRAINS_ENABLED: "false"
+  FLIGHTS_ENABLED: ${FLIGHTS_ENABLED:-false}
+  TRAINS_ENABLED: ${TRAINS_ENABLED:-false}
   DATABASE_URL: postgresql://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:?Set POSTGRES_DB}
   DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-}
 
@@ -135,6 +154,10 @@ services:
       # sent is limited by the allowlist in /.dockerignore (no .env, .git, tests).
       context: .
       dockerfile: backend/Dockerfile
+      # Public switches only, from the same variables as the backend's. Never a secret.
+      args:
+        VITE_FLIGHTS_ENABLED: ${FLIGHTS_ENABLED:-false}
+        VITE_TRAINS_ENABLED: ${TRAINS_ENABLED:-false}
     image: travel-assistant-backend:prod
     command: ["alembic", "upgrade", "head"]
     environment:
@@ -163,7 +186,14 @@ services:
     environment:
       <<: *telegram-env
       SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:-}
+      WEB_GUEST_ENABLED: ${WEB_GUEST_ENABLED:-false}
       OUTBOUND_SIGNING_KEY: ${OUTBOUND_SIGNING_KEY:-}
+      TRAVELPAYOUTS_API_TOKEN: ${TRAVELPAYOUTS_API_TOKEN:-}
+      TRAVELPAYOUTS_MARKET: ${TRAVELPAYOUTS_MARKET:-}
+      FLIGHT_AMOUNTS_POLICY: "hidden"
+      FLIGHT_OBSERVATIONS_ENABLED: "false"
+      OJP_API_KEY: ${OJP_API_KEY:-}
+      OJP_REQUESTOR_REF: ${OJP_REQUESTOR_REF:-}
       INITDATA_MAX_AGE: ${INITDATA_MAX_AGE:-}
       READY_CHECK_TIMEOUT: ${READY_CHECK_TIMEOUT:-}
       CSP_MODE: ${CSP_MODE:-}
@@ -174,6 +204,8 @@ services:
       RATE_LIMIT_AUTH_IP_PER_MINUTE: ${RATE_LIMIT_AUTH_IP_PER_MINUTE:-}
       RATE_LIMIT_AUTH_USER_PER_MINUTE: ${RATE_LIMIT_AUTH_USER_PER_MINUTE:-}
       RATE_LIMIT_OUT_IP_PER_MINUTE: ${RATE_LIMIT_OUT_IP_PER_MINUTE:-}
+      RATE_LIMIT_GUEST_PER_MINUTE: ${RATE_LIMIT_GUEST_PER_MINUTE:-}
+      RATE_LIMIT_GUEST_SEARCH_PER_MINUTE: ${RATE_LIMIT_GUEST_SEARCH_PER_MINUTE:-}
       RATE_LIMIT_MAX_KEYS: ${RATE_LIMIT_MAX_KEYS:-}
       # Only cloudflared's fixed address; both lists must be identical.
       FORWARDED_ALLOW_IPS: "192.168.250.10/32"

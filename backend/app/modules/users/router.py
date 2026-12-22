@@ -11,6 +11,17 @@ kind ``airport``); a city code, an unknown or an unavailable code is refused wit
 All checks run before anything is written, and the changes are saved in one transaction
 (``UsersService.update_profile``): a failure leaves both fields unchanged. Values are
 never logged.
+
+``partner_links_available`` is not a setting of the user: it tells the Mini
+App whether the flight partner link can be asked for at all, so a round trip is offered
+only then. It is exactly ``partner_links_ready`` of the partner link endpoint (the one
+check of readiness), as a bool: never why not, no TRS, marker, host or other value.
+``flights_available`` and ``trains_available`` say the same way whether the
+flight estimates and the train search are switched on and configured in this backend.
+
+A website guest may only read: ``guest`` is true, the language is the
+browser's, there is no home airport and the partner link is never available (its
+Travelpayouts project is the Mini App's). No user record is looked up.
 """
 
 from __future__ import annotations
@@ -24,11 +35,14 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.errors import ApiError, error_body
-from app.modules.auth.dependencies import SessionUser
+from app.modules.auth.dependencies import Caller, GuestUser, SessionUser
+from app.modules.flights.links_router import partner_links_available
+from app.modules.flights.router import flights_available
 from app.modules.i18n.languages import Language
 from app.modules.places.models import PlaceKind
 from app.modules.places.router import PlaceItem, place_item
 from app.modules.places.service import PlacesService
+from app.modules.trains.router import trains_available
 from app.modules.users.schemas import UserProfile, UserSettingsUpdate
 from app.modules.users.service import UserNotFoundError, UsersService
 
@@ -44,10 +58,16 @@ IataAirport = Annotated[
 
 
 class MeResponse(BaseModel):
+    guest: bool  # a website guest: no saved settings, PATCH is refused
     language: Language
     home_airport: str | None
     # The airport localized in ``language``; null when unset or the catalog is unavailable.
     home_airport_place: PlaceItem | None
+    # Whether the flight partner link can be asked for now; never why not.
+    partner_links_available: bool
+    # Whether the flight estimates / the train search can be asked for now.
+    flights_available: bool
+    trains_available: bool
 
 
 class MeUpdate(BaseModel):
@@ -71,13 +91,18 @@ def _invalid(*fields: str) -> JSONResponse:
     return JSONResponse(status_code=422, content=body, headers=NO_STORE)
 
 
-def _response(profile: UserProfile, places: PlacesService | None) -> JSONResponse:
+def _response(profile: UserProfile, request: Request) -> JSONResponse:
+    places: PlacesService | None = request.app.state.places
     code = profile.settings.home_airport
     place = places.get(code, profile.language) if (code and places is not None) else None
     body = MeResponse(
+        guest=False,
         language=profile.language,
         home_airport=code,
         home_airport_place=place_item(place) if place is not None else None,
+        partner_links_available=partner_links_available(request.app.state),
+        flights_available=flights_available(request.app.state),
+        trains_available=trains_available(request.app.state),
     )
     return JSONResponse(content=body.model_dump(), headers=NO_STORE)
 
@@ -109,9 +134,20 @@ def _profile(users: UsersService, telegram_user_id: int) -> UserProfile:
     response_model=MeResponse,
     responses={401: {"description": "No valid session"}, 503: {"description": "Unavailable"}},
 )
-def get_me(request: Request, user: SessionUser) -> JSONResponse:
+def get_me(request: Request, user: Caller) -> JSONResponse:
+    if isinstance(user, GuestUser):
+        body = MeResponse(
+            guest=True,
+            language=user.language,
+            home_airport=None,
+            home_airport_place=None,
+            partner_links_available=False,
+            flights_available=flights_available(request.app.state),
+            trains_available=trains_available(request.app.state),
+        )
+        return JSONResponse(content=body.model_dump(), headers=NO_STORE)
     profile = _profile(_users(request), user.telegram_user_id)
-    return _response(profile, request.app.state.places)
+    return _response(profile, request)
 
 
 @router.patch(
@@ -159,4 +195,4 @@ def update_me(request: Request, user: SessionUser, update: MeUpdate) -> JSONResp
         raise _unavailable()
     if profile is None:
         raise ApiError(401, "unauthorized", headers={"WWW-Authenticate": "Bearer"})
-    return _response(profile, places)
+    return _response(profile, request)

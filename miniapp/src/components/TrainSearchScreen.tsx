@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type Dispatch, type ReactNode, type Ref } from "react";
 
 import type { ApiClient } from "../api/client";
-import { ApiError, isAbortError, type ApiErrorKind } from "../api/errors";
+import { ApiError, SESSION_ERRORS, isAbortError, type ApiErrorKind } from "../api/errors";
 import type { ConnectionsResult, Station } from "../api/types";
 import { departureRange, type IsoDate } from "../features/flights/dates";
 import {
@@ -15,6 +15,7 @@ import {
   type TrainSearchState,
 } from "../features/trains/searchForm";
 import { useRadioKeys } from "../hooks/useRadioKeys";
+import { useScrollToResults } from "../hooks/useScrollToResults";
 import { useI18n } from "../i18n/i18n";
 import type { MessageKey } from "../i18n/messages";
 import { CalendarSheet } from "./CalendarSheet";
@@ -56,8 +57,6 @@ export type TrainResults =
 export function isSwitchedOff(status: number | null, retryable: boolean): boolean {
   return status === 503 && !retryable;
 }
-
-const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "not_registered"]);
 
 function noteFor(error: TrainFieldError | undefined, required: MessageKey, t: (key: MessageKey) => string): FieldNote | null {
   if (error === "required") return { kind: "hint", text: t(required) };
@@ -187,6 +186,8 @@ export function TrainSearchScreen({
     if (results.status === "loading" && controller.current === null) onResults({ status: "idle" });
   }, [results.status, onResults]);
 
+  const resultsArea = useScrollToResults(results.status, panel !== null);
+
   const run = (query: TrainQuery) => {
     controller.current?.abort();
     const current = new AbortController();
@@ -311,6 +312,7 @@ export function TrainSearchScreen({
             tripType="one_way"
             departureDate={form.date}
             returnDate={null}
+            departureLabel={t("trains.date")}
             departureNote={noteFor(errors.date, "trains.required.date", t)}
             departureRef={dateField}
             onPickDeparture={() => dispatch({ type: "open_panel", panel: "date" })}
@@ -369,7 +371,7 @@ export function TrainSearchScreen({
         <p className="route-card__note">{t("trains.source")}</p>
       </form>
 
-      <div className="train-results__area" aria-live="polite">
+      <div ref={resultsArea} className="train-results__area" aria-live="polite">
         {results.status === "loading" ? (
           <p className="picker__hint" role="status">
             {t("trains.searching")}
@@ -403,7 +405,7 @@ export function TrainSearchScreen({
 
       {panel === "date" ? (
         <CalendarSheet
-          title={t("dates.departure")}
+          title={t("trains.date")}
           range={departureRange(today)}
           selected={form.date}
           today={today}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { ApiClient } from "../api/client";
-import { ApiError, isAbortError, type ApiErrorKind } from "../api/errors";
+import { ApiError, SESSION_ERRORS, isAbortError, type ApiErrorKind } from "../api/errors";
 import { MAX_LIMIT, MAX_QUERY_LENGTH, type Place, type PlaceKind } from "../api/types";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useRadioKeys } from "../hooks/useRadioKeys";
@@ -40,9 +40,9 @@ interface PlacePickerProps {
   title?: string;
   /** Restricts the search to one kind and hides the kind filter. */
   onlyKind?: PlaceKind;
+  /** A website guest: names follow the header language, there are no settings. */
+  guest?: boolean;
 }
-
-const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "not_registered"]);
 
 export function PlacePicker({
   endpoint,
@@ -52,6 +52,7 @@ export function PlacePicker({
   onSessionError,
   title: titleOverride,
   onlyKind,
+  guest = false,
 }: PlacePickerProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
@@ -218,7 +219,7 @@ export function PlacePicker({
                 </li>
               ))}
             </ul>
-            <p className="picker__note">{t("picker.names_note")}</p>
+            <p className="picker__note">{t(guest ? "picker.names_note_guest" : "picker.names_note")}</p>
           </>
         ) : null}
       </div>

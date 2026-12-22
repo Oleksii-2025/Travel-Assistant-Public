@@ -62,7 +62,7 @@ from app.bot.handlers.common import (
     stored_user,
 )
 from app.bot.handlers.errors import frames_only
-from app.bot.handlers.menu import main_menu_markup, no_record_callback
+from app.bot.handlers.menu import main_menu_markup, miniapp_button_shown, no_record_callback
 from app.bot.services import BotServices, PlaceOption, PlacesPort, get_services, run_sync
 
 logger = logging.getLogger(__name__)
@@ -616,8 +616,9 @@ async def calendar_label(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 async def confirm(update: Update, context: ContextTypes.DEFAULT_TYPE) -> NoReturn:
-    """An incomplete or no longer valid draft never gets past this: the missing or invalid step
-    is asked again (the other values are kept)."""
+    """Check everything once more, then answer honestly: no results in the bot. An incomplete or
+    no longer valid draft never gets past this: the missing or invalid step is asked again
+    (the other values are kept)."""
     draft, services, _ = await _callback_step(update, context)
     missing = _state_of(draft)
     if missing != CONFIRM:  # pragma: no cover - the summary is shown only when complete
@@ -630,7 +631,10 @@ async def confirm(update: Update, context: ContextTypes.DEFAULT_TYPE) -> NoRetur
         draft.return_date = None
         await _ask_again(update, services, draft, RETURN, search_input.DATE_IN_PAST)
     _drop_draft(update, context)
-    text = services.translator.t("search.results_unavailable", draft.language)
+    key = (
+        "search.continue_in_app" if miniapp_button_shown(services) else "search.results_unavailable"
+    )
+    text = services.translator.t(key, draft.language)
     await _end_with_menu(update, services, draft.language, text)
 
 

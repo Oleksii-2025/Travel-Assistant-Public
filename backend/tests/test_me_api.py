@@ -100,7 +100,15 @@ def test_get_returns_language_and_no_airport(client: TestClient, db: FakeDatabas
     response = client.get(URL, headers=auth(db))
 
     assert response.status_code == 200
-    assert response.json() == {"language": "fr", "home_airport": None, "home_airport_place": None}
+    assert response.json() == {
+        "guest": False,
+        "language": "fr",
+        "home_airport": None,
+        "home_airport_place": None,
+        "partner_links_available": False,
+        "flights_available": False,
+        "trains_available": False,
+    }
     assert response.headers["cache-control"] == "no-store"
 
 
@@ -130,7 +138,15 @@ def test_get_exposes_nothing_else(
     users.update_settings(TELEGRAM_ID, UserSettingsUpdate(notifications_opt_in=True))
     response = client.get(URL, headers=auth(db))
 
-    assert set(response.json()) == {"language", "home_airport", "home_airport_place"}
+    assert set(response.json()) == {
+        "guest",
+        "language",
+        "home_airport",
+        "home_airport_place",
+        "partner_links_available",
+        "flights_available",
+        "trains_available",
+    }
     for value in (str(TELEGRAM_ID), str(db.users[TELEGRAM_ID].id), "notifications", "created"):
         assert value not in response.text
 

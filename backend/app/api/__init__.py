@@ -4,6 +4,8 @@ from fastapi import APIRouter
 
 from app.api import health
 from app.modules.auth.router import router as auth_router
+from app.modules.flights.graphql_router import router as observations_router
+from app.modules.flights.links_router import router as partner_link_router
 from app.modules.flights.router import router as flights_router
 from app.modules.places.router import router as places_router
 from app.modules.trains.router import router as trains_router
@@ -19,8 +21,27 @@ PUBLIC_API_V1_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", f"{API_V1_PREFIX}/health"),
         ("GET", f"{API_V1_PREFIX}/ready"),
         ("POST", f"{API_V1_PREFIX}/auth/telegram"),
+        ("POST", f"{API_V1_PREFIX}/auth/guest"),  # Starts a guest session
     }
 )
+
+# What a website guest may call, exact pairs again: everything else under
+# /api/v1 answers 403 to a guest. Not here on purpose: PATCH /me (a guest has no record)
+# and /flights/partner-link (its Travelpayouts project is approved for the Mini App only).
+# The searches may reach an external provider and have a lower limit.
+GUEST_SEARCH_ROUTES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("GET", f"{API_V1_PREFIX}/trains/stations"),
+        ("GET", f"{API_V1_PREFIX}/trains/connections"),
+        ("POST", f"{API_V1_PREFIX}/flights/estimates"),
+        ("POST", f"{API_V1_PREFIX}/flights/observations"),
+    }
+)
+GUEST_API_V1_ROUTES: frozenset[tuple[str, str]] = GUEST_SEARCH_ROUTES | {
+    ("GET", f"{API_V1_PREFIX}/me"),
+    ("GET", f"{API_V1_PREFIX}/places"),
+    ("GET", f"{API_V1_PREFIX}/places/swiss-departures"),
+}
 
 api_v1_router = APIRouter(prefix=API_V1_PREFIX)
 api_v1_router.include_router(health.router)
@@ -37,5 +58,19 @@ api_v1_router.include_router(trains_router)
 # Private: cached flight estimates (POST /flights/estimates); off unless
 # FLIGHTS_ENABLED is on.
 api_v1_router.include_router(flights_router)
+# Private: the Aviasales partner link of one search for the Mini App (POST
+# /flights/partner-link); off unless FLIGHTS_ENABLED, PARTNER_LINKS_MINIAPP_ENABLED and
+# the approved host lists allow it.
+api_v1_router.include_router(partner_link_router)
+# Private: cached flight observations from Travelpayouts GraphQL (POST
+# /flights/observations); off unless FLIGHT_OBSERVATIONS_ENABLED is on and its service exists.
+api_v1_router.include_router(observations_router)
 
-__all__ = ["API_V1_PREFIX", "PUBLIC_API_V1_ROUTES", "api_v1_router", "health"]
+__all__ = [
+    "API_V1_PREFIX",
+    "GUEST_API_V1_ROUTES",
+    "GUEST_SEARCH_ROUTES",
+    "PUBLIC_API_V1_ROUTES",
+    "api_v1_router",
+    "health",
+]

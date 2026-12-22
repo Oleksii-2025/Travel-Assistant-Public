@@ -120,6 +120,7 @@ def test_public_allowlist_is_exactly_the_agreed_method_and_path_pairs() -> None:
         ("GET", "/api/v1/health"),
         ("GET", "/api/v1/ready"),
         ("POST", "/api/v1/auth/telegram"),
+        ("POST", "/api/v1/auth/guest"),
     }
 
 
@@ -169,6 +170,8 @@ def test_every_registered_api_v1_path_outside_the_allowlist_is_protected(
         "/api/v1/trains/stations",
         "/api/v1/trains/connections",
         "/api/v1/flights/estimates",
+        "/api/v1/flights/partner-link",
+        "/api/v1/flights/observations",
     }
     with TestClient(app, raise_server_exceptions=False) as test_client:
         for method, path in sorted(private):
@@ -197,6 +200,8 @@ def test_the_application_routes_are_the_public_ones_plus_private_ones(settings: 
         ("GET", "/api/v1/trains/stations"),
         ("GET", "/api/v1/trains/connections"),
         ("POST", "/api/v1/flights/estimates"),
+        ("POST", "/api/v1/flights/partner-link"),
+        ("POST", "/api/v1/flights/observations"),
     }
     assert PUBLIC_API_V1_ROUTES <= operations
 

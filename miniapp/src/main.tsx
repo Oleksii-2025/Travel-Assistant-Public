@@ -19,8 +19,13 @@ announceReady(webApp);
 // Theme and height follow Telegram for the page's lifetime (handlers live as long as the page).
 watchTelegramEnvironment(webApp);
 
-const client = createApiClient({ getInitData: () => readInitData(getWebApp()) });
-const initialLanguage = normalizeLanguage(readLanguageHint(webApp)) ?? DEFAULT_LANGUAGE;
+const client = createApiClient({
+  getInitData: () => readInitData(getWebApp()),
+  getLanguage: () => document.documentElement.lang, // kept current by I18nProvider
+});
+const initialLanguage =
+  [readLanguageHint(webApp), ...navigator.languages].map(normalizeLanguage).find((code) => code !== null) ??
+  DEFAULT_LANGUAGE;
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("#root element is missing");

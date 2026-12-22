@@ -62,7 +62,7 @@ function backend(initial: Me, override: Override = () => undefined): Handler {
   };
 }
 
-const EMPTY: Me = { language: "en", home_airport: null, home_airport_place: null };
+const EMPTY: Me = { guest: false, language: "en", home_airport: null, home_airport_place: null, partner_links_available: false, flights_available: true, trains_available: true };
 
 function renderApp(handler: Handler) {
   const fake = fakeFetch(handler);
@@ -108,7 +108,7 @@ describe("Settings", () => {
   });
 
   it("loads the current settings with the Bearer token", async () => {
-    const { calls, user } = renderApp(backend({ language: "en", home_airport: "ZRH", home_airport_place: ZRH }));
+    const { calls, user } = renderApp(backend({ guest: false, language: "en", home_airport: "ZRH", home_airport_place: ZRH, partner_links_available: false, flights_available: true, trains_available: true }));
 
     const languages = await openSettings(user);
 
@@ -162,7 +162,7 @@ describe("Settings", () => {
   });
 
   it("removes the home airport", async () => {
-    const { calls, user } = renderApp(backend({ language: "en", home_airport: "GVA", home_airport_place: GVA }));
+    const { calls, user } = renderApp(backend({ guest: false, language: "en", home_airport: "GVA", home_airport_place: GVA, partner_links_available: false, flights_available: true, trains_available: true }));
 
     await openSettings(user);
     await user.click(screen.getByRole("button", { name: "Remove" }));

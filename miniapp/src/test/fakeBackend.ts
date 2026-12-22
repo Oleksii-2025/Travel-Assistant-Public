@@ -9,10 +9,14 @@ import type {
   DayEstimate,
   FlightEstimates,
   FlightEstimatesRequest,
+  FlightFreshness,
+  FlightObservations,
+  PartnerLinkRequest,
   Place,
   Station,
   TrainConnection,
 } from "../api/types";
+import { ROUND_TRIP } from "./observations";
 
 export const INIT_DATA = "query_id=AAHtest&user=%7B%22id%22%3A42%7D&auth_date=1&hash=abc";
 export const TOKEN = "v1.dGVzdC1wYXlsb2Fk.c2lnbmF0dXJlLW9mLXRoZS10ZXN0LXRva2VuLTAwMDE";
@@ -102,13 +106,32 @@ export const BSL: Place = {
 /** GET /api/v1/places/swiss-departures of the real catalog (same order). */
 export const SWISS_DEPARTURES: readonly Place[] = [ZRH, GVA, BSL];
 
-/** A GET/PATCH /api/v1/me answer. */
-export function me(language = "en", airport: Place | null = null) {
-  return json(
-    200,
-    { language, home_airport: airport?.code ?? null, home_airport_place: airport },
-    { "Cache-Control": "no-store" },
-  );
+/** A GET/PATCH /api/v1/me answer. `partnerLinksAvailable`: the backend's readiness of the
+ * partner link; `null` leaves the field out (an older answer). */
+export function me(language = "en", airport: Place | null = null, partnerLinksAvailable: boolean | null = true) {
+  const body: Record<string, unknown> = {
+    guest: false,
+    language,
+    home_airport: airport?.code ?? null,
+    home_airport_place: airport,
+    flights_available: true,
+    trains_available: true,
+  };
+  if (partnerLinksAvailable !== null) body.partner_links_available = partnerLinksAvailable;
+  return json(200, body, { "Cache-Control": "no-store" });
+}
+
+/** GET /api/v1/me of a website guest. */
+export function guestMe(language = "en", flights = true, trains = true) {
+  return json(200, {
+    guest: true,
+    language,
+    home_airport: null,
+    home_airport_place: null,
+    partner_links_available: false,
+    flights_available: flights,
+    trains_available: trains,
+  });
 }
 
 export function places(...items: Place[]) {
@@ -324,10 +347,28 @@ export const FLIGHT_REQUEST: FlightEstimatesRequest = {
   one_way: true,
 };
 
-export const FLIGHT_DAY: DayEstimate = { depart_date: "2027-02-14", amount: "59", number_of_changes: 1 };
+/** A day whose amount the backend cleared: with its class, observation
+ * time (UTC) and whole hours since. Defaults: T1, observed 3 h ago. */
+export function shownDay(
+  depart_date: string,
+  amount: string,
+  number_of_changes: number | null = 1,
+  freshness: FlightFreshness = "t1",
+  observed_hours_ago = 3,
+  observed_at = "2027-01-15T05:00:00Z",
+): DayEstimate {
+  return { depart_date, amount, number_of_changes, freshness, observed_at, observed_hours_ago };
+}
+
+/** A day without an amount (policy, age, unknown or future time): all four null. */
+export function hiddenDay(depart_date: string, number_of_changes: number | null = 1): DayEstimate {
+  return { depart_date, amount: null, number_of_changes, freshness: null, observed_at: null, observed_hours_ago: null };
+}
+
+export const FLIGHT_DAY: DayEstimate = shownDay("2027-02-14", "59", 1, "t1", 12, "2027-01-14T20:00:00Z");
 export const FLIGHT_OTHER_DAYS: DayEstimate[] = [
-  { depart_date: "2027-02-03", amount: "72.5", number_of_changes: 0 },
-  { depart_date: "2027-02-20", amount: "10000", number_of_changes: null },
+  shownDay("2027-02-03", "72.5", 0, "t2", 50, "2027-01-13T06:00:00Z"),
+  shownDay("2027-02-20", "10000", null),
 ];
 
 /** A backend answer for FLIGHT_REQUEST's day (`changes` replaces whole fields). */
@@ -337,6 +378,7 @@ export function flightEstimatesResult(changes: Partial<FlightEstimates> = {}): F
     currency: "CHF",
     selected_date: FLIGHT_REQUEST.selected_date,
     unsupported_reason: null,
+    amounts_shown: true,
     selected: FLIGHT_DAY,
     other_dates: FLIGHT_OTHER_DAYS,
     ...changes,
@@ -345,4 +387,31 @@ export function flightEstimatesResult(changes: Partial<FlightEstimates> = {}): F
 
 export function flightEstimates(changes: Partial<FlightEstimates> = {}) {
   return json(200, flightEstimatesResult(changes), { "Cache-Control": "no-store" });
+}
+
+// --- Partner link. Test data only: a signed /out link shaped like the
+// backend's, to a made-up partner host; never a real link.
+
+export const PARTNER_LINK_REQUEST: PartnerLinkRequest = {
+  origin: "ZRH",
+  destination: "PAR",
+  depart_date: FLIGHT_REQUEST.selected_date,
+  return_date: null,
+  cabin: "economy",
+  adults: 1,
+  children: 0,
+  infants: 0,
+};
+
+export const PARTNER_OUT_LINK =
+  "https://app.example.test/out?u=https%3A%2F%2Fpartner.example%2Fclick%3Fu%3DZRH1402PAR1&exp=1800043200&sig=fake-signature-0001";
+
+export function partnerLink(url: string | null = PARTNER_OUT_LINK) {
+  return json(200, { url }, { "Cache-Control": "no-store" });
+}
+
+// --- Flight observations: the made-up round trip of src/test/observations.ts.
+
+export function flightObservations(changes: Partial<FlightObservations> = {}) {
+  return json(200, { ...ROUND_TRIP, ...changes }, { "Cache-Control": "no-store" });
 }

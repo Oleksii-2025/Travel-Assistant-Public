@@ -16,8 +16,10 @@ import {
   flightEstimates,
   flightEstimatesResult,
   header,
+  hiddenDay,
   json,
   session,
+  shownDay,
 } from "../test/fakeBackend";
 import { createApiClient, isFlightAmount } from "./client";
 import { ApiError } from "./errors";
@@ -165,6 +167,7 @@ describe("answers", () => {
       currency: "CHF",
       selected_date: "2027-02-14",
       unsupported_reason: null,
+      amounts_shown: true,
       selected: FLIGHT_DAY,
       other_dates: FLIGHT_OTHER_DAYS,
     });
@@ -174,8 +177,9 @@ describe("answers", () => {
 
   it("hidden amounts (amount: null) are accepted as null, the rest as received", async () => {
     const hidden = {
-      selected: { ...FLIGHT_DAY, amount: null },
-      other_dates: FLIGHT_OTHER_DAYS.map((day) => ({ ...day, amount: null })),
+      amounts_shown: false,
+      selected: hiddenDay(FLIGHT_DAY.depart_date, FLIGHT_DAY.number_of_changes),
+      other_dates: FLIGHT_OTHER_DAYS.map((day) => hiddenDay(day.depart_date, day.number_of_changes)),
     };
     const { api } = client(() => flightEstimates(hidden));
 
@@ -386,5 +390,78 @@ describe("isFlightAmount", () => {
     // As floats both would be 10000; the string keeps the difference.
     expect(isFlightAmount("10000.0000000000000001")).toBe(false);
     expect(isFlightAmount("9999.9999999999999999")).toBe(true);
+  });
+});
+
+describe("freshness from the backend only", () => {
+  const base = flightEstimatesResult();
+  const t2 = shownDay("2027-02-14", "59", 1, "t2", 72, "2027-01-12T08:00:00Z");
+
+  it("T1 and T2 amounts come with their class, time and hours, as received", async () => {
+    const { api } = client(() => flightEstimates({ selected: t2 }));
+    const result = await api.getFlightEstimates(FLIGHT_REQUEST);
+    expect(result.selected).toEqual(t2);
+    expect(result.other_dates.map((day) => day.freshness)).toEqual(["t2", "t1"]);
+  });
+
+  it("the policy shows amounts, none recent enough: every day without an amount", async () => {
+    const stale = {
+      selected: hiddenDay(FLIGHT_DAY.depart_date),
+      other_dates: FLIGHT_OTHER_DAYS.map((day) => hiddenDay(day.depart_date, day.number_of_changes)),
+    };
+    const { api } = client(() => flightEstimates(stale));
+    const result = await api.getFlightEstimates(FLIGHT_REQUEST);
+    expect(result.amounts_shown).toBe(true);
+    expect([result.selected, ...result.other_dates].every((day) => day?.amount === null)).toBe(true);
+  });
+
+  it.each([
+    ["an amount without a class", { ...FLIGHT_DAY, freshness: null }],
+    ["an amount without its time", { ...FLIGHT_DAY, observed_at: null }],
+    ["an amount without its hours", { ...FLIGHT_DAY, observed_hours_ago: null }],
+    ["an unknown class", { ...FLIGHT_DAY, freshness: "t3" }],
+    ["a class the app may not show", { ...FLIGHT_DAY, freshness: "expired" }],
+    ["a class in capitals", { ...FLIGHT_DAY, freshness: "T1" }],
+    ["T1 older than 24 h", { ...FLIGHT_DAY, freshness: "t1", observed_hours_ago: 25 }],
+    ["T2 younger than 24 h", { ...FLIGHT_DAY, freshness: "t2", observed_hours_ago: 23 }],
+    ["T2 older than 72 h", { ...FLIGHT_DAY, freshness: "t2", observed_hours_ago: 73 }],
+    ["negative hours", { ...FLIGHT_DAY, observed_hours_ago: -1 }],
+    ["fractional hours", { ...FLIGHT_DAY, observed_hours_ago: 2.5 }],
+    ["hours as text", { ...FLIGHT_DAY, observed_hours_ago: "3" }],
+    ["a time not in UTC", { ...FLIGHT_DAY, observed_at: "2027-01-14T21:00:00+01:00" }],
+    ["a time without a zone", { ...FLIGHT_DAY, observed_at: "2027-01-14T20:00:00" }],
+    ["a date instead of a time", { ...FLIGHT_DAY, observed_at: "2027-01-14" }],
+    ["a class without an amount", { ...hiddenDay("2027-02-14"), freshness: "t1" }],
+    ["a time without an amount", { ...hiddenDay("2027-02-14"), observed_at: "2027-01-14T20:00:00Z" }],
+    ["hours without an amount", { ...hiddenDay("2027-02-14"), observed_hours_ago: 3 }],
+  ])("refused: %s", async (_name, day) => {
+    await refused({ ...base, selected: day });
+  });
+
+  it.each(["freshness", "observed_at", "observed_hours_ago"])("refused: a day without %s", async (field) => {
+    const day: Record<string, unknown> = { ...FLIGHT_DAY };
+    delete day[field];
+    await refused({ ...base, selected: day });
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["a string", "true"],
+    ["a number", 1],
+    ["null", null],
+  ])("refused: amounts_shown %s", async (_name, value) => {
+    const body: Record<string, unknown> = { ...base, amounts_shown: value };
+    if (value === undefined) delete body.amounts_shown;
+    await refused(body);
+  });
+
+  it("refused: an amount while the policy shows none", async () => {
+    await refused({ ...base, amounts_shown: false });
+    await refused({
+      ...base,
+      amounts_shown: false,
+      selected: hiddenDay(FLIGHT_DAY.depart_date),
+      other_dates: [FLIGHT_OTHER_DAYS[0]],
+    });
   });
 });

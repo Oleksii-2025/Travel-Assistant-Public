@@ -737,6 +737,17 @@ svg {
   text-align: center;
 }
 
+/* Space above the results when the page scrolls to them (useScrollToResults). */
+.flight-results__area,
+.train-results__area {
+  scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px));
+}
+
+/* The note under One way / Round trip must not touch the date card below it. */
+.route-card__note + .date-fields {
+  margin-top: 12px;
+}
+
 /* --- Picker ------------------------------------------------------------------------ */
 
 .picker {
@@ -2155,6 +2166,19 @@ svg {
   margin-top: 16px;
 }
 
+/* The Aviasales partner link under the results, like the SBB link of a
+   connection card. */
+.flight-partner {
+  margin-top: 12px;
+}
+
+.flight-partner__open {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  background: var(--surface);
+}
+
 .flight-estimates__requested {
   margin: -8px 0 8px;
   color: var(--text-muted);
@@ -2224,4 +2248,52 @@ svg {
   margin: 4px 0 0;
   font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+/* How long ago the amount was observed. */
+.flight-estimate__freshness {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* T2 (24–72 h): the amount is less prominent than a T1 one. */
+.flight-estimate--t2 .flight-estimate__amount {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* An option that cannot be chosen right now (round trip without the partner
+   link). Not only colour: a dashed outline and the not-allowed cursor, and the
+   explanation next to the switch. */
+.segmented__item--unavailable,
+.segmented__item:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  outline: 1px dashed var(--text-muted);
+  outline-offset: -3px;
+}
+
+/* Flight observations (Travelpayouts GraphQL), behind
+   VITE_FLIGHT_OBSERVATIONS_ENABLED; reuses the estimate card above. */
+.flight-observation__direction {
+  margin-top: 10px;
+}
+
+.flight-observation__times {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.flight-observation__legs {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.flight-observation__leg + .flight-observation__leg {
+  margin-top: 4px;
 }

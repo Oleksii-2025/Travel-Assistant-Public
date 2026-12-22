@@ -94,6 +94,14 @@ class PlacesService:
         entry = self._entries.get(code.strip().upper())
         return localize(entry.place, language) if entry else None
 
+    def airport_city(self, code: str) -> str | None:
+        """The city code the catalog links this airport to; ``None`` when it has no such
+        link, for a city and for an unknown code."""
+        entry = self._entries.get(code)
+        if entry is None or entry.place.kind is not PlaceKind.AIRPORT:
+            return None
+        return entry.place.city_code
+
     def city_airports(self, code: str, language: str) -> list[LocalizedPlace]:
         """The available airports linked to a city (empty for anything else)."""
         entry = self._entries.get(code.strip().upper()) if isinstance(code, str) else None

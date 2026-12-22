@@ -32,10 +32,20 @@ export interface PlacesQuery {
 
 /** GET/PATCH /api/v1/me: only the language and the home airport. */
 export interface Me {
+  /** A website visitor without Telegram: nothing is saved, so the app offers
+   * no settings. Only exactly `true` in an answer reads as true. */
+  guest: boolean;
   language: Language;
   home_airport: string | null;
   /** The home airport localized in `language`; null when unset or unavailable. */
   home_airport_place: Place | null;
+  /** Whether the flight partner link can be asked for: only then is a round
+   * trip offered. Missing or anything but `true` in an answer reads as false. */
+  partner_links_available: boolean;
+  /** Whether the backend can answer flight estimates and train searches: the
+   * app offers a search only then. Missing or anything but `true` reads as false. */
+  flights_available: boolean;
+  trains_available: boolean;
 }
 
 /** Fields to change; `home_airport: null` clears it. */
@@ -212,6 +222,17 @@ export interface FlightEstimatesRequest {
   one_way: boolean;
 }
 
+/** The backend's age class of a shown amount: "t1" 0–24 h, "t2" above
+ * 24 h up to 72 h. Older, future or unknown observations never reach the app with an
+ * amount. Preliminary thresholds of the project, not a guarantee that a price holds. */
+export type FlightFreshness = "t1" | "t2";
+
+/** The whole hours (`observed_hours_ago`, rounded down) each class can have. */
+export const FRESHNESS_HOURS: Readonly<Record<FlightFreshness, { min: number; max: number }>> = {
+  t1: { min: 0, max: 24 },
+  t2: { min: 24, max: 72 },
+};
+
 /** The estimate of one departure day. */
 export interface DayEstimate {
   /** YYYY-MM-DD. */
@@ -224,6 +245,14 @@ export interface DayEstimate {
   amount: string | null;
   /** Null when the source did not say. */
   number_of_changes: number | null;
+  /** Set exactly when `amount` is, else null. The app never classifies an age itself. */
+  freshness: FlightFreshness | null;
+  /** When Travelpayouts' cache last saw this amount (`found_at`), ISO 8601 in UTC
+   * ("…Z"); null exactly when `amount` is. Not the time the price changed. */
+  observed_at: string | null;
+  /** Whole hours since `observed_at` on the backend's clock (rounded down), for display
+   * only; null exactly when `amount` is. Within the class's bounds (FRESHNESS_HOURS). */
+  observed_hours_ago: number | null;
 }
 
 export interface FlightEstimates {
@@ -233,9 +262,113 @@ export interface FlightEstimates {
   selected_date: string;
   /** Set only for business or a round trip: then there are no estimates. */
   unsupported_reason: UnsupportedReason | null;
+  /** Whether the project's policy shows amounts at all (FLIGHT_AMOUNTS_POLICY).
+   * False: every amount is null ("not shown yet"). True: only amounts of recent
+   * enough observations are set; null ones had none ("none recent enough"). */
+  amounts_shown: boolean;
   /** Only an estimate of exactly `selected_date`, else null. */
   selected: DayEstimate | null;
   /** Other days of the same month, each with its own date, in ascending order. Empty
    * answers mean no matching cached figures, not that there are no flights. */
   other_dates: DayEstimate[];
+}
+
+// --- Partner link: POST /api/v1/flights/partner-link.
+
+/** The request body: exactly these eight fields, from the validated form. No source,
+ * label, host or URL: the backend fixes the Mini App's project and builds the URL. */
+export interface PartnerLinkRequest {
+  /** Three upper-case latin letters each, different. */
+  origin: string;
+  destination: string;
+  /** YYYY-MM-DD. */
+  depart_date: string;
+  /** YYYY-MM-DD after depart_date, or null for a one-way trip. */
+  return_date: string | null;
+  cabin: FlightCabin;
+  adults: number;
+  children: number;
+  infants: number;
+}
+// --- Flight observations: POST /api/v1/flights/observations, Travelpayouts
+// GraphQL. Cached observations of past searches, never live offers or seats.
+
+export const OBSERVATION_PRICE_KIND = "cached_observation";
+
+/** The request body: exactly these four fields. Economy only; `return_date` null is one way. */
+export interface FlightObservationsRequest {
+  origin: string;
+  destination: string;
+  /** YYYY-MM-DD. */
+  depart_date: string;
+  /** YYYY-MM-DD, not before depart_date, or null. */
+  return_date: string | null;
+}
+
+/** A time as the backend received it for the airport: local wall clock (minutes) and
+ * its UTC offset. Shown as it is: never converted to Zurich or to the device. */
+export interface AirportTime {
+  /** YYYY-MM-DDTHH:MM. */
+  local: string;
+  utc_offset_minutes: number;
+}
+
+export interface ObservationLeg {
+  origin: string;
+  destination: string;
+  departure: AirportTime;
+  arrival: AirportTime;
+  /** Operating carrier code, or null when the source did not give a usable one. */
+  carrier: string | null;
+  flight_number: string | null;
+}
+
+/** A change of flight inside one direction; `airport_change`: the next leg leaves from
+ * another airport than the one the previous leg landed at. */
+export interface ObservationConnection {
+  arrival_airport: string;
+  departure_airport: string;
+  minutes: number;
+  airport_change: boolean;
+}
+
+export interface ObservationDirection {
+  departure: AirportTime;
+  arrival: AirportTime;
+  duration_minutes: number;
+  legs: ObservationLeg[];
+  /** One fewer than `legs`. */
+  connections: ObservationConnection[];
+}
+
+/** "included": the source says so; "unknown": not specified (never "no baggage"). */
+export type ObservationBaggage = "included" | "unknown";
+
+export interface FlightObservation {
+  /** Price of the whole trip in CHF (a round trip is never split), or null: hidden by
+   * the project's policy. `freshness`, `observed_at`, `observed_hours_ago`: as in
+   * `DayEstimate`, set exactly when `amount` is. */
+  amount: string | null;
+  freshness: FlightFreshness | null;
+  observed_at: string | null;
+  observed_hours_ago: number | null;
+  baggage: ObservationBaggage;
+  outbound: ObservationDirection;
+  /** The return; null exactly for one way. */
+  inbound: ObservationDirection | null;
+}
+
+/** "found": observations are listed; "no_data": none matched; "stale": only observations
+ * older than 72 h exist (none is sent). */
+export type ObservationStatus = "found" | "no_data" | "stale";
+
+export interface FlightObservations {
+  price_kind: typeof OBSERVATION_PRICE_KIND;
+  currency: typeof FLIGHT_CURRENCY;
+  trip_type: "one_way" | "round_trip";
+  depart_date: string;
+  return_date: string | null;
+  status: ObservationStatus;
+  amounts_shown: boolean;
+  observations: FlightObservation[];
 }

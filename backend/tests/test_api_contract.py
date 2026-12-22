@@ -1,26 +1,39 @@
-"""The contract between the backend API and the Mini App. One shared file,
-``miniapp/src/test/contract/api-contract.json``, holds ``schemas`` — the JSON Schema of
-every response body the Mini App reads, taken from the backend's response models
-(``model_json_schema(mode="serialization")``), plus the error format of
-``app/core/errors.py`` (no model there, so written out below); ``examples`` — real answers
-of the whole application (``create_app``: session middleware, rate limits, routers,
-services) for every endpoint the Mini App calls and for every error the Mini App tells
-apart, recorded from fakes only: the in-memory user database of ``tests/test_users.py``, the
-places catalog of the repository, the saved OJP 2.0 answers of ``tests/fixtures/ojp`` on
-``httpx.MockTransport`` and ``FakeBudget``, and for flight estimates Travelpayouts
-``month-matrix`` answers made up on ``httpx.MockTransport`` (``tests/test_flights_api.py``:
-``Provider``, ``rec``). Two more examples (``stations.model_only``,
-``connections.model_only``) are built from the response models themselves: forms the saved
-OJP answers do not contain (an unsupported leg, optional values both set and null), so that
-both states of every optional field and every leg kind reach the Mini App's tests. This
-module fails as soon as the backend's answers or models no longer match the file (a renamed,
-removed, added or retyped field, another error code or status). The Mini App side
-(``miniapp/src/api/contract.test.ts``) checks the same file against its API client and its
-test backend (``src/test/fakeBackend.ts``). A deliberate change of the contract is written
-to the file with ``UPDATE_API_CONTRACT=1`` (then both sides are run again)::
-$env:UPDATE_API_CONTRACT = '1' .\\.venv\\Scripts\\python.exe -m pytest
-tests/test_api_contract.py Remove-Item Env:UPDATE_API_CONTRACT No network, no PostgreSQL, no
-real OJP: everything runs on the fakes above.
+"""The contract between the backend API and the Mini App.
+
+One shared file, ``miniapp/src/test/contract/api-contract.json``, holds
+
+* ``schemas`` — the JSON Schema of every response body the Mini App reads, taken from
+  the backend's response models (``model_json_schema(mode="serialization")``), plus the
+  error format of ``app/core/errors.py`` (no model there, so written out below);
+* ``examples`` — real answers of the whole application (``create_app``: session
+  middleware, rate limits, routers, services) for every endpoint the Mini App calls and
+  for every error the Mini App tells apart, recorded from fakes only: the in-memory user
+  database of ``tests/test_users.py``, the places catalog of the repository, the saved
+  OJP 2.0 answers of ``tests/fixtures/ojp`` on ``httpx.MockTransport`` and ``FakeBudget``,
+  and for flight estimates Travelpayouts ``month-matrix`` answers made up
+  on ``httpx.MockTransport`` (``tests/test_flights_api.py``: ``Provider``, ``rec``).
+  Two more examples (``stations.model_only``, ``connections.model_only``) are built from
+  the response models themselves: forms the saved OJP answers do not contain (an
+  unsupported leg, optional values both set and null), so that both states of every
+  optional field and every leg kind reach the Mini App's tests. The partner link
+   is recorded from ``tests/test_flights_partner_link_api.py``'s fakes: a
+  ``PartnerLinks`` registry on ``httpx.MockTransport`` and, for the example with a link
+  only, test-value host lists (``monkeypatch``; the code's own lists are empty). The
+  flight observations are recorded from made-up Travelpayouts GraphQL
+  answers on ``httpx.MockTransport`` (``tests/test_flights_graphql.py``: ``Provider``,
+  ``price``, ``leg``) with ``FakeFlightsBudget``; ``found_at`` is ``Int!`` Unix seconds.
+
+This module fails as soon as the backend's answers or models no longer match the file
+(a renamed, removed, added or retyped field, another error code or status). The Mini App
+side (``miniapp/src/api/contract.test.ts``) checks the same file against its API client
+and its test backend (``src/test/fakeBackend.ts``). A deliberate change of the contract
+is written to the file with ``UPDATE_API_CONTRACT=1`` (then both sides are run again)::
+
+    $env:UPDATE_API_CONTRACT = '1'
+    .\\.venv\\Scripts\\python.exe -m pytest tests/test_api_contract.py
+    Remove-Item Env:UPDATE_API_CONTRACT
+
+No network, no PostgreSQL, no real OJP: everything runs on the fakes above.
 """
 
 from __future__ import annotations
@@ -30,6 +43,7 @@ import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any, Final
 
@@ -45,8 +59,13 @@ from app.core.ratelimit import RateLimits
 from app.main import create_app
 from app.modules.auth import SessionTokenService
 from app.modules.auth.schemas import SessionResponse
+from app.modules.flights import links_router, links_service
+from app.modules.flights.graphql_router import ObservationsResponse
+from app.modules.flights.graphql_service import FlightObservationsService
+from app.modules.flights.links_router import PartnerLinkResponse
 from app.modules.flights.router import EstimateResponse
 from app.modules.flights.service import FlightsService
+from app.modules.outbound import signing, targets
 from app.modules.places.router import PlacesResponse
 from app.modules.trains.router import ConnectionsResponse, StationsResponse
 from app.modules.users import UsersService
@@ -54,6 +73,12 @@ from app.modules.users.router import MeResponse
 from tests.fakes import FAKE_MARKER, FAKE_SECRETS, FakeBudget, FakeFlightsBudget
 from tests.test_auth_api import TELEGRAM_ID, USER, init_data
 from tests.test_flights_api import Provider, rec
+from tests.test_flights_graphql import BACK_DIRECT, OUT_DIRECT, OUT_VIA_FRA, leg, price
+from tests.test_flights_graphql import Provider as GraphqlProvider
+from tests.test_flights_graphql import body as graphql_body
+from tests.test_flights_links_projects import MINIAPP, PARTNERS, SOURCES, registry
+from tests.test_flights_links_projects import Provider as LinksProvider
+from tests.test_flights_partner_link_api import settings_with as partner_settings
 from tests.test_trains_api import SEARCH, MonotonicClock, Ojp, trains_service
 from tests.test_users import Clock, FakeDatabase
 
@@ -67,7 +92,7 @@ UNREGISTERED_ID: Final = 777_000_999
 # The session token of the example: a real token is checked, then this value is stored
 # (the token is a signature, not contract data).
 TOKEN_PLACEHOLDER: Final = "fake-session-token"
-TOKEN_FORMAT: Final = re.compile(r"^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
+TOKEN_FORMAT: Final = re.compile(r"^[vg]1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 # The headers the Mini App reads (Retry-After) or that belong to the contract.
 RECORDED_HEADERS: Final = ("cache-control", "retry-after", "www-authenticate")
 # Mini App routes are all of /api/v1 except the service endpoints.
@@ -75,6 +100,8 @@ SERVICE_ROUTES: Final = {f"{API_V1_PREFIX}/health", f"{API_V1_PREFIX}/ready"}
 # Backend routes the Mini App does not call yet, so not in the shared file (the Mini App's
 # contract test requires a call for every route of the file). Empty since the
 # API client calls flight estimates (the flight search screen).
+# The flight observations (behind VITE_FLIGHT_OBSERVATIONS_ENABLED, off by
+# default) are in the file and called by the API client, so the set is empty again.
 NOT_YET_IN_MINI_APP: Final[set[tuple[str, str]]] = set()
 
 RESPONSE_MODELS: Final[dict[str, type[BaseModel]]] = {
@@ -84,6 +111,8 @@ RESPONSE_MODELS: Final[dict[str, type[BaseModel]]] = {
     "StationsResponse": StationsResponse,
     "ConnectionsResponse": ConnectionsResponse,
     "EstimateResponse": EstimateResponse,
+    "PartnerLinkResponse": PartnerLinkResponse,
+    "ObservationsResponse": ObservationsResponse,
 }
 
 # The error format of app/core/errors.py (``error_body``) and its two additions: the
@@ -132,7 +161,7 @@ def _settings(**changes: Any) -> Settings:
         travelpayouts_marker=FAKE_MARKER,
         # MINIAPP_URL lets connections carry signed /out links to SBB.
         miniapp_url="https://app.example.test/",
-        **(FAKE_SECRETS | {"trains_enabled": True} | changes),
+        **(FAKE_SECRETS | {"trains_enabled": True, "web_guest_enabled": True} | changes),
     )
 
 
@@ -377,6 +406,7 @@ def generate_contract() -> dict[str, Any]:
     ojp, budget = Ojp(), FakeBudget()
     trains = trains_service(ojp, budget, MonotonicClock())
     auth_route = f"{API_V1_PREFIX}/auth/telegram"
+    guest_route = f"{API_V1_PREFIX}/auth/guest"
     places_route = f"{API_V1_PREFIX}/places"
     swiss_route = f"{API_V1_PREFIX}/places/swiss-departures"
     me_route = f"{API_V1_PREFIX}/me"
@@ -403,6 +433,25 @@ def generate_contract() -> dict[str, Any]:
         stranger = USER | {"id": UNREGISTERED_ID}
         response = client.post(auth_route, json={"init_data": init_data(user=stranger)})
         add("auth.not_registered", "ErrorResponse", response, method="POST", route=auth_route)
+
+        # POST /auth/guest: a website visitor without Telegram.
+        response = client.post(guest_route, json={})
+        guest_token = response.json()["access_token"]
+        assert TOKEN_FORMAT.fullmatch(guest_token), "the session token format changed"
+        example = add("guest.session", "SessionResponse", response, method="POST",
+            route=guest_route)  # fmt: skip
+        example["body"]["access_token"] = TOKEN_PLACEHOLDER
+        guest = {"Authorization": f"Bearer {guest_token}", "Accept-Language": "fr"}
+        response = client.get(me_route, headers=guest)
+        add("guest.me", "MeResponse", response, method="GET", route=me_route)
+        request = {"home_airport": "GVA"}
+        response = client.patch(me_route, json=request, headers=guest)
+        add("guest.not_allowed", "ErrorResponse", response, method="PATCH", route=me_route,
+            request=request)  # fmt: skip
+        with _client(_settings(web_guest_enabled=False), db) as without_guests:
+            response = without_guests.post(guest_route, json={})
+            add("guest.switched_off", "ErrorResponse", response, method="POST",
+                route=guest_route)  # fmt: skip
 
         # Private routes without a session.
         response = client.get(me_route)
@@ -505,9 +554,12 @@ def generate_contract() -> dict[str, Any]:
         "success": True,
         "currency": "chf",
         "data": [
-            rec("2027-02-20", 10000, number_of_changes=None),
-            rec("2027-02-14", 59),
-            rec("2027-02-03", 72.5, number_of_changes=0),
+            # found_at against NOW (2027-01-15T08:00:00Z): 3 h and 12 h → t1,
+            # 50 h → t2, 5 days → expired (the amount and its time are null).
+            rec("2027-02-20", 10000, number_of_changes=None, found_at="2027-01-15T05:00:00Z"),
+            rec("2027-02-14", 59, found_at="2027-01-14T20:00:00Z"),
+            rec("2027-02-03", 72.5, number_of_changes=0, found_at="2027-01-13T06:00:00Z"),
+            rec("2027-02-25", 640, found_at="2027-01-10T08:00:00Z"),
             rec("2027-02-14", 300, trip_class=1),  # business: left out
             rec("2027-02-10", 0),  # out of range: left out
         ],
@@ -568,6 +620,47 @@ def generate_contract() -> dict[str, Any]:
         add("flights.switched_off", "ErrorResponse", response, method="POST",
             route=estimates_route, request=flight_request)  # fmt: skip
 
+    # The Mini App's partner link. The link itself needs approved host lists:
+    # test values here only (the code's lists are empty, so the real answer is 503).
+    partner_route = f"{API_V1_PREFIX}/flights/partner-link"
+    partner_request = {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "depart_date": "2027-02-14",
+        "return_date": "2027-02-20",
+        "cabin": "economy",
+        "adults": 1,
+        "children": 0,
+        "infants": 0,
+    }
+    links_provider = LinksProvider()
+    links = registry(links_provider, sources=(MINIAPP,))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(links_service, "SOURCE_HOSTS", SOURCES)
+        check = partial(targets.is_allowed_target, allowed_hosts=targets.ALLOWED_HOSTS | PARTNERS)
+        patch.setattr(links_router, "is_allowed_target", check)
+        patch.setattr(signing, "is_allowed_target", check)
+        with _client(partner_settings(), db, partner_links=links) as client:
+            bearer = _bearer(db)
+
+            def partner(name: str, schema: str, **changes: Any) -> None:
+                request = partner_request | changes
+                response = client.post(partner_route, json=request, headers=bearer)
+                add(name, schema, response, method="POST", route=partner_route, request=request)
+
+            partner("partner_link.link", "PartnerLinkResponse")
+            links_provider.failed = True  # the Links API did not create the link
+            partner("partner_link.none", "PartnerLinkResponse", adults=2)
+            partner("partner_link.validation", "ErrorResponse", source="telegram_bot")
+    assert len(links_provider.bodies) == 2
+    # The project's default: partner links switched off (PARTNER_LINKS_MINIAPP_ENABLED off).
+    with _client(_settings(), db) as client:
+        response = client.post(partner_route, json=partner_request, headers=_bearer(db))
+        add("partner_link.switched_off", "ErrorResponse", response, method="POST",
+            route=partner_route, request=partner_request)  # fmt: skip
+
+    _record_observations(add, db)
+
     # The per-user limit of the private API (one request a minute here; a fixed clock).
     limited = _settings(rate_limit_api_per_minute=1)
     rate_limits = RateLimits.from_settings(limited, clock=lambda: 1000.0)
@@ -596,6 +689,100 @@ def generate_contract() -> dict[str, Any]:
         "schemas": schemas(),
         "examples": [*recorder.examples, *model_only],
     }
+
+
+def _observations_service(
+    settings: Settings, provider: GraphqlProvider, budget: FakeFlightsBudget
+) -> FlightObservationsService:
+    service = FlightObservationsService.from_settings(
+        settings, budget=budget, transport=httpx.MockTransport(provider)
+    )
+    assert service is not None
+    return service
+
+
+def _record_observations(add: Any, db: FakeDatabase) -> None:
+    """Flight observations: FLIGHT_OBSERVATIONS_ENABLED on in these apps only;
+    made-up GraphQL answers. NOW is 2027-01-15T08:00:00Z; ``found_at`` (Int!, Unix seconds)
+    3 h before → t1, 50 h → t2, 5 days → expired."""
+    route = f"{API_V1_PREFIX}/flights/observations"
+    t1, t2, expired = NOW - 3 * 3600, NOW - 50 * 3600, NOW - 5 * 86_400
+    one_way = {"origin": "ZRH", "destination": "LHR", "depart_date": "2027-01-23",
+               "return_date": None}  # fmt: skip
+    round_trip = one_way | {"return_date": "2027-01-24"}
+    # A leg whose carrier and number are not in a known form: both null in the answer.
+    unknown_leg = [leg("ZRH", "LHR", "2027-01-23T13:10:00+01:00", "2027-01-23T13:55:00+00:00",
+                       None, "LX9X99")]  # fmt: skip
+    shown_settings = _settings(
+        flight_observations_enabled=True,
+        travelpayouts_market="ch",
+        flight_amounts_policy="t1t2-v1",
+    )
+    provider, budget = GraphqlProvider(), FakeFlightsBudget()
+    service = _observations_service(shown_settings, provider, budget)
+    with _client(shown_settings, db, flight_observations=service) as client:
+        bearer = _bearer(db)
+
+        def observe(name: str, schema: str, request: dict[str, Any]) -> None:
+            service._cache.clear()  # each example gets its own provider answer
+            response = client.post(route, json=request, headers=bearer)
+            add(name, schema, response, method="POST", route=route, request=request)
+
+        provider.payload = graphql_body(
+            price(OUT_DIRECT, value=182, found_at=t1, with_baggage=True, baggage_code="1PC"),
+            price(OUT_VIA_FRA, value=151.5, found_at=t2),
+            price(unknown_leg, value=240, found_at=t1),
+            price(OUT_DIRECT, value=90, found_at=expired),  # too old: left out
+            price(OUT_DIRECT, value=80, found_at=t1, provider="PREDICTED"),  # left out
+        )
+        observe("observations.one_way", "ObservationsResponse", one_way)
+        provider.payload = graphql_body(
+            price(OUT_VIA_FRA, BACK_DIRECT, value=431.5, found_at=t1),
+        )
+        observe("observations.round_trip", "ObservationsResponse", round_trip)
+        provider.payload = graphql_body()
+        observe("observations.no_data", "ObservationsResponse", one_way)
+        provider.payload = graphql_body(price(OUT_DIRECT, value=90, found_at=expired))
+        observe("observations.stale", "ObservationsResponse", one_way)
+        observe("observations.validation", "ErrorResponse", one_way | {"destination": "ZRH"})
+
+        def timeout(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("fake timeout", request=request)
+
+        budget.error = ProviderRateLimited("travelpayouts", "graphql_budget_exhausted", 12)
+        observe("observations.provider_busy", "ErrorResponse", one_way)
+        budget.error = None
+        for name, handler in (
+            ("observations.provider_unavailable", lambda _: httpx.Response(500)),
+            ("observations.provider_timeout", timeout),
+            # GraphQL errors with HTTP 200 (and partial data): the whole answer is refused.
+            (
+                "observations.provider_error",
+                lambda _: httpx.Response(
+                    200, json={"errors": [{"message": "fake"}], "data": {"prices": []}}
+                ),
+            ),
+        ):
+            provider.handler = handler
+            observe(name, "ErrorResponse", one_way)
+        provider.handler = None
+
+    # The project's default amounts policy (hidden): the same shape, every amount null.
+    hidden_settings = _settings(flight_observations_enabled=True, travelpayouts_market="ch")
+    hidden_provider = GraphqlProvider()
+    hidden_provider.payload = graphql_body(price(OUT_DIRECT, value=182, found_at=t1))
+    hidden = _observations_service(hidden_settings, hidden_provider, FakeFlightsBudget())
+    assert not hidden.amounts_shown
+    with _client(hidden_settings, db, flight_observations=hidden) as client:
+        response = client.post(route, json=one_way, headers=_bearer(db))
+        add("observations.amounts_hidden", "ObservationsResponse", response, method="POST",
+            route=route, request=one_way)  # fmt: skip
+
+    # The project's default: observations switched off (FLIGHT_OBSERVATIONS_ENABLED=false).
+    with _client(_settings(), db) as client:
+        response = client.post(route, json=one_way, headers=_bearer(db))
+        add("observations.switched_off", "ErrorResponse", response, method="POST",
+            route=route, request=one_way)  # fmt: skip
 
 
 def _dump(contract: dict[str, Any]) -> str:
@@ -710,6 +897,8 @@ EXPECTED_ERRORS: Final[dict[str, tuple[int, str, bool, str | None]]] = {
     "auth.bad_request": (400, "bad_request", False, None),
     "auth.unauthorized": (401, "unauthorized", False, None),
     "auth.not_registered": (403, "user_not_registered", False, None),
+    "guest.not_allowed": (403, "guest_not_allowed", False, None),
+    "guest.switched_off": (403, "guest_access_disabled", False, None),
     "session.missing": (401, "unauthorized", False, None),
     "session.rate_limited": (429, "rate_limited", True, "60"),
     "places.validation": (422, "validation_error", False, None),
@@ -729,6 +918,15 @@ EXPECTED_ERRORS: Final[dict[str, tuple[int, str, bool, str | None]]] = {
     "flights.provider_timeout": (504, "provider_timeout", True, None),
     "flights.provider_error": (502, "provider_error", False, None),
     "flights.switched_off": (503, "service_unavailable", False, None),
+    "partner_link.validation": (422, "validation_error", False, None),
+    "partner_link.switched_off": (503, "service_unavailable", False, None),
+    # Flight observations.
+    "observations.validation": (422, "validation_error", False, None),
+    "observations.provider_busy": (503, "provider_busy", True, "12"),
+    "observations.provider_unavailable": (503, "provider_unavailable", True, None),
+    "observations.provider_timeout": (504, "provider_timeout", True, None),
+    "observations.provider_error": (502, "provider_error", False, None),
+    "observations.switched_off": (503, "service_unavailable", False, None),
 }
 
 

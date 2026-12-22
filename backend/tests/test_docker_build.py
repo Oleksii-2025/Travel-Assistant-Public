@@ -29,7 +29,9 @@ from __future__ import annotations
 
 import os
 import re
+import tomllib
 from collections.abc import Iterator
+from importlib import metadata
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -125,6 +127,7 @@ def test_catalog_and_backend_sources_are_sent(context: set[str]) -> None:
     for required in (
         "backend/pyproject.toml",
         "backend/README.md",
+        "backend/constraints.txt",
         "backend/alembic.ini",
         "backend/app/__init__.py",
         "backend/app/bot/__main__.py",
@@ -138,7 +141,8 @@ def test_catalog_and_backend_sources_are_sent(context: set[str]) -> None:
 
 def test_nothing_else_is_sent(context: set[str]) -> None:
     allowed = re.compile(
-        r"^(backend/(pyproject\.toml|README\.md|alembic\.ini|app/.+|migrations/.+)"
+        r"^(backend/(pyproject\.toml|README\.md|constraints\.txt|alembic\.ini"
+        r"|app/.+|migrations/.+)"
         r"|data/places/places\.json"
         r"|miniapp/(package\.json|package-lock\.json|index\.html|vite\.config\.ts"
         r"|tsconfig\.json|tsconfig\.node\.json|src/.+))$"
@@ -274,6 +278,54 @@ def test_catalog_path_in_the_image_is_absolute() -> None:
     assert PurePosixPath(CATALOG_IN_IMAGE).is_absolute()
 
 
+# --- exact Python versions, the same in every build ------------------------
+
+CONSTRAINTS = REPO / "backend" / "constraints.txt"
+
+
+def _name(requirement: str) -> str:
+    found = re.match(r"[A-Za-z0-9._-]+", requirement)
+    assert found, requirement
+    return re.sub(r"[-_.]+", "-", found[0]).lower()
+
+
+def _constraints() -> dict[str, str]:
+    lines = CONSTRAINTS.read_text(encoding="utf-8").splitlines()
+    pins = [line for line in lines if line and not line.startswith("#")]
+    for pin in pins:
+        assert re.fullmatch(r"[a-z0-9-]+==[0-9][0-9a-z.]*", pin), pin
+    assert len({_name(pin) for pin in pins}) == len(pins)
+    return {_name(pin): pin.split("==")[1] for pin in pins}
+
+
+def test_every_pip_install_in_the_image_is_pinned() -> None:
+    text = DOCKERFILE.read_text(encoding="utf-8").replace("\\\n", " ")
+    code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    installs = re.findall(r"pip install[^&\n]*", code)
+    assert len(installs) == 3
+    assert re.fullmatch(r"pip install pip==[0-9.]+\s*", installs[0])
+    assert "-c constraints.txt --build-constraint constraints.txt" in installs[1]
+    assert "--no-deps" in installs[2] and "--build-constraint constraints.txt" in installs[2]
+    assert "--upgrade" not in code
+
+
+def test_constraints_cover_every_direct_dependency() -> None:
+    config = tomllib.loads((REPO / "backend" / "pyproject.toml").read_text(encoding="utf-8"))
+    direct = config["project"]["dependencies"] + config["build-system"]["requires"]
+    assert {_name(item) for item in direct} <= set(_constraints())
+
+
+def test_constraints_are_the_versions_these_tests_run_with() -> None:
+    # Build-only packages (hatchling and its own dependencies) are not in the test venv.
+    build_only = {"hatchling", "pathspec", "tomlkit", "trove-classifiers"}
+    different = {
+        name: (pinned, metadata.version(name))
+        for name, pinned in _constraints().items()
+        if name not in build_only and metadata.version(name) != pinned
+    }
+    assert different == {}
+
+
 MINIAPP_IN_IMAGE = "/app/miniapp/dist"
 
 
@@ -320,6 +372,8 @@ def test_final_image_gets_only_the_mini_app_build() -> None:
     assert PurePosixPath(MINIAPP_IN_IMAGE).is_absolute()
 
 
+# They are the only build arguments, off by default, "true" or "false" only; the GraphQL
+# observations and the partner link cannot be switched on in the image at all.
 
 VITE_CONFIG = REPO / "miniapp" / "vite.config.ts"
 FRONTEND_COPIES = [
@@ -336,11 +390,27 @@ def _instructions() -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
-def test_the_image_build_takes_no_vite_switch() -> None:
+BUILD_SWITCHES = ("VITE_FLIGHTS_ENABLED", "VITE_TRAINS_ENABLED")
+
+
+def test_the_image_build_takes_only_the_two_public_switches() -> None:
     instructions = _instructions()
-    assert not [line for line in instructions if line.split()[0].upper() == "ARG"]
-    assert not [line for line in instructions if "VITE_" in line]
+    arguments = [line for line in instructions if line.split()[0].upper() == "ARG"]
+    assert arguments == [f"ARG {name}=false" for name in BUILD_SWITCHES]
+    # No other VITE_ variable and no secret name anywhere in the instructions.
+    assert set(re.findall(r"VITE_[A-Z_]+", "\n".join(instructions))) - {"VITE_"} == set(
+        BUILD_SWITCHES
+    )
+    for word in ("TOKEN", "API_KEY", "SIGNING", "PASSWORD", "OBSERVATIONS", "PARTNER"):
+        assert not [line for line in instructions if word in line.upper()], word
     frontend = _stages()["frontend"]
+    assert [line for line in frontend if line in arguments] == arguments  # Node stage only
+    # The values are checked before Vite runs: a typo stops the build.
+    check = next(i for i, line in enumerate(frontend) if line.startswith("RUN for value in"))
+    for name in BUILD_SWITCHES:
+        assert f'"${name}"' in frontend[check]
+    assert "true|false) ;;" in frontend[check + 1] and "exit 1" in frontend[check + 1]
+    assert check < frontend.index("RUN npx vite build")
     # No ENV in the Node stage, and Vite is run with nothing set on its command line.
     assert not [line for line in frontend if line.split()[0].upper() == "ENV"]
     assert [line for line in frontend if "vite" in line and "build" in line] == [

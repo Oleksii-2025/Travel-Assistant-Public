@@ -40,6 +40,12 @@ TOKEN = FAKE_SECRETS["travelpayouts_api_token"]
 NOW = datetime(2026, 12, 12, 21, 0, tzinfo=UTC)
 DAY = date(2027, 1, 14)
 TODAY = date(2026, 12, 12)  # NOW in Europe/Zurich
+# The found_at of rec() as parsed (kept on each day), and the backend's time
+# given to FlightsService.estimate: 3 hours later, so these observations are T1.
+FOUND = datetime(2026, 12, 6, 15, 18, 27, tzinfo=UTC)
+SERVICE_NOW = FOUND + timedelta(hours=3)
+# found_at of the invented record (fixtures/travelpayouts).
+EXAMPLE_FOUND = datetime(2026, 11, 20, 10, 20, 30, tzinfo=UTC)
 
 
 def rec(day: int, value: Any = 60, **changes: Any) -> dict[str, Any]:
@@ -80,6 +86,14 @@ def norm(res: MonthMatrixResult, day: date = DAY, **kw: Any) -> FlightEstimate:
 
 
 def balanced(counts: EstimateCounts) -> bool:
+    on_route = (
+        counts.received_records
+        - counts.rejected_records
+        - counts.missing_gate_records
+        - counts.route_mismatch_records
+    )
+    if not 0 <= counts.alias_route_records <= on_route:
+        return False
     return counts.received_records == (
         counts.rejected_records
         + counts.missing_gate_records
@@ -97,7 +111,7 @@ def balanced(counts: EstimateCounts) -> bool:
 
 def test_exact_date_match_is_the_chosen_day_estimate() -> None:
     estimate = norm(result(rec(14, 59)))
-    assert estimate.selected == DayEstimate(date(2027, 1, 14), Decimal(59), 0)
+    assert estimate.selected == DayEstimate(date(2027, 1, 14), Decimal(59), 0, FOUND)
     assert estimate.other_dates == () and estimate.unsupported_reason is None
 
 
@@ -110,7 +124,7 @@ def test_no_record_for_the_chosen_day_means_no_estimate_for_it() -> None:
 def test_a_neighbouring_date_is_returned_separately_with_its_own_date() -> None:
     estimate = norm(result(rec(14, 59), rec(15, 40)))
     assert estimate.selected is not None and estimate.selected.amount == Decimal(59)
-    assert estimate.other_dates == (DayEstimate(date(2027, 1, 15), Decimal(40), 0),)
+    assert estimate.other_dates == (DayEstimate(date(2027, 1, 15), Decimal(40), 0, FOUND),)
 
 
 def test_a_neighbouring_date_never_becomes_the_chosen_day_price() -> None:
@@ -136,9 +150,31 @@ def test_other_dates_are_sorted_by_date_not_by_price_or_found_at() -> None:
 
 
 def test_found_at_does_not_change_the_result() -> None:
+    """found_at decides neither acceptance, order nor amounts (it is only
+    carried along, exactly as parsed, for the freshness check in the service)."""
     plain = norm(result(rec(14), rec(15, 40)))
     other = norm(result(rec(14, found_at="2026-12-12T00:00:00Z"), rec(15, 40, found_at=None)))
-    assert plain == other
+    strip = lambda e: dataclasses.replace(  # noqa: E731
+        e,
+        selected=dataclasses.replace(e.selected, found_at=None),
+        other_dates=tuple(dataclasses.replace(d, found_at=None) for d in e.other_dates),
+    )
+    assert strip(plain) == strip(other)
+    assert plain.selected is not None and other.selected is not None
+    assert plain.selected.found_at == FOUND
+    assert other.selected.found_at == datetime(2026, 12, 12, 0, 0, tzinfo=UTC)
+    assert other.other_dates[0].found_at is None  # missing stays missing: never filled in
+
+
+def test_normalization_keeps_found_at_and_sets_no_freshness() -> None:
+    """Never the answer's received_at, the time of the normalization or the cache: the
+    instant written in the record, as an aware UTC datetime; the class is the service's."""
+    estimate = norm(result(rec(14, found_at="2026-12-06T16:18:27+01:00"), rec(15)))
+    assert estimate.selected is not None
+    assert estimate.selected.found_at == FOUND
+    assert estimate.selected.found_at.utcoffset() == timedelta(0)
+    assert estimate.selected.found_at != NOW
+    assert all(d.freshness is None for d in (estimate.selected, *estimate.other_dates))
 
 
 def test_actual_does_not_decide_acceptance() -> None:
@@ -167,19 +203,150 @@ def test_a_record_of_another_destination_is_left_out() -> None:
     assert estimate.counts.route_mismatch_records == 1
 
 
-def test_bsl_and_eap_are_not_equal() -> None:
-    res = result(rec(14, origin="EAP", destination="VIE"), origin="BSL", destination="VIE")
+# EAP is accepted for a requested BSL (one airport, project decision); every
+# other code of Basel, Rome or a city stays a mismatch.
+
+
+def test_bsl_accepts_eap_but_the_code_is_never_rewritten() -> None:
+    res = result(rec(14, 59, origin="EAP", destination="VIE"), origin="BSL", destination="VIE")
     estimate = norm(res)
+    assert estimate.selected == DayEstimate(date(2027, 1, 14), Decimal(59), 0, FOUND)
+    assert estimate.counts.route_mismatch_records == 0
+    assert estimate.counts.alias_route_records == 1 and estimate.counts.accepted_records == 1
+    assert balanced(estimate.counts)
+    assert res.answer.records[0].origin == "EAP"  # the code is never rewritten
+    assert res.query.origin == "BSL"  # nor the request
+
+
+def test_bsl_still_accepts_its_own_code_without_counting_an_alias() -> None:
+    estimate = norm(
+        result(rec(14, origin="BSL", destination="VIE"), origin="BSL", destination="VIE")
+    )
+    assert estimate.selected is not None
+    assert estimate.counts.alias_route_records == 0 and estimate.counts.accepted_records == 1
+
+
+def test_a_destination_eap_is_accepted_for_a_requested_bsl() -> None:
+    res = result(
+        rec(14, origin="VIE", destination="EAP"),
+        rec(15, origin="VIE", destination="BSL"),
+        rec(16, origin="VIE", destination="MLH"),
+        origin="VIE",
+        destination="BSL",
+    )
+    estimate = norm(res)
+    assert estimate.selected is not None
+    assert [d.depart_date.day for d in estimate.other_dates] == [15]
+    assert estimate.counts.alias_route_records == 1
+    assert estimate.counts.route_mismatch_records == 1  # MLH
+    assert balanced(estimate.counts)
+
+
+def test_mlh_is_not_accepted_for_bsl() -> None:
+    estimate = norm(
+        result(rec(14, origin="MLH", destination="VIE"), origin="BSL", destination="VIE")
+    )
     assert estimate.selected is None and estimate.other_dates == ()
     assert estimate.counts.route_mismatch_records == 1
-    assert res.answer.records[0].origin == "EAP"  # the code is never rewritten
+    assert estimate.counts.alias_route_records == 0
+
+
+@pytest.mark.parametrize("code", ["ROM", "CIA"])
+def test_fco_accepts_neither_rome_city_nor_ciampino(code: str) -> None:
+    estimate = norm(
+        result(rec(14, origin="GVA", destination=code), origin="GVA", destination="FCO")
+    )
+    assert estimate.selected is None and estimate.other_dates == ()
+    assert estimate.counts.route_mismatch_records == 1
+    assert estimate.counts.alias_route_records == 0
+
+
+def test_the_alias_works_only_for_a_requested_bsl() -> None:
+    # Directed: a requested EAP does not accept BSL; EAP does not stand for another code.
+    cases = [
+        result(rec(14, origin="BSL", destination="VIE"), origin="EAP", destination="VIE"),
+        result(rec(14, origin="EAP", destination="PAR")),  # requested ZRH
+        result(rec(14, origin="ZRH", destination="EAP")),  # requested PAR
+        result(rec(14, origin="EAP", destination="VIE"), origin="MLH", destination="VIE"),
+    ]
+    for res in cases:
+        estimate = norm(res)
+        assert estimate.selected is None and estimate.counts.route_mismatch_records == 1
 
 
 def test_the_expected_route_comes_from_the_request() -> None:
     # Every record agrees on one route, but it is not the requested one: all left out.
-    res = result(rec(14, origin="EAP"), rec(15, origin="EAP"), origin="BSL")
+    res = result(rec(14, origin="EAP"), rec(15, origin="EAP"), origin="ZRH")
     estimate = norm(res)
     assert estimate.counts.route_mismatch_records == 2 and estimate.counts.accepted_records == 0
+    res = result(rec(14, origin="MLH"), rec(15, origin="MLH"), origin="BSL")
+    estimate = norm(res)
+    assert estimate.counts.route_mismatch_records == 2 and estimate.counts.accepted_records == 0
+
+
+def test_an_alias_needs_the_other_side_to_match_too() -> None:
+    res = result(rec(14, origin="EAP", destination="MUC"), origin="BSL", destination="VIE")
+    estimate = norm(res)
+    assert estimate.selected is None and estimate.counts.route_mismatch_records == 1
+    assert estimate.counts.alias_route_records == 0
+
+
+@pytest.mark.parametrize("code", ["eap", "Eap", " EAP", "EAP ", "E AP", "", None, "EAPX"])
+def test_a_code_not_written_exactly_is_no_alias(code: Any) -> None:
+    res = result(rec(14, origin=code, destination="VIE"), origin="BSL", destination="VIE")
+    estimate = norm(res)
+    assert estimate.selected is None and estimate.counts.route_mismatch_records == 1
+    assert estimate.counts.alias_route_records == 0
+
+
+def test_bsl_and_eap_on_one_date_give_no_price() -> None:
+    res = result(
+        rec(14, 59, origin="BSL", destination="VIE"),
+        rec(14, 61, origin="EAP", destination="VIE"),
+        rec(15, 70, origin="EAP", destination="VIE"),
+        origin="BSL",
+        destination="VIE",
+    )
+    estimate = norm(res)
+    assert estimate.selected is None  # ambiguous date: neither figure
+    assert [(d.depart_date.day, d.amount) for d in estimate.other_dates] == [(15, Decimal(70))]
+    assert estimate.counts.duplicate_date_records == 2
+    assert estimate.counts.alias_route_records == 2 and estimate.counts.accepted_records == 1
+    assert balanced(estimate.counts)
+
+
+def test_eap_without_gate_is_missing_gate_not_an_alias() -> None:
+    res = result(rec(14, origin="EAP", destination="VIE", gate=""), origin="BSL", destination="VIE")
+    estimate = norm(res)
+    assert estimate.selected is None
+    assert estimate.counts.missing_gate_records == 1
+    assert estimate.counts.alias_route_records == 0 and estimate.counts.route_mismatch_records == 0
+
+
+def test_eap_records_still_go_through_month_cabin_and_window() -> None:
+    res = result(
+        rec(14, origin="EAP", destination="VIE"),
+        rec(15, origin="EAP", destination="VIE", trip_class=1),
+        rec(16, origin="EAP", destination="VIE", depart_date="2027-02-16"),
+        origin="BSL",
+        destination="VIE",
+    )
+    estimate = norm(res, today=date(2027, 1, 15))  # day 14 of another record: in the past
+    counts = estimate.counts
+    assert counts.unsupported_trip_class_records == 1 and counts.out_of_month_records == 1
+    assert counts.alias_route_records == 3
+    assert balanced(counts)
+    late = norm(
+        result(
+            rec(10, origin="EAP", destination="VIE"),
+            rec(14, origin="EAP", destination="VIE"),
+            origin="BSL",
+            destination="VIE",
+        ),
+        today=date(2027, 1, 12),
+    )
+    assert late.counts.outside_date_window_records == 1 and late.counts.accepted_records == 1
+    assert balanced(late.counts)
 
 
 @pytest.mark.parametrize("codes", [{"origin": None}, {"destination": None}, {"origin": "zrh"}])
@@ -195,7 +362,7 @@ def test_business_gets_no_figures() -> None:
     estimate = norm(result(rec(14), rec(15)), cabin="business")
     assert estimate.unsupported_reason == "unsupported_cabin"
     assert estimate.selected is None and estimate.other_dates == ()
-    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0)
+    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 
 def test_round_trip_gets_no_figures() -> None:
@@ -241,7 +408,7 @@ def test_amount_does_not_depend_on_passengers() -> None:
 
     params = inspect.signature(normalize_month_matrix).parameters
     assert not any("passeng" in name or "adult" in name for name in params)
-    assert norm(result(rec(14, 59))).selected == DayEstimate(DAY, Decimal(59), 0)
+    assert norm(result(rec(14, 59))).selected == DayEstimate(DAY, Decimal(59), 0, FOUND)
 
 
 # --- Duplicates -----------------------------------------------------------------------
@@ -273,8 +440,9 @@ def test_duplicates_are_counted_after_the_route_check() -> None:
 
 
 def test_another_route_creates_no_false_duplicate() -> None:
+    # MLH is not an approved code of BSL: another route, so no duplicate.
     res = result(
-        rec(14, origin="EAP", destination="VIE"),
+        rec(14, origin="MLH", destination="VIE"),
         rec(14, origin="BSL", destination="VIE"),
         origin="BSL",
         destination="VIE",
@@ -282,6 +450,7 @@ def test_another_route_creates_no_false_duplicate() -> None:
     estimate = norm(res)
     assert estimate.selected is not None
     assert estimate.counts.duplicate_date_records == 0
+    assert estimate.counts.route_mismatch_records == 1
 
 
 def test_duplicates_after_the_route_check_still_count_on_the_route() -> None:
@@ -323,7 +492,7 @@ def test_out_of_month_records_never_reach_other_dates() -> None:
 def test_out_of_month_records_make_no_false_duplicate() -> None:
     # Two records of 14 February and one of 14 January: no date of the month is ambiguous.
     estimate = norm(result(rec(14, 59), other_month("2027-02-14"), other_month("2027-02-14")))
-    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0, FOUND)
     assert estimate.counts.duplicate_date_records == 0
     assert estimate.counts.out_of_month_records == 2
 
@@ -367,6 +536,7 @@ def test_counts_balance_with_every_reason_at_once() -> None:
         rejected_records=2,
         missing_gate_records=0,
         route_mismatch_records=2,
+        alias_route_records=0,
         out_of_month_records=2,
         unsupported_trip_class_records=0,
         outside_date_window_records=0,
@@ -374,7 +544,7 @@ def test_counts_balance_with_every_reason_at_once() -> None:
         accepted_records=2,
     )
     assert balanced(estimate.counts)
-    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0, FOUND)
     assert [d.depart_date.day for d in estimate.other_dates] == [16]
 
 
@@ -383,6 +553,7 @@ def test_the_chosen_day_must_still_be_in_the_requested_month() -> None:
         norm(result(other_month("2027-02-14")), day=date(2027, 2, 14))
 
 
+# --- Cabin of the record (trip_class) -------------------------------
 
 
 def test_trip_class_0_is_accepted() -> None:
@@ -431,7 +602,7 @@ def test_a_trip_class_of_the_wrong_type_never_reaches_an_estimate(trip_class: ob
 
 def test_a_business_record_makes_no_false_duplicate() -> None:
     estimate = norm(result(rec(14, 59), rec(14, 300, trip_class=1), rec(14, 900, trip_class=2)))
-    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0, FOUND)
     assert estimate.counts.duplicate_date_records == 0
     assert estimate.counts.unsupported_trip_class_records == 2
 
@@ -479,6 +650,7 @@ def test_counts_balance_with_the_cabin_among_every_reason() -> None:
         rejected_records=1,
         missing_gate_records=0,
         route_mismatch_records=1,
+        alias_route_records=0,
         out_of_month_records=1,
         unsupported_trip_class_records=3,
         outside_date_window_records=0,
@@ -486,7 +658,7 @@ def test_counts_balance_with_the_cabin_among_every_reason() -> None:
         accepted_records=2,
     )
     assert balanced(estimate.counts)
-    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0, FOUND)
     assert [d.depart_date.day for d in estimate.other_dates] == [16]
 
 
@@ -501,7 +673,7 @@ def test_an_out_of_range_value_never_becomes_an_estimate(value: object) -> None:
 
 def test_the_bounds_of_the_value_reach_the_estimate() -> None:
     estimate = norm(result(rec(14, 10000), rec(15, 0.01), rec(16, 10000.01)))
-    assert estimate.selected == DayEstimate(DAY, Decimal(10000), 0)
+    assert estimate.selected == DayEstimate(DAY, Decimal(10000), 0, FOUND)
     assert [d.amount for d in estimate.other_dates] == [Decimal("0.01")]
     assert estimate.counts.rejected_records == 1
 
@@ -527,6 +699,7 @@ def test_counts_balance_with_out_of_range_values_among_every_reason() -> None:
         rejected_records=5,
         missing_gate_records=0,
         route_mismatch_records=1,
+        alias_route_records=0,
         out_of_month_records=1,
         unsupported_trip_class_records=1,
         outside_date_window_records=0,
@@ -534,7 +707,7 @@ def test_counts_balance_with_out_of_range_values_among_every_reason() -> None:
         accepted_records=2,
     )
     assert balanced(estimate.counts)
-    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0, FOUND)
     assert [d.amount for d in estimate.other_dates] == [Decimal("9999.99")]
 
 
@@ -602,7 +775,7 @@ NON_EMPTY_GATES = [
 @pytest.mark.parametrize("gate", NON_EMPTY_GATES)
 def test_a_non_empty_gate_passes_the_gate_check(gate: str) -> None:
     estimate = norm(result(rec(14, 59, gate=gate)))
-    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0, FOUND)
     assert estimate.counts.missing_gate_records == 0
 
 
@@ -650,14 +823,14 @@ def test_has_gate_checks_presence_only() -> None:
 
 
 def test_a_gate_of_another_type_is_unreadable_not_a_missing_gate() -> None:
-    estimate = norm(result(rec(14, gate=5), rec(15)))
+    estimate = norm(result(rec(14, gate=5), rec(15)))  # the parser's rule
     assert estimate.counts.rejected_records == 1 and estimate.counts.missing_gate_records == 0
 
 
 def test_a_record_without_gate_never_sets_the_chosen_day_estimate() -> None:
     # A cheaper record without a gate on the chosen day: not taken, and no false duplicate.
     estimate = norm(result(rec(14, 10, gate=""), no_gate(14, 5), rec(14, 59)))
-    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0, FOUND)
     assert estimate.counts.duplicate_date_records == 0
     assert estimate.counts.missing_gate_records == 2
 
@@ -673,7 +846,7 @@ def test_records_without_gate_never_reach_other_dates() -> None:
 
 def test_a_record_without_gate_makes_no_false_duplicate_on_another_day() -> None:
     estimate = norm(result(rec(14), rec(15, 40), rec(15, 30, gate="")))
-    assert estimate.other_dates == (DayEstimate(date(2027, 1, 15), Decimal(40), 0),)
+    assert estimate.other_dates == (DayEstimate(date(2027, 1, 15), Decimal(40), 0, FOUND),)
     assert estimate.counts.duplicate_date_records == 0
 
 
@@ -698,6 +871,7 @@ def test_the_gate_is_checked_before_route_month_cabin_window_and_duplicates() ->
         rejected_records=0,
         missing_gate_records=4,
         route_mismatch_records=0,
+        alias_route_records=0,
         out_of_month_records=0,
         unsupported_trip_class_records=0,
         outside_date_window_records=0,
@@ -725,7 +899,7 @@ def test_counts_balance_with_missing_gates_among_every_reason() -> None:
 
 def test_unsupported_modes_still_examine_no_record_and_count_no_missing_gate() -> None:
     estimate = norm(result(rec(14, gate=""), no_gate(15)), cabin="business")
-    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0)
+    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 
 # --- DTO content and counts -----------------------------------------------------------
@@ -737,10 +911,22 @@ def _names(cls: type) -> set[str]:
 
 def test_the_normalized_dto_holds_no_provider_details() -> None:
     forbidden = {"gate", "found_at", "actual", "trip_class", "token", "url", "market", "records"}
-    for cls in (FlightEstimate, DayEstimate, EstimateCounts):
+    for cls in (FlightEstimate, EstimateCounts):
         assert not _names(cls) & forbidden
-    text = repr(norm(result(rec(14, gate="Very Special Gate"), rec(15))))
-    assert "Very Special Gate" not in text and "found_at" not in text and "2026-12-06" not in text
+    # A day carries found_at (for the freshness check) and nothing else of
+    # the provider's record.
+    assert _names(DayEstimate) == {
+        "depart_date",
+        "amount",
+        "number_of_changes",
+        "found_at",
+        "freshness",
+    }
+    estimate = norm(result(rec(14, gate="Very Special Gate", actual=False), rec(15)))
+    text = repr(estimate)
+    assert "Very Special Gate" not in text and "Example Agency" not in text
+    days = repr((estimate.selected, estimate.other_dates))
+    assert "actual" not in days and "trip_class" not in days
 
 
 def test_rejected_and_route_mismatch_are_separate() -> None:
@@ -760,6 +946,7 @@ def test_counts_are_consistent() -> None:
         rejected_records=2,
         missing_gate_records=0,
         route_mismatch_records=1,
+        alias_route_records=0,
         out_of_month_records=0,
         unsupported_trip_class_records=0,
         outside_date_window_records=0,
@@ -821,6 +1008,7 @@ def estimate_with(handler: Any, policy: str = FLIGHT_AMOUNTS_T1T2_V1, **kw: Any)
         "cabin": "economy",
         "one_way": True,
         "today": TODAY,
+        "now": SERVICE_NOW,
         **kw,
     }
 
@@ -850,7 +1038,7 @@ def test_service_sends_one_request_for_the_month_and_normalizes() -> None:
     assert params["month"] == "2027-01-01" and params["one_way"] == "true"
     assert params["currency"] == "chf" and params["market"] == "ch" and params["limit"] == "31"
     assert "trip_duration" not in params
-    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0, FOUND, "t1")
     assert [d.depart_date.day for d in estimate.other_dates] == [15]
 
 
@@ -877,10 +1065,21 @@ def test_service_refuses_invalid_codes_before_any_request() -> None:
 
 def test_service_route_check_uses_the_request_codes() -> None:
     handler, _ = recorder(
-        {"success": True, "data": [rec(14, origin="EAP", destination="VIE")], "currency": "chf"}
+        {"success": True, "data": [rec(14, origin="MLH", destination="VIE")], "currency": "chf"}
     )
     estimate = estimate_with(handler, origin="BSL", destination="VIE")
     assert estimate.selected is None and estimate.counts.route_mismatch_records == 1
+
+
+def test_service_sends_bsl_and_accepts_an_eap_answer() -> None:
+    handler, requests = recorder(
+        {"success": True, "data": [rec(14, origin="EAP", destination="VIE")], "currency": "chf"}
+    )
+    estimate = estimate_with(handler, origin="BSL", destination="VIE")
+    assert estimate.selected is not None and estimate.counts.alias_route_records == 1
+    (request,) = requests
+    assert request.url.params["origin"] == "BSL"  # the request keeps the chosen code
+    assert "EAP" not in str(request.url)
 
 
 def test_service_keeps_provider_errors() -> None:
@@ -896,7 +1095,7 @@ def test_service_empty_answer_is_no_estimate_not_an_error() -> None:
     estimate = estimate_with(recorder({"success": True, "data": [], "currency": "chf"})[0])
     assert estimate.selected is None and estimate.other_dates == ()
     assert estimate.unsupported_reason is None
-    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0)
+    assert estimate.counts == EstimateCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 
 GATE_MIX: list[dict[str, Any]] = [
@@ -915,8 +1114,13 @@ def test_service_applies_the_gate_rule_like_the_pure_function() -> None:
     handler, seen = recorder({"success": True, "data": GATE_MIX, "currency": "chf"})
     estimate = estimate_with(handler)
     assert len(seen) == 1
-    assert estimate == norm(result(*GATE_MIX))
-    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0)
+    expected = norm(result(*GATE_MIX))  # every record of GATE_MIX is T1 at SERVICE_NOW
+    assert estimate == dataclasses.replace(
+        expected,
+        selected=dataclasses.replace(expected.selected, freshness="t1"),
+        other_dates=tuple(dataclasses.replace(d, freshness="t1") for d in expected.other_dates),
+    )
+    assert estimate.selected == DayEstimate(DAY, Decimal(59), 0, FOUND, "t1")
     assert [d.depart_date.day for d in estimate.other_dates] == [18]
     assert estimate.counts.missing_gate_records == 4
 
@@ -945,10 +1149,10 @@ def test_service_answer_with_only_records_without_gate_is_no_estimate_not_an_err
     assert estimate.counts.missing_gate_records == 3
 
 
+# --- An answer read from a file ---------------------------------------
 
-EXAMPLE_ANSWER = (
-    Path(__file__).parent / "fixtures" / "travelpayouts" / "month_matrix_example.json"
-)
+# An invented record in the provider's format (fixtures/travelpayouts/README.md).
+EXAMPLE_ANSWER = Path(__file__).parent / "fixtures" / "travelpayouts" / "month_matrix_example.json"
 
 
 def test_a_file_record_passes_the_route_check_and_is_the_chosen_day() -> None:
@@ -971,7 +1175,7 @@ def test_a_file_record_passes_the_route_check_and_is_the_chosen_day() -> None:
     estimate = normalize_month_matrix(res, date(2027, 1, 6), "economy", True, today=TODAY)
 
     assert estimate.unsupported_reason is None
-    assert estimate.selected == DayEstimate(date(2027, 1, 6), Decimal(101), 1)
+    assert estimate.selected == DayEstimate(date(2027, 1, 6), Decimal(101), 1, EXAMPLE_FOUND)
     assert estimate.selected.amount == Decimal("101")
     assert estimate.selected.number_of_changes == 1
     assert estimate.other_dates == ()
@@ -980,6 +1184,7 @@ def test_a_file_record_passes_the_route_check_and_is_the_chosen_day() -> None:
         rejected_records=0,
         missing_gate_records=0,
         route_mismatch_records=0,
+        alias_route_records=0,
         out_of_month_records=0,
         unsupported_trip_class_records=0,
         outside_date_window_records=0,
@@ -1059,7 +1264,7 @@ def test_past_chosen_and_future_days_of_one_answer() -> None:
         date(2026, 12, 20),
         date(2026, 12, 13),
     )
-    assert estimate.selected == DayEstimate(date(2026, 12, 20), Decimal(60), 0)
+    assert estimate.selected == DayEstimate(date(2026, 12, 20), Decimal(60), 0, FOUND)
     assert other_days(estimate) == [date(2026, 12, 13), date(2026, 12, 25)]
     assert date(2026, 12, 5) not in other_days(estimate)
     assert estimate.counts == EstimateCounts(
@@ -1067,6 +1272,7 @@ def test_past_chosen_and_future_days_of_one_answer() -> None:
         rejected_records=0,
         missing_gate_records=0,
         route_mismatch_records=0,
+        alias_route_records=0,
         out_of_month_records=0,
         unsupported_trip_class_records=0,
         outside_date_window_records=1,
@@ -1118,6 +1324,7 @@ def test_mixed_answer_keeps_valid_days_sorted_and_counts_each_record_once() -> N
         rejected_records=0,
         missing_gate_records=0,
         route_mismatch_records=1,
+        alias_route_records=0,
         out_of_month_records=1,
         unsupported_trip_class_records=1,
         outside_date_window_records=3,

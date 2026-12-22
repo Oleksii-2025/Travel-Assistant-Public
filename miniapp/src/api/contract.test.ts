@@ -40,7 +40,9 @@ import {
   connections,
   fakeFetch,
   flightEstimates,
+  flightObservations,
   json,
+  partnerLink,
   me,
   places,
   session,
@@ -49,7 +51,13 @@ import {
 import { validate, type Schema } from "../test/jsonSchema";
 import { createApiClient, type ApiClient } from "./client";
 import { ApiError, errorFromResponse, type ApiErrorKind } from "./errors";
-import type { FlightEstimatesRequest, MeUpdate, Station } from "./types";
+import type {
+  FlightEstimatesRequest,
+  FlightObservationsRequest,
+  MeUpdate,
+  PartnerLinkRequest,
+  Station,
+} from "./types";
 
 interface Example {
   name: string;
@@ -89,11 +97,17 @@ function clone<T>(value: T): T {
 
 /** A client whose fetch answers the session exchange with the backend's session answer
  * and every other request with `body` (status 200). */
-function clientAnswering(body: unknown) {
+function clientAnswering(body: unknown, initData: string | null = INIT_DATA) {
   const fake = fakeFetch((url) =>
     url.startsWith("/api/v1/auth/") ? json(200, SESSION?.body) : json(200, body),
   );
-  return { api: createApiClient({ getInitData: () => INIT_DATA, fetchImpl: fake.fetchImpl }), calls: fake.calls };
+  // The origin of the backend's MINIAPP_URL in the contract: its /out links are on it.
+  const api = createApiClient({
+    getInitData: () => initData,
+    fetchImpl: fake.fetchImpl,
+    linkOrigin: "https://app.example.test",
+  });
+  return { api, calls: fake.calls };
 }
 
 function station(id: string, name: string): Station {
@@ -104,6 +118,11 @@ function station(id: string, name: string): Station {
  * the client returns. A route the app does not call yet fails the test below. */
 const CALLS: Record<string, (api: ApiClient, example: Example) => Promise<unknown>> = {
   "POST /api/v1/auth/telegram": async (api) => {
+    await api.authenticate();
+    return undefined;
+  },
+  // The website without Telegram; the client asks for a guest session itself.
+  "POST /api/v1/auth/guest": async (api) => {
     await api.authenticate();
     return undefined;
   },
@@ -122,6 +141,12 @@ const CALLS: Record<string, (api: ApiClient, example: Example) => Promise<unknow
   // The JSON body exactly as the backend was asked (five fields, one a boolean).
   "POST /api/v1/flights/estimates": (api, { request }) =>
     api.getFlightEstimates(request as unknown as FlightEstimatesRequest),
+  // The JSON body exactly as the backend was asked (eight fields).
+  "POST /api/v1/flights/partner-link": (api, { request }) =>
+    api.getPartnerLink(request as unknown as PartnerLinkRequest),
+  // The JSON body exactly as the backend was asked (four fields).
+  "POST /api/v1/flights/observations": (api, { request }) =>
+    api.getFlightObservations(request as unknown as FlightObservationsRequest),
 };
 
 /** What the client returns for a successful answer. */
@@ -129,12 +154,15 @@ function returned(example: Example): unknown {
   const body = example.body as Record<string, unknown>;
   switch (example.route) {
     case "/api/v1/auth/telegram":
+    case "/api/v1/auth/guest":
       return undefined;
     case "/api/v1/places":
     case "/api/v1/places/swiss-departures":
       return body.items;
     case "/api/v1/trains/stations":
       return body.stations;
+    case "/api/v1/flights/partner-link":
+      return body.url;
     default:
       return body;
   }
@@ -216,6 +244,10 @@ describe("the contract file", () => {
 /** Fields the backend always sends but the app may do without:
  * `sbb_url` of a connection — read as null when missing or not an https link. */
 const OPTIONAL_FOR_THE_APP = /^\$\.connections\[\]\.sbb_url /;
+/** `partner_links_available`, `flights_available` and
+ * `trains_available` of GET/PATCH /me — missing or not a boolean is read as false (not
+ * offered); the language and the airport are still shown. */
+const READ_AS_FALSE = /^\$\.(guest|(?:partner_links|flights|trains)_available) /;
 
 function connectionsBody(): Record<string, unknown> {
   const example = SUCCESS.find((item) => item.name === "connections.search");
@@ -231,7 +263,7 @@ describe("the API client reads every backend answer", () => {
     },
   );
 
-  it.each(SUCCESS.filter((e) => e.route !== "/api/v1/auth/telegram").map((e) => [e.name, e] as const))(
+  it.each(SUCCESS.filter((e) => !e.route.startsWith("/api/v1/auth/")).map((e) => [e.name, e] as const))(
     "%s: a missing or retyped field is refused, never shown in part",
     async (_name, example) => {
       let count = 0;
@@ -239,6 +271,12 @@ describe("the API client reads every backend answer", () => {
         count += 1;
         expect(validate(schema(example.schema), broken.body), broken.path).not.toEqual([]);
         const { api } = clientAnswering(broken.body);
+        const available = READ_AS_FALSE.exec(broken.path)?.[1];
+        if (available !== undefined) {
+          const result = (await call(example)(api)) as Record<string, unknown>;
+          expect(result[available], broken.path).toBe(false);
+          continue;
+        }
         if (OPTIONAL_FOR_THE_APP.test(broken.path)) {
           // A missing or unusable SBB link is read as null; the rest is shown.
           const result = (await call(example)(api)) as { connections: { sbb_url: unknown }[] };
@@ -266,13 +304,18 @@ describe("the API client asks the way the backend was asked", () => {
   it.each(SUCCESS.filter((e) => e.origin === "api").map((example) => [example.name, example] as const))(
     "%s: the same method, path and parameters",
     async (_name, example) => {
-      const { api, calls } = clientAnswering(example.body);
+      const guest = example.route === "/api/v1/auth/guest";
+      const { api, calls } = clientAnswering(example.body, guest ? null : INIT_DATA);
       await call(example)(api);
       const request = calls.at(-1);
       expect(request).toBeDefined();
       const url = new URL(request?.url ?? "", "https://app.invalid");
       expect([request?.init.method, url.pathname]).toEqual([example.method, example.route]);
-      if (example.route === "/api/v1/flights/estimates") {
+      if (
+        example.route === "/api/v1/flights/estimates" ||
+        example.route === "/api/v1/flights/partner-link" ||
+        example.route === "/api/v1/flights/observations"
+      ) {
         // Not a signed value like initData: the very same body.
         expect(JSON.parse(String(request?.init.body))).toEqual(example.request);
       } else if (example.method === "POST") {
@@ -291,6 +334,10 @@ const EXPECTED_ERRORS: Record<string, [ApiErrorKind, boolean, number | null, str
   "auth.bad_request": ["bad_request", false, null, null],
   "auth.unauthorized": ["unauthorized", false, null, null],
   "auth.not_registered": ["not_registered", false, null, null],
+  // The website without Telegram. The app never asks for what a guest may not
+  // do; if it did, that is an ordinary error.
+  "guest.not_allowed": ["server", false, null, null],
+  "guest.switched_off": ["guest_disabled", false, null, null],
   "session.missing": ["unauthorized", false, null, null],
   "session.rate_limited": ["rate_limited", true, 60, null],
   "places.validation": ["validation", false, null, null],
@@ -315,6 +362,17 @@ const EXPECTED_ERRORS: Record<string, [ApiErrorKind, boolean, number | null, str
   "flights.provider_error": ["unavailable", false, null, null],
   // Switched off (FLIGHTS_ENABLED=false): 503 with retryable false — no retry offered.
   "flights.switched_off": ["unavailable", false, null, null],
+  // Partner link: a refused field; switched off or not approved (no more
+  // requests this session).
+  "partner_link.validation": ["validation", false, null, null],
+  "partner_link.switched_off": ["unavailable", false, null, null],
+  // Flight observations: the meanings of the flight estimates.
+  "observations.validation": ["validation", false, null, null],
+  "observations.provider_busy": ["unavailable", true, 12, null],
+  "observations.provider_unavailable": ["unavailable", true, null, null],
+  "observations.provider_timeout": ["unavailable", true, null, null],
+  "observations.provider_error": ["unavailable", false, null, null],
+  "observations.switched_off": ["unavailable", false, null, null],
 };
 
 describe("backend errors", () => {
@@ -366,6 +424,14 @@ describe("the test backend of the app answers like the backend", () => {
       "EstimateResponse",
       () => flightEstimates({ unsupported_reason: "unsupported_trip_type", selected: null, other_dates: [] }),
     ],
+    ["partner link", "PartnerLinkResponse", () => partnerLink()],
+    ["no partner link", "PartnerLinkResponse", () => partnerLink(null)],
+    ["flight observations", "ObservationsResponse", () => flightObservations()],
+    [
+      "no flight observations",
+      "ObservationsResponse",
+      () => flightObservations({ status: "no_data", observations: [] }),
+    ],
   ] as const)("%s", async (_name, schemaName, answer) => {
     expect(validate(schema(schemaName), await body(answer()))).toEqual([]);
   });
@@ -378,7 +444,15 @@ describe("the test backend of the app answers like the backend", () => {
 
   it("success answers carry Cache-Control: no-store like the backend's", () => {
     for (const example of SUCCESS) expect(example.headers["cache-control"], example.name).toBe("no-store");
-    for (const answer of [places(GVA), me("en"), stations(BERN), connections([DIRECT]), flightEstimates()]) {
+    for (const answer of [
+      places(GVA),
+      me("en"),
+      stations(BERN),
+      connections([DIRECT]),
+      flightEstimates(),
+      partnerLink(),
+      flightObservations(),
+    ]) {
       expect(answer.headers.get("Cache-Control")).toBe("no-store");
     }
   });

@@ -2,7 +2,7 @@
 import {
   createContext,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -50,7 +50,9 @@ export function I18nProvider({
   children: ReactNode;
 }) {
   const [language, setLanguage] = useState<Language>(initialLanguage);
-  useEffect(() => {
+  // A layout effect: the page's language is current before any request the change causes
+  // (a guest's Accept-Language reads it).
+  useLayoutEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
   const value = useMemo<I18nValue>(

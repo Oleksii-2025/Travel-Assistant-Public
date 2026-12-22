@@ -11,6 +11,8 @@ interface DateFieldsProps {
   tripType: TripType;
   departureDate: IsoDate | null;
   returnDate: IsoDate | null;
+  /** The label of the departure date; by default the flight one ("Abflugdatum"). */
+  departureLabel?: string;
   /** A hint (empty) or an error (a date now in the past) under each field. */
   departureNote?: FieldNote | null;
   returnNote?: FieldNote | null;
@@ -71,6 +73,7 @@ export function DateFields({
   tripType,
   departureDate,
   returnDate,
+  departureLabel,
   departureNote = null,
   returnNote = null,
   departureRef,
@@ -83,7 +86,7 @@ export function DateFields({
     <div className="date-fields">
       <DateField
         ref={departureRef}
-        label={t("dates.departure")}
+        label={departureLabel ?? t("dates.departure")}
         value={departureDate}
         note={departureNote}
         onPick={onPickDeparture}

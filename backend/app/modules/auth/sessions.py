@@ -1,17 +1,33 @@
-"""Stateless server session tokens (model A). Format (version 1):: v1.<payload>.<signature>
-``payload`` — unpadded Base64URL of the canonical JSON of exactly five claims:
-``{"exp":…,"iat":…,"telegram_user_id":…,"user_id":…,"v":1}`` (keys sorted, no spaces, ASCII
-only; every value is an integer); ``signature`` — unpadded Base64URL (43 characters) of
-``HMAC_SHA256(key=SESSION_SIGNING_KEY as UTF-8, msg="v1." + payload)``. ``user_id`` is
-``users.id``; ``iat`` / ``exp`` are Unix seconds, ``exp = iat + ttl`` (``SESSION_TTL``). The
-token carries no name, username, language, settings or ``initData``. Verification order:
-format and version prefix → signature (``hmac.compare_digest`` on the canonical Base64URL
-text, before anything in the payload is decoded) → payload: strict Base64URL, UTF-8, JSON
-without duplicate keys, and byte-for-byte equal to the canonical serialization of its own
-claims (so no alternative spelling of the same claims is accepted) → claim types and values
-→ time. Existence of ``users.id`` is checked by the caller against the database, not here.
-Pure: no I/O, no database, no logging. Neither the token nor the key appears in a ``repr``
-or an error message.
+"""Stateless server session tokens (model A).
+
+Format (version 1)::
+
+    v1.<payload>.<signature>
+
+* ``payload`` — unpadded Base64URL of the canonical JSON of exactly five claims:
+  ``{"exp":…,"iat":…,"telegram_user_id":…,"user_id":…,"v":1}`` (keys sorted, no spaces,
+  ASCII only; every value is an integer);
+* ``signature`` — unpadded Base64URL (43 characters) of
+  ``HMAC_SHA256(key=SESSION_SIGNING_KEY as UTF-8, msg="v1." + payload)``.
+
+``user_id`` is ``users.id``; ``iat`` / ``exp`` are Unix seconds, ``exp = iat + ttl``
+(``SESSION_TTL``). The token carries no name, username, language, settings or
+``initData``.
+
+Verification order: format and version prefix → signature (``hmac.compare_digest`` on
+the canonical Base64URL text, before anything in the payload is decoded) → payload:
+strict Base64URL, UTF-8, JSON without duplicate keys, and byte-for-byte equal to the
+canonical serialization of its own claims (so no alternative spelling of the same claims
+is accepted) → claim types and values → time. Existence of ``users.id`` is checked by the
+caller against the database, not here.
+
+Guest tokens use the same key, signature and checks with their own prefix and
+claims: ``g1.<payload>.<signature>`` of ``{"exp":…,"iat":…,"v":1}``. They name no user at
+all. The prefix is part of the signed message, so neither kind can be turned into the
+other, and ``verify`` / ``verify_guest`` each accept only their own.
+
+Pure: no I/O, no database, no logging. Neither the token nor the key appears in a
+``repr`` or an error message.
 """
 
 from __future__ import annotations
@@ -39,7 +55,10 @@ MAX_TIMESTAMP: Final = 2**63 - 1
 
 _PREFIX: Final = f"v{VERSION}"
 _CLAIMS: Final = frozenset({"v", "user_id", "telegram_user_id", "iat", "exp"})
-_TOKEN: Final = re.compile(r"(v[0-9]{1,3})\.([A-Za-z0-9_-]{1,400})\.([A-Za-z0-9_-]{43})")
+GUEST_PREFIX: Final = f"g{VERSION}"
+GUEST_TTL: Final = 3_600  # seconds; SESSION_TTL if that is shorter
+_GUEST_CLAIMS: Final = frozenset({"v", "iat", "exp"})
+_TOKEN: Final = re.compile(r"([vg][0-9]{1,3})\.([A-Za-z0-9_-]{1,400})\.([A-Za-z0-9_-]{43})")
 
 
 class SessionTokenErrorReason(StrEnum):
@@ -119,6 +138,10 @@ class SessionTokenService:
     def ttl(self) -> int:
         return self._ttl
 
+    @property
+    def guest_ttl(self) -> int:
+        return min(GUEST_TTL, self._ttl)
+
     def __repr__(self) -> str:
         return f"SessionTokenService(ttl={self._ttl})"
 
@@ -137,9 +160,16 @@ class SessionTokenService:
             "iat": issued_at,
             "exp": expires_at,
         }
-        payload = _b64encode(_canonical(claims))
-        token = f"{_PREFIX}.{payload}.{self._sign(_PREFIX, payload)}"
-        return IssuedSessionToken(token=token, expires_at=expires_at)
+        return IssuedSessionToken(token=self._token(_PREFIX, claims), expires_at=expires_at)
+
+    def issue_guest(self, *, now: float) -> IssuedSessionToken:
+        """A token of a website guest, valid for ``guest_ttl`` seconds."""
+        issued_at = _whole_seconds(now)
+        expires_at = issued_at + self.guest_ttl
+        if issued_at <= 0 or expires_at > MAX_TIMESTAMP:
+            raise SessionTokenError(SessionTokenErrorReason.CONFIGURATION)
+        claims = {"v": VERSION, "iat": issued_at, "exp": expires_at}
+        return IssuedSessionToken(token=self._token(GUEST_PREFIX, claims), expires_at=expires_at)
 
     def verify(self, token: str, *, now: float) -> SessionClaims:
         """The claims of a valid, unexpired token; ``SessionTokenError`` otherwise.
@@ -148,29 +178,51 @@ class SessionTokenService:
         ``now``; ``exp - iat`` must be positive and at most the current TTL.
         """
         current = _finite(now)
+        claims = _read_claims(self._authentic_payload(token, _PREFIX))
+        _check_time(claims.issued_at, claims.expires_at, self._ttl, current)
+        return claims
+
+    def verify_guest(self, token: str, *, now: float) -> None:
+        """Returns for a valid, unexpired guest token; ``SessionTokenError`` otherwise."""
+        current = _finite(now)
+        issued_at, expires_at = _read_guest_claims(self._authentic_payload(token, GUEST_PREFIX))
+        _check_time(issued_at, expires_at, self.guest_ttl, current)
+
+    def _token(self, prefix: str, claims: dict[str, int]) -> str:
+        payload = _b64encode(_canonical(claims))
+        return f"{prefix}.{payload}.{self._sign(prefix, payload)}"
+
+    def _authentic_payload(self, token: str, expected_prefix: str) -> str:
+        """The payload of a well-formed token of this kind with our signature."""
         if not isinstance(token, str) or not token or len(token) > MAX_TOKEN_LENGTH:
             raise SessionTokenError(SessionTokenErrorReason.MALFORMED)
         match = _TOKEN.fullmatch(token)
         if match is None:
             raise SessionTokenError(SessionTokenErrorReason.MALFORMED)
         prefix, payload, signature = match.groups()
-        if prefix != _PREFIX:
+        if prefix != expected_prefix:
             raise SessionTokenError(SessionTokenErrorReason.UNSUPPORTED_VERSION)
         if not hmac.compare_digest(self._sign(prefix, payload), signature):
             raise SessionTokenError(SessionTokenErrorReason.SIGNATURE_MISMATCH)
-        # Authentic from here on.
-        claims = _read_claims(payload)
-        if current >= claims.expires_at:
-            raise SessionTokenError(SessionTokenErrorReason.EXPIRED)
-        if claims.issued_at - current > CLOCK_SKEW:
-            raise SessionTokenError(SessionTokenErrorReason.FROM_THE_FUTURE)
-        if claims.expires_at - claims.issued_at > self._ttl:
-            raise SessionTokenError(SessionTokenErrorReason.INVALID_CLAIMS)
-        return claims
+        return payload
 
     def _sign(self, prefix: str, payload: str) -> str:
         message = f"{prefix}.{payload}".encode("ascii")
         return _b64encode(hmac.new(self._key, message, hashlib.sha256).digest())
+
+
+def is_guest_token(token: str) -> bool:
+    """Whether a bearer value claims to be a guest token (not checked in any way)."""
+    return token.startswith("g")
+
+
+def _check_time(issued_at: int, expires_at: int, ttl: int, current: float) -> None:
+    if current >= expires_at:
+        raise SessionTokenError(SessionTokenErrorReason.EXPIRED)
+    if issued_at - current > CLOCK_SKEW:
+        raise SessionTokenError(SessionTokenErrorReason.FROM_THE_FUTURE)
+    if expires_at - issued_at > ttl:
+        raise SessionTokenError(SessionTokenErrorReason.INVALID_CLAIMS)
 
 
 def _is_int(value: object) -> bool:
@@ -226,7 +278,8 @@ def _reject_constant(_: str) -> object:
     raise _RejectedJson
 
 
-def _read_claims(payload: str) -> SessionClaims:
+def _claims_object(payload: str, names: frozenset[str]) -> dict[str, int]:
+    """The JSON claims: exactly ``names``, valid ``v``/``iat``/``exp``, canonical spelling."""
     raw = _b64decode(payload)
     claims: object = None
     if raw is not None:
@@ -238,14 +291,11 @@ def _read_claims(payload: str) -> SessionClaims:
             )
         except (ValueError, RecursionError):  # UnicodeDecodeError, JSONDecodeError, ours
             claims = None
-    if not isinstance(claims, dict) or set(claims) != _CLAIMS:
+    if not isinstance(claims, dict) or set(claims) != names:
         raise SessionTokenError(SessionTokenErrorReason.INVALID_CLAIMS)
-    values = (claims["user_id"], claims["telegram_user_id"], claims["iat"], claims["exp"])
     valid = (
         _is_int(claims["v"])
         and claims["v"] == VERSION
-        and _is_id(claims["user_id"])
-        and _is_id(claims["telegram_user_id"])
         and _is_int(claims["iat"])
         and _is_int(claims["exp"])
         and 0 < claims["iat"] < claims["exp"] <= MAX_TIMESTAMP
@@ -253,10 +303,21 @@ def _read_claims(payload: str) -> SessionClaims:
     )
     if not valid:
         raise SessionTokenError(SessionTokenErrorReason.INVALID_CLAIMS)
-    user_id, telegram_user_id, issued_at, expires_at = values
+    return claims
+
+
+def _read_claims(payload: str) -> SessionClaims:
+    claims = _claims_object(payload, _CLAIMS)
+    if not (_is_id(claims["user_id"]) and _is_id(claims["telegram_user_id"])):
+        raise SessionTokenError(SessionTokenErrorReason.INVALID_CLAIMS)
     return SessionClaims(
-        user_id=user_id,  # type: ignore[arg-type]
-        telegram_user_id=telegram_user_id,  # type: ignore[arg-type]
-        issued_at=issued_at,  # type: ignore[arg-type]
-        expires_at=expires_at,  # type: ignore[arg-type]
+        user_id=claims["user_id"],
+        telegram_user_id=claims["telegram_user_id"],
+        issued_at=claims["iat"],
+        expires_at=claims["exp"],
     )
+
+
+def _read_guest_claims(payload: str) -> tuple[int, int]:
+    claims = _claims_object(payload, _GUEST_CLAIMS)
+    return claims["iat"], claims["exp"]

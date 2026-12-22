@@ -52,13 +52,20 @@ def main_menu_view(services: BotServices, profile: UserProfile) -> tuple[str, In
 
 
 def help_text(services: BotServices, lang: str) -> str:
-    """What the bot can do now, described through its buttons (no slash commands)."""
+    """What the bot can do now, described through its buttons (no slash commands). With that
+    button the text says that searching takes place in the app, and names flights and trains
+    only while their search is on (``FLIGHTS_ENABLED``, ``TRAINS_ENABLED``)."""
     t = services.translator
-    lines = [t.t("help.text", lang)]
+    app = miniapp_button_shown(services)
+    lines = [t.t("help.text_app" if app else "help.text", lang)]
     if services.places is not None:
         lines.append(t.t("help.search", lang))
-    if miniapp_button_shown(services):
+    if app:
         lines.append(t.t("help.miniapp", lang))
+        if services.settings.flights_enabled:
+            lines.append(t.t("help.app_flights", lang))
+        if services.settings.trains_enabled:
+            lines.append(t.t("help.app_trains", lang))
     lines.append(t.t("help.buttons", lang))
     return "\n".join(lines)
 
@@ -98,23 +105,38 @@ def language_view(services: BotServices, profile: UserProfile) -> tuple[str, Inl
     return t.t("language.prompt", lang), keyboards.language_keyboard(t, lang)
 
 
-def privacy_texts(services: BotServices, lang: str) -> tuple[str, str]:
+def privacy_texts(services: BotServices, lang: str) -> tuple[str, ...]:
+    """With the switch off nothing is sent to OJP, so the text does not mention it; 3. only
+    while ``FLIGHTS_ENABLED`` is on, the flight search (``privacy.flights``): Travelpayouts,
+    cached data, hidden prices, the Aviasales link. It describes the estimates search;
+    Travelpayouts GraphQL (``FLIGHT_OBSERVATIONS_ENABLED``, off) also gets the exact days,
+    so the text must be updated before that is turned on."""
     t = services.translator
     session_hours = max(1, math.ceil(services.settings.session_ttl / 3600))
     app = [t.t("privacy.miniapp", lang, session_hours=session_hours)]
     if services.settings.trains_enabled:
         app.append(t.t("privacy.trains", lang))
-    return t.t("privacy.text", lang), "\n\n".join(app)
+    texts = [t.t("privacy.text", lang), "\n\n".join(app)]
+    if services.settings.flights_enabled:
+        texts.append(t.t("privacy.flights", lang))
+    return tuple(texts)
 
 
 async def _send_privacy(
     update: Update, services: BotServices, lang: str, markup: InlineKeyboardMarkup | None
 ) -> None:
-    first, second = privacy_texts(services, lang)
+    """All privacy messages; the keyboard (if any) goes under the last one.
+
+    A pressed button's message becomes the first part (``edit_or_reply``); the others are
+    sent as new messages below it.
+    """
+    first, *others = privacy_texts(services, lang)
     await edit_or_reply(update, first)
     message: Message | None = update.effective_message
     if message is not None:
-        await reply(message, second, markup)
+        for text in others[:-1]:
+            await reply(message, text)
+        await reply(message, others[-1], markup)
 
 
 _MENU_VIEWS: dict[str, View] = {

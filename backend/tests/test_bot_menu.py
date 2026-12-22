@@ -138,7 +138,11 @@ def bot() -> Iterator[Bot]:
 
 @contextmanager
 def make_bot(
-    miniapp_url: str | None = None, *, miniapp_ready: bool = False, trains_enabled: bool = False
+    miniapp_url: str | None = None,
+    *,
+    miniapp_ready: bool = False,
+    trains_enabled: bool = False,
+    flights_enabled: bool = False,
 ) -> Iterator[Bot]:
     """Application with the real handlers, real UsersService and a mocked Bot API."""
     clock = Clock()
@@ -150,6 +154,7 @@ def make_bot(
         app_env="test",
         miniapp_url=miniapp_url,
         trains_enabled=trains_enabled,
+        flights_enabled=flights_enabled,
         **FAKE_SECRETS,
     )
     services = BotServices(
@@ -170,24 +175,40 @@ def make_bot(
 
 
 def expected_help(
-    t: Translator, language: str, *, search: bool = False, miniapp: bool = False
+    t: Translator,
+    language: str,
+    *,
+    search: bool = False,
+    miniapp: bool = False,
+    flights: bool = False,
+    trains: bool = False,
 ) -> str:
-    lines = [t.t("help.text", language)]
+    lines = [t.t("help.text_app" if miniapp else "help.text", language)]
     if search:
         lines.append(t.t("help.search", language))
     if miniapp:
         lines.append(t.t("help.miniapp", language))
+        if flights:
+            lines.append(t.t("help.app_flights", language))
+        if trains:
+            lines.append(t.t("help.app_trains", language))
     lines.append(t.t("help.buttons", language))
     return "\n".join(lines)
 
 
 def expected_privacy(
-    t: Translator, language: str, *, trains: bool = False, session_hours: int = 12
+    t: Translator,
+    language: str,
+    *,
+    trains: bool = False,
+    flights: bool = False,
+    session_hours: int = 12,
 ) -> list[str]:
     app = t.t("privacy.miniapp", language, session_hours=session_hours)
     if trains:
         app += "\n\n" + t.t("privacy.trains", language)
-    return [t.t("privacy.text", language), app]
+    texts = [t.t("privacy.text", language), app]
+    return [*texts, t.t("privacy.flights", language)] if flights else texts
 
 
 def _buttons(markup: object) -> list[tuple[str, str]]:

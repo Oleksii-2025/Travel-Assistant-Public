@@ -132,7 +132,10 @@ def test_backend_image_is_built_once_from_the_repository_root(
     services: dict[str, dict[str, Any]],
 ) -> None:
     build = services["migrate"]["build"]
-    assert build == {"context": ".", "dockerfile": "backend/Dockerfile"}
+    assert {k: v for k, v in build.items() if k != "args"} == {
+        "context": ".",
+        "dockerfile": "backend/Dockerfile",
+    }
     for name in ("migrate", "api", "bot"):
         assert services[name]["image"] == BACKEND_IMAGE
     assert [n for n, s in services.items() if "build" in s] == ["migrate"]
@@ -141,11 +144,23 @@ def test_backend_image_is_built_once_from_the_repository_root(
     assert services["bot"]["pull_policy"] == "never"
 
 
-def test_the_image_build_gets_no_build_arguments(services: dict[str, dict[str, Any]]) -> None:
+def test_the_mini_app_and_the_backend_get_the_same_switches(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    # One variable sets both the
+    # Mini App's build switch and the backend's, so they cannot differ within one .env.
     build = services["migrate"]["build"]
-    for key in ("args", "secrets", "ssh", "target", "additional_contexts", "dockerfile_inline"):
+    assert build["args"] == {
+        "VITE_FLIGHTS_ENABLED": "${FLIGHTS_ENABLED:-false}",
+        "VITE_TRAINS_ENABLED": "${TRAINS_ENABLED:-false}",
+    }
+    for name in ("migrate", "api", "bot"):
+        env = _environment(services[name])
+        for switch in ("FLIGHTS_ENABLED", "TRAINS_ENABLED"):
+            assert env[switch] == build["args"][f"VITE_{switch}"], (name, switch)
+    # Nothing else, above all no secret, goes into the image build.
+    for key in ("secrets", "ssh", "target", "additional_contexts", "dockerfile_inline"):
         assert key not in build, key
-    assert "VITE_" not in PROD_COMPOSE.read_text(encoding="utf-8")
 
 
 def test_commands(services: dict[str, dict[str, Any]]) -> None:
@@ -496,8 +511,9 @@ def test_fixed_values_are_only_non_secret_switches(services: dict[str, dict[str,
     expected = {}
     for name in ("migrate", "api", "bot"):
         expected[(name, "APP_ENV")] = "production"
-        expected[(name, "FLIGHTS_ENABLED")] = "false"
-        expected[(name, "TRAINS_ENABLED")] = "false"
+    # Amounts stay hidden and Travelpayouts GraphQL stays off, whatever .env says.
+    expected[("api", "FLIGHT_AMOUNTS_POLICY")] = "hidden"
+    expected[("api", "FLIGHT_OBSERVATIONS_ENABLED")] = "false"
     for key in PROXY_VARIABLES:
         expected[("api", key)] = TRUSTED_PROXY
     assert fixed == expected
@@ -607,6 +623,34 @@ def test_no_service_uses_a_floating_latest_tag(services: dict[str, dict[str, Any
         assert ":latest@" not in str(service.get("image", "")), name
 
 
+def test_guest_access_is_an_api_switch_that_is_off_by_default(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    # Only the api serves guests, and the Mini App asks it at run time: no build argument that
+    # could differ from it.
+    assert _environment(services["api"])["WEB_GUEST_ENABLED"] == "${WEB_GUEST_ENABLED:-false}"
+    for name in SERVICES - {"api"}:
+        assert not {k for k in _environment(services[name]) if "GUEST" in k}, name
+    assert not [key for key in services["migrate"]["build"]["args"] if "GUEST" in key]
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_the_api_gets_the_switches_of_the_env_file(
+    services: dict[str, dict[str, Any]], monkeypatch: pytest.MonkeyPatch, on: bool
+) -> None:
+    # One .env value reaches the backend's setting and, for a search, the Mini App's build.
+    switches = ("WEB_GUEST_ENABLED", "FLIGHTS_ENABLED", "TRAINS_ENABLED")
+    env = _environment(services["api"])
+    for key in switches:
+        assert _VARIABLE.findall(env[key]) == [key]
+        monkeypatch.setenv(key, str(on).lower())
+    settings = Settings()
+    assert (settings.web_guest_enabled, settings.flights_enabled, settings.trains_enabled) == (
+        (on,) * 3
+    )
+    assert settings.flight_amounts_policy == "hidden"
+
+
 def test_variables_go_only_where_needed(services: dict[str, dict[str, Any]]) -> None:
     variables = {
         name: {v for value in _environment(s).values() for v in _VARIABLE.findall(value)}
@@ -620,9 +664,20 @@ def test_variables_go_only_where_needed(services: dict[str, dict[str, Any]]) -> 
         assert "SESSION_SIGNING_KEY" not in variables[name], name
         assert "OUTBOUND_SIGNING_KEY" not in variables[name], name
     assert "TELEGRAM_BOT_TOKEN" not in variables["migrate"]
+    # The credentials of flights and trains reach only the api.
+    providers = {
+        name: {v for v in found if v.startswith(("TRAVELPAYOUTS_", "OJP_"))}
+        for name, found in variables.items()
+    }
+    assert providers.pop("api") == {
+        "TRAVELPAYOUTS_API_TOKEN",
+        "TRAVELPAYOUTS_MARKET",
+        "OJP_API_KEY",
+        "OJP_REQUESTOR_REF",
+    }
+    assert not any(providers.values()), providers
     for name, found in variables.items():
-        assert not {v for v in found if v.startswith(("TRAVELPAYOUTS_", "OJP_"))}, name
-        assert "FLIGHT_AMOUNTS_POLICY" not in found, name
+        assert not {v for v in found if v.startswith(("PARTNER_LINKS_", "FLIGHT_"))}, name
 
 
 def test_backend_variables_are_settings(services: dict[str, dict[str, Any]]) -> None:
@@ -905,11 +960,18 @@ def test_production_mode_with_empty_optional_values_is_valid(
             value = "postgresql://fake-user:fake-password@db:5432/fake_db"
         elif _ONLY_A_VARIABLE.fullmatch(value):
             value = ""
+        elif value.endswith(":-false}"):
+            value = "false"
         monkeypatch.setenv(key, value)
     settings = Settings()
+    assert settings.flight_amounts_policy == "hidden"
+    assert settings.flight_observations_enabled is False
     assert settings.is_production
     assert settings.flights_enabled is False
     assert settings.trains_enabled is False
+    assert settings.web_guest_enabled is False
+    assert settings.rate_limit_guest_per_minute == 120
+    assert settings.rate_limit_guest_search_per_minute == 30
     assert settings.telegram_bot_token is None
     assert settings.rate_limit_trusted_proxies == TRUSTED_PROXY
     assert settings.forwarded_allow_ips == TRUSTED_PROXY

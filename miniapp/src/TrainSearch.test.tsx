@@ -11,7 +11,7 @@ import { createApiClient } from "./api/client";
 import type { Station } from "./api/types";
 import { App } from "./App";
 import { I18nProvider } from "./i18n/i18n";
-import type { Language } from "./i18n/messages";
+import { MESSAGES, type Language } from "./i18n/messages";
 import type { TelegramWebApp } from "./telegram/webapp";
 import {
   BERN,
@@ -197,7 +197,8 @@ describe("train search (VITE_TRAINS_ENABLED on)", () => {
     expect(viaOlten).toHaveTextContent("Platform 9 (timetable: 4)");
     expect(viaOlten).toHaveTextContent("expected 23:36");
 
-    expect(within(results).getByText(/Timetable data: opentransportdata\.swiss/)).toBeInTheDocument();
+    // The exact phrase the OpenData terms require (condition 6).
+    expect(within(results).getByText(/^Using data from opentransportdata\.swiss\./)).toBeInTheDocument();
   });
 
   it("shows no prices, fares, tickets or booking links", async () => {
@@ -673,5 +674,29 @@ describe("SBB link", () => {
     await user.click(screen.getByRole("button", { name: "Open in SBB" }));
 
     expect(screen.getByRole("region", { name: "Connections" })).toBeInTheDocument();
+  });
+});
+
+describe("OpenData attribution", () => {
+  it.each(["en", "fr", "de", "it", "ru"] as const)(
+    "%s: the source note starts with the exact English phrase the terms require",
+    (language) => {
+      expect(MESSAGES[language]["trains.source"].startsWith("Using data from opentransportdata.swiss. ")).toBe(true);
+    },
+  );
+});
+
+describe("the date label of the train form", () => {
+  it.each([
+    ["en", "Departure date"],
+    ["fr", "Date de départ"],
+    ["de", "Abfahrtsdatum"],
+    ["it", "Data di partenza"],
+    ["ru", "Дата отправления"],
+  ] as const)("%s: a train departs, it does not take off", async (language, label) => {
+    const { user } = renderApp(backend(undefined, language), { trainsEnabled: true, language });
+    await user.click(await screen.findByRole("radio", { name: MESSAGES[language]["mode.trains"] }));
+    await user.click(await screen.findByRole("button", { name: new RegExp(`^${label}:`) }));
+    expect(screen.getByRole("dialog", { name: label })).toBeInTheDocument();
   });
 });

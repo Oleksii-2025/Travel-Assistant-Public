@@ -106,13 +106,10 @@ describe("session exchange", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("without initData fails as unauthorized and sends nothing", async () => {
-    const { api, calls } = client(() => session(), null);
-
-    const error = await failure(api.authenticate());
-
-    expect(error.kind).toBe("unauthorized");
-    expect(calls).toHaveLength(0);
+  it("without initData asks for a guest session, never the Telegram exchange", async () => {
+    const { fetchImpl, calls } = fakeFetch(() => session());
+    await createApiClient({ getInitData: () => null, fetchImpl }).authenticate();
+    expect(calls.map((call) => [call.url, call.init.body])).toEqual([["/api/v1/auth/guest", "{}"]]);
   });
 
   it.each([
@@ -217,6 +214,24 @@ describe("places", () => {
     ]);
   });
 
+  it("a late 401 of the old token does not drop the session another request has renewed", async () => {
+    let auths = 0;
+    let answerLate: (response: Response) => void = () => undefined;
+    const late = new Promise<Response>((done) => (answerLate = done));
+    const { api, calls } = client((url, init) => {
+      if (url.startsWith("/api/v1/auth")) return session(`v1.token-${(auths += 1)}`);
+      if (new Headers(init.headers).get("Authorization") !== "Bearer v1.token-1") return places(PAR);
+      return url.includes("slow") ? late : apiError(401, "unauthorized");
+    });
+
+    const slow = api.searchPlaces({ q: "slow" });
+    expect(await api.searchPlaces({ q: "Paris" })).toEqual([PAR]);
+    answerLate(apiError(401, "unauthorized"));
+
+    expect(await slow).toEqual([PAR]);
+    expect(calls.filter((call) => call.url.startsWith("/api/v1/auth"))).toHaveLength(2);
+  });
+
   it("reports unauthorized when the retry fails too", async () => {
     const { api, calls } = client((url) =>
       url.startsWith("/api/v1/auth") ? session() : apiError(401, "unauthorized"),
@@ -280,7 +295,7 @@ describe("places", () => {
 
     const result = await api.getMe();
 
-    expect(result).toEqual({ language: "de", home_airport: "ZRH", home_airport_place: ZRH });
+    expect(result).toEqual({ guest: false, language: "de", home_airport: "ZRH", home_airport_place: ZRH, partner_links_available: true, flights_available: true, trains_available: true });
     const call = calls[1]!;
     expect(call.url).toBe("/api/v1/me");
     expect(call.init.method).toBe("GET");

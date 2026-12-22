@@ -99,6 +99,16 @@ export function openExternalLink(app: TelegramWebApp | null, url: unknown): bool
   return true;
 }
 
+/**
+ * The same for the website: a new browser tab that cannot reach back to this
+ * page. Only an https link of the backend; the app never builds one itself.
+ */
+export function openInBrowser(url: unknown): boolean {
+  if (typeof url !== "string" || !url.startsWith("https://")) return false;
+  window.open(url, "_blank", "noopener,noreferrer");
+  return true;
+}
+
 /** Tell Telegram the app is ready and use the full height. Safe outside Telegram. */
 export function announceReady(app: TelegramWebApp | null): void {
   if (!app) return;
@@ -107,8 +117,10 @@ export function announceReady(app: TelegramWebApp | null): void {
 }
 
 /**
- * The first valid field wins; with none, the stylesheet palette for the current `data-theme`
- * applies. The brand gradient, accents, errors and the focus colour always stay the app's own.
+ * Which app colours come from Telegram (project decision: backgrounds, surfaces, main and
+ * secondary text). The first valid field wins; with none, the stylesheet palette for the
+ * current `data-theme` applies. The brand gradient, accents, errors and the focus colour
+ * always stay the app's own.
  */
 const THEME_VARIABLES: ReadonlyArray<readonly [string, ReadonlyArray<keyof TelegramThemeParams>]> =
   [

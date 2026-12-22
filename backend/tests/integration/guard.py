@@ -1,29 +1,41 @@
-"""Refuse to run destructive integration tests on anything but a disposable database. The
-integration tests DROP and recreate the schema (``alembic downgrade base``). They run only
-when ALL of these hold; messages never contain URLs, user names or passwords: 1.
-``TEST_DATABASE_DISPOSABLE`` repeats exactly that database name (explicit opt-in); 3. it is
-not the application database: if ``DATABASE_URL`` is set in the environment, neither its
-database name nor its host/port/name may be the same (the application's ``.env`` is
-deliberately NOT read by tests: rule 1's exact name is what keeps the application database
-out, whatever its name); 4. on connect (``read_facts``, read-only session):
-``current_database()`` is that name and ``current_user`` its paired role; the database is
-OWNED by exactly that role; it holds no tables other than the project's own
-(``KNOWN_TABLES``), no other schema, no user rows, no extension but ``plpgsql`` (so no
-``dblink`` / ``postgres_fdw``) and no foreign data wrapper or foreign server (nothing that
-reaches another database); 5. on connect: the role is not a superuser and has no dangerous
-rights, directly or through role membership (also indirect, whatever INHERIT says):
-CREATEDB, CREATEROLE, REPLICATION, BYPASSRLS, ``pg_write_all_data``,
-``pg_read_server_files``, ``pg_write_server_files``, ``pg_execute_server_program``, or
-ownership of any other database (``check_role`` / ``check_facts``); 6. no libpq environment
-override is set (``LIBPQ_OVERRIDES``: ``PGHOSTADDR`` would send the connection elsewhere
-whatever the URL says; only names are reported, never values), and the server really answers
-on loopback: ``verify_database`` applies rules 1–6 in this order (no connection before rules
-1–3 and 6 pass); the integration ``conftest``, ``preflight.py`` and ``alembic_guard``
-(before EVERY ``upgrade``/``downgrade``) all call it. Why the pair matters: the paired role
-owns nothing but its own database, so even a misdirected migration (``DROP TABLE`` in
-``downgrade``) is refused by PostgreSQL itself in any other database. The integration
-``conftest`` (before any test), ``alembic_guard`` (before every migration) and
-``preflight.py`` (before and after a run) apply these rules.
+"""Refuse to run destructive integration tests on anything but a disposable database.
+
+The integration tests DROP and recreate the schema (``alembic downgrade base``). They run
+only when ALL of these hold; messages never contain URLs, user names or passwords:
+
+1. ``TEST_DATABASE_URL`` is a plain ``postgresql`` URL (no password — that belongs in the
+   pgpass file —, no query parameters such as ``?dbname=`` or ``?host=`` that could point
+   the driver elsewhere, one loopback host) whose database name is EXACTLY a key of
+   ``ALLOWED_TEST_DATABASES`` and whose user name is EXACTLY the role paired with it
+   (one exact name);
+2. ``TEST_DATABASE_DISPOSABLE`` repeats exactly that database name (explicit opt-in);
+3. it is not the application database: if ``DATABASE_URL`` is set in the environment,
+   neither its database name nor its host/port/name may be the same (the application's
+   ``.env`` is deliberately NOT read by tests: rule 1's exact name is what keeps the
+   application database out, whatever its name);
+4. on connect (``read_facts``, read-only session): ``current_database()`` is that name and
+   ``current_user`` its paired role; the database is OWNED by exactly that role; it holds
+   no tables other than the project's own (``KNOWN_TABLES``), no other schema, no user
+   rows, no extension but ``plpgsql`` (so no ``dblink`` / ``postgres_fdw``) and no foreign
+   data wrapper or foreign server (nothing that reaches another database);
+5. on connect: the role is not a superuser and has no dangerous rights, directly or
+   through role membership (also indirect, whatever INHERIT says): CREATEDB, CREATEROLE,
+   REPLICATION, BYPASSRLS, ``pg_write_all_data``, ``pg_read_server_files``,
+   ``pg_write_server_files``, ``pg_execute_server_program``, or ownership of any other
+   database (``check_role`` / ``check_facts``);
+6. no libpq environment override is set (``LIBPQ_OVERRIDES``: ``PGHOSTADDR`` would
+   send the connection elsewhere whatever the URL says; only names are reported, never
+   values), and the server really answers on loopback: ``inet_server_addr()`` is
+   ``127.0.0.1`` or ``::1`` and matches the URL's host (NULL is refused).
+
+``verify_database`` applies rules 1–6 in this order (no connection before rules 1–3 and 6
+pass); the integration ``conftest``, ``preflight.py`` and ``alembic_guard`` (before EVERY
+``upgrade``/``downgrade``) all call it.
+
+Why the pair matters: the paired role owns nothing but its own database, so even a
+misdirected migration (``DROP TABLE`` in ``downgrade``) is refused by PostgreSQL itself in
+any other database. The integration ``conftest`` (before any test), ``alembic_guard``
+(before every migration) and ``preflight.py`` (before and after a run) apply these rules.
 """
 
 from __future__ import annotations
@@ -36,9 +48,15 @@ from urllib.parse import urlsplit
 
 DISPOSABLE_ENV: Final = "TEST_DATABASE_DISPOSABLE"
 # Exact database name -> the only role allowed on it. Adding or changing a pair is a
-# reviewed code change, never a parameter.
+# reviewed code change, never a parameter. No other name is
+# allowed, "travel_assistant_test" included. The second pair is the temporary
+# database of the Partner Links budget test; that test module refuses every other one
+# (``links_target.py``), the Data API runner still accepts only its own pair.
 ALLOWED_TEST_DATABASES: Final[Mapping[str, str]] = MappingProxyType(
-    {"travel_assistant_budget_test": "ta_budget_test"}
+    {
+        "travel_assistant_budget_test": "ta_budget_test",
+        "travel_assistant_links_tmp": "ta_links_tmp",
+    }
 )
 LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "::1"})
 # What inet_server_addr() may report for each URL host.
@@ -73,8 +91,12 @@ KNOWN_TABLES: Final = frozenset(
         "alembic_version",
         "users",
         "ojp_request_log",
-        "travelpayouts_request_log",
-        "travelpayouts_pause",
+        "travelpayouts_request_log",  # migration 0003
+        "travelpayouts_pause",  # migration 0003
+        "travelpayouts_links_request_log",  # migration 0004
+        "travelpayouts_links_pause",  # migration 0005
+        "travelpayouts_graphql_request_log",  # migration 0006
+        "travelpayouts_graphql_pause",  # migration 0006
     }
 )
 # plpgsql is installed in every new database; anything else (dblink, postgres_fdw, ...)

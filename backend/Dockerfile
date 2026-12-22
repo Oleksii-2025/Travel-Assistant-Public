@@ -16,6 +16,16 @@ COPY miniapp/package.json miniapp/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY miniapp/index.html miniapp/vite.config.ts miniapp/tsconfig.json miniapp/tsconfig.node.json ./
 COPY miniapp/src ./src
+# The Mini App's build switches: public "true"/"false" values, never a secret
+# (build arguments stay in the image history, VITE_* values in the public JavaScript). Off
+# by default. docker-compose.production.yml fills them from the same FLIGHTS_ENABLED and
+# TRAINS_ENABLED the backend gets. Anything but exactly true or false stops the build. The
+# GraphQL observations and the partner link have no argument here: always off in the image.
+ARG VITE_FLIGHTS_ENABLED=false
+ARG VITE_TRAINS_ENABLED=false
+RUN for value in "$VITE_FLIGHTS_ENABLED" "$VITE_TRAINS_ENABLED"; do \
+        case "$value" in true|false) ;; *) echo "VITE_* switches: true or false only" >&2; exit 1 ;; esac; \
+    done
 RUN npx vite build
 
 # --- the backend image.
@@ -29,17 +39,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Dependencies first (better layer caching); psycopg[binary] needs no system libs.
-COPY backend/pyproject.toml backend/README.md ./
+# Exact versions from constraints.txt: the same packages in every build.
+COPY backend/pyproject.toml backend/README.md backend/constraints.txt ./
 COPY backend/app/__init__.py app/__init__.py
-RUN pip install --upgrade pip \
-    && pip install .
+RUN pip install pip==26.2.2 \
+    && pip install -c constraints.txt --build-constraint constraints.txt .
 
 # Application code and migrations.
 COPY backend/app ./app
 COPY backend/migrations ./migrations
 COPY backend/alembic.ini ./
 # Reinstall the package without deps so the installed copy matches the sources.
-RUN pip install --no-deps --force-reinstall .
+RUN pip install --no-deps --force-reinstall --build-constraint constraints.txt .
 
 # Places catalog: only the built catalog, not the Wikidata snapshots or the
 # extraction inputs. An absolute path, so it is found whatever the working directory.

@@ -21,23 +21,59 @@ function changes(count: number | null, t: Translate, language: Language): string
   return t(CHANGES_TEXT[pluralForm(count, language)], { count: String(count) });
 }
 
-/**
- * One day: its date, its amount in CHF (the backend's decimal, never rounded) and its stops.
- */
+/** The text of each plural form of "observed N days ago" (T2). */
+const DAYS_AGO_TEXT: Record<PluralForm, MessageKey> = {
+  one: "flights.freshness.t2.one",
+  few: "flights.freshness.t2.few",
+  many: "flights.freshness.t2.many",
+  other: "flights.freshness.t2",
+};
+
+/** How long ago the cache saw the amount, from the backend's own count of whole hours
+ * (`observed_hours_ago`) — never from the device's clock — and the warning
+ * of its class: T1 in hours, T2 in whole days with a stronger warning. */
+function observed(day: DayEstimate, t: Translate, language: Language): string | null {
+  const hours = day.observed_hours_ago;
+  if (hours === null || day.freshness === null) return null;
+  if (day.freshness === "t1") {
+    const age = hours === 0 ? t("flights.freshness.t1.recent") : t("flights.freshness.t1", { count: String(hours) });
+    return `${age} · ${t("flights.freshness.may_change")}`;
+  }
+  const days = Math.floor(hours / 24);
+  const age = t(DAYS_AGO_TEXT[pluralForm(days, language)], { count: String(days) });
+  return `${age} · ${t("flights.freshness.t2.warning")}`;
+}
+
+/** One day: its date, its amount in CHF (the backend's decimal, never rounded) and its
+ * stops. An amount is shown only as the backend cleared it: with its class
+ * ("t1" | "t2"), marked as approximate ("≈") and with how long ago it was observed; a T2
+ * amount is less prominent. A hidden amount (`null`: policy, age, unknown or future
+ * time), an amount without a class or a value the formatter cannot read is not shown at
+ * all: no CHF, no zero, no dash in its place. */
 function Day({ day, language }: { day: DayEstimate; language: Language }) {
   const { t } = useI18n();
-  const amount = day.amount === null ? null : formatChf(day.amount, language);
+  const amount = day.amount === null || day.freshness === null ? null : formatChf(day.amount, language);
+  const age = amount === null ? null : observed(day, t, language);
+  const shown = amount !== null && age !== null ? { amount, age, freshness: day.freshness } : null;
   return (
-    <li className="flight-estimate">
+    <li className={shown !== null ? `flight-estimate flight-estimate--${shown.freshness}` : "flight-estimate"}>
       <div className="flight-estimate__summary">
         <time className="flight-estimate__date" dateTime={day.depart_date}>
           {formatDate(day.depart_date, language)}
         </time>
-        {amount !== null ? <span className="flight-estimate__amount">{amount}</span> : null}
+        {shown !== null ? (
+          <span className="flight-estimate__amount">{t("flights.amount.approx", { amount: shown.amount })}</span>
+        ) : null}
       </div>
+      {shown !== null ? <p className="flight-estimate__freshness">{shown.age}</p> : null}
       <p className="flight-estimate__meta">{changes(day.number_of_changes, t, language)}</p>
     </li>
   );
+}
+
+/** Whether a day's amount is shown (the same rule as `Day`). */
+function hasShownAmount(day: DayEstimate): boolean {
+  return day.amount !== null && day.freshness !== null;
 }
 
 /** The other days in ascending date order, whatever order they came in. */
@@ -47,9 +83,11 @@ function byDate(days: readonly DayEstimate[]): DayEstimate[] {
 
 /**
  * The cached estimates of one search, as the backend returned them: the chosen day on its own,
- * the other days of the month in a separate block, each amount with its own date. An empty
- * answer says that no suitable cached figures were found — never that there are no flights. No
- * booking, purchase or link to a seller.
+ * the other days of the month in a separate block, each amount with its own date. When the
+ * backend hides the amounts (`amount: null`), dates and connections stay and one neutral note
+ * says amounts are not shown yet; when the policy shows amounts but no observation is recent
+ * enough, the note says so instead. An empty answer says that no suitable cached figures were
+ * found — never that there are no flights. No booking, purchase or link to a seller.
  */
 export function FlightEstimateList({ result }: { result: FlightEstimates }) {
   const { t, language } = useI18n();
@@ -59,8 +97,14 @@ export function FlightEstimateList({ result }: { result: FlightEstimates }) {
   const others = byDate(result.other_dates);
   const empty = result.selected === null && others.length === 0;
   const days = result.selected === null ? others : [result.selected, ...others];
-  const anyAmount = days.some((day) => day.amount !== null);
-  const allHidden = days.length > 0 && !anyAmount;
+  const anyAmount = days.some(hasShownAmount);
+  // No amount at all: either the policy shows none ("not shown yet") or it
+  // does, but no observation was recent enough. A mixed answer shows the
+  // notes of the amounts it has and says why the other days have none.
+  const noAmount = days.length > 0 && !anyAmount;
+  const allHidden = noAmount && !result.amounts_shown;
+  const allStale = noAmount && result.amounts_shown;
+  const partlyStale = anyAmount && days.some((day) => !hasShownAmount(day));
   return (
     <section className="card flight-estimates" aria-labelledby={titleId}>
       <h2 id={titleId} className="card__title">
@@ -80,7 +124,9 @@ export function FlightEstimateList({ result }: { result: FlightEstimates }) {
                 <p>{t("flights.passengers_note")}</p>
               </>
             ) : null}
+            {partlyStale ? <p>{t("flights.amounts_partly_stale")}</p> : null}
             {allHidden ? <p>{t("flights.amounts_hidden")}</p> : null}
+            {allStale ? <p>{t("flights.amounts_stale")}</p> : null}
           </div>
           <section className="flight-estimates__group" aria-labelledby={selectedId}>
             <h3 id={selectedId} className="flight-estimates__heading">
@@ -100,7 +146,7 @@ export function FlightEstimateList({ result }: { result: FlightEstimates }) {
                 {t("flights.other_dates.title")}
               </h3>
               {/* "Each amount applies only to its date": only next to amounts. */}
-              {others.some((day) => day.amount !== null) ? (
+              {others.some(hasShownAmount) ? (
                 <p className="field-note">{t("flights.other_dates.note")}</p>
               ) : null}
               <ul className="flight-estimate-list">

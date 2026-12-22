@@ -8,6 +8,10 @@ interface ImportMetaEnv {
   readonly VITE_TRAINS_ENABLED?: string;
   /** Flight estimates switch: only "true" turns it on. */
   readonly VITE_FLIGHTS_ENABLED?: string;
+  /** Aviasales partner link switch: only "true" turns it on. */
+  readonly VITE_PARTNER_LINKS_ENABLED?: string;
+  /** Flight observations from Travelpayouts GraphQL: only "true" turns it on. */
+  readonly VITE_FLIGHT_OBSERVATIONS_ENABLED?: string;
 }
 
 interface ImportMeta {

@@ -11,10 +11,18 @@ interface SwissAirportChoiceProps {
   selected: Place | null;
   onSelect: (place: Place) => void;
   onClose: () => void;
+  /** A website guest: names follow the header language, there are no settings. */
+  guest?: boolean;
 }
 
 /** The Swiss side of a route: one of the backend's airports, as in the bot. */
-export function SwissAirportChoice({ airports, selected, onSelect, onClose }: SwissAirportChoiceProps) {
+export function SwissAirportChoice({
+  airports,
+  selected,
+  onSelect,
+  onClose,
+  guest = false,
+}: SwissAirportChoiceProps) {
   const { t } = useI18n();
   const titleId = useId();
   return (
@@ -54,7 +62,7 @@ export function SwissAirportChoice({ airports, selected, onSelect, onClose }: Sw
           </li>
         ))}
       </ul>
-      <p className="picker__note">{t("picker.names_note")}</p>
+      <p className="picker__note">{t(guest ? "picker.names_note_guest" : "picker.names_note")}</p>
     </section>
   );
 }

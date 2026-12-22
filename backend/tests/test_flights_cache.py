@@ -1,13 +1,15 @@
-"""A successful ``month-matrix`` answer is reused for ``ESTIMATES_TTL`` within one process;
+"""Estimates cache in ``FlightsService`` (in memory).
+
+A successful ``month-matrix`` answer is reused for ``ESTIMATES_TTL`` within one process;
 the key is the market and the whole query, errors are never stored, a cache hit sends
-nothing and takes no budget slot, and the normalization and the amounts policy still run on
-every call. No network: the provider is an ``httpx.MockTransport``.
+nothing and takes no budget slot, and the normalization and the amounts policy still run
+on every call. No network: the provider is an ``httpx.MockTransport``.
 """
 
 from __future__ import annotations
 
 import asyncio
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
@@ -23,6 +25,9 @@ from tests.fakes import FAKE_SECRETS, FakeFlightsBudget
 
 TOKEN = FAKE_SECRETS["travelpayouts_api_token"]
 TODAY = date(2026, 12, 17)
+# The backend's time given to estimate: 3 hours after the records' found_at,
+# so their amounts are T1 under t1t2-v1.
+NOW = datetime(2026, 12, 16, 18, 18, 27, tzinfo=UTC)
 
 
 def record(day: str, value: float = 59, **changes: Any) -> dict[str, Any]:
@@ -97,6 +102,7 @@ async def estimate(
     today: date = TODAY,
     cabin: str = "economy",
     one_way: bool = True,
+    now: datetime = NOW,
 ) -> FlightEstimate:
     return await service.estimate(
         origin="ZRH",
@@ -105,6 +111,7 @@ async def estimate(
         cabin=cabin,  # type: ignore[arg-type]
         one_way=one_way,
         today=today,
+        now=now,
     )
 
 
@@ -160,6 +167,35 @@ def test_the_market_is_part_of_the_key() -> None:
     asyncio.run(main())
     ((market, _query),) = list(service._cache._entries)
     assert market == "ch"
+
+
+def test_an_eap_answer_is_stored_under_the_requested_bsl() -> None:
+    # The cache key keeps the chosen code; EAP only passes the route step.
+    provider = Provider()
+    provider.records = [record("2027-01-14", origin="EAP", destination="VIE")]
+    service = build(provider)
+
+    async def main() -> list[FlightEstimate]:
+        async with service:
+            return [
+                await service.estimate(
+                    origin="BSL",
+                    destination="VIE",
+                    selected_date=date(2027, 1, 14),
+                    cabin="economy",
+                    one_way=True,
+                    today=TODAY,
+                    now=NOW,
+                )
+                for _ in range(2)
+            ]
+
+    first, second = asyncio.run(main())
+    assert len(provider.seen) == 1 and first == second
+    assert first.selected is not None and first.counts.alias_route_records == 1
+    ((_market, query),) = list(service._cache._entries)
+    assert (query.origin, query.destination) == ("BSL", "VIE")
+    assert provider.seen[0].url.params["origin"] == "BSL"
 
 
 def test_an_expired_answer_is_never_served_again() -> None:

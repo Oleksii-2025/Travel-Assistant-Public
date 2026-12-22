@@ -23,10 +23,12 @@ import {
   SWISS_DEPARTURES,
   apiError,
   fakeFetch,
+  hiddenDay,
   json,
   me,
   places,
   session,
+  shownDay,
 } from "./test/fakeBackend";
 
 /** 7 December 2026, 11:00 in Zurich. */
@@ -42,8 +44,8 @@ function answer(request: FlightEstimatesRequest, changes: Partial<FlightEstimate
   const day = request.selected_date;
   const month = day.slice(0, 7);
   const others: DayEstimate[] = [
-    { depart_date: `${month}-08`, amount: "64.5", number_of_changes: 0 },
-    { depart_date: `${month}-20`, amount: "9999.99", number_of_changes: null },
+    shownDay(`${month}-08`, "64.5", 0),
+    shownDay(`${month}-20`, "9999.99", null),
   ].filter((other) => other.depart_date !== day);
   return json(
     200,
@@ -52,7 +54,8 @@ function answer(request: FlightEstimatesRequest, changes: Partial<FlightEstimate
       currency: "CHF",
       selected_date: day,
       unsupported_reason: null,
-      selected: { depart_date: day, amount: "59", number_of_changes: 1 },
+      amounts_shown: true,
+      selected: shownDay(day, "59", 1),
       other_dates: others,
       ...changes,
     },
@@ -155,7 +158,7 @@ async function fillForm(user: User) {
 
 async function search(user: User) {
   await user.click(searchButton());
-  return screen.findByRole("region", { name: "Cached estimates" });
+  return screen.findByRole("region", { name: "Cached observations" });
 }
 
 /** A promise the test resolves itself, for an answer still on its way. */
@@ -248,23 +251,8 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
         async (user: User) => chooseCabin(user, "Business"),
         "Estimates are not available for Business class yet. Choose Economy to search.",
       ],
-      [
-        "a round trip",
-        async (user: User) => {
-          await user.click(screen.getByRole("radio", { name: "Round trip" }));
-          await chooseDay(user, /^Return date/, DAY_12);
-        },
-        "Estimates are not available for return trips yet. Choose One way to search.",
-      ],
-      [
-        "business and a round trip",
-        async (user: User) => {
-          await chooseCabin(user, "Business");
-          await user.click(screen.getByRole("radio", { name: "Round trip" }));
-          await chooseDay(user, /^Return date/, DAY_12);
-        },
-        "Estimates are only available for one-way trips in Economy. Choose One way and Economy to search.",
-      ],
+      // Without the partner link a round trip cannot be chosen at all (the
+      // option is disabled with its own line, RoundTripAvailability.test.tsx).
     ])("%s: the choice stays, one message, no request", async (_name, choose, message) => {
       const { user, calls } = renderApp(backend(), { flightsEnabled: true });
       await fillForm(user);
@@ -296,17 +284,17 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       await fillForm(user);
       const results = await search(user);
 
-      const selected = within(results).getByRole("region", { name: "Your departure date" });
+      const selected = within(results).getByRole("region", { name: "Cached observation for your date" });
       expect(within(selected).getByText("Thu, 10 Dec 2026")).toBeInTheDocument();
-      expect(within(selected).getByText("CHF 59.00")).toBeInTheDocument();
-      expect(within(selected).getByText("1 connection")).toBeInTheDocument();
+      expect(within(selected).getByText("≈ CHF 59.00")).toBeInTheDocument();
+      expect(within(selected).getByText("In the cached observation: 1 connection")).toBeInTheDocument();
 
-      const others = within(results).getByRole("region", { name: "Other dates this month" });
+      const others = within(results).getByRole("region", { name: "Cached observations for other dates this month" });
       const items = within(others).getAllByRole("listitem");
       // Intl puts a no-break space between "CHF" and the number.
       expect(items.map((item) => (item.textContent ?? "").replace(/\u00a0/g, " "))).toEqual([
-        "Tue, 8 Dec 2026CHF 64.50Direct",
-        "Sun, 20 Dec 2026CHF 9,999.99Connections: not specified",
+        "Tue, 8 Dec 2026≈ CHF 64.50observed 3 h ago · the price may have changedIn the cached observation: no connections",
+        "Sun, 20 Dec 2026≈ CHF 9,999.99observed 3 h ago · the price may have changedIn the cached observation: connections not specified",
       ]);
       expect(
         within(others).getByText("Each amount applies only to the date shown with it, not to your chosen date."),
@@ -337,10 +325,11 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
         backend((request) => {
           const month = request.selected_date.slice(0, 7);
           return answer(request, {
-            selected: { depart_date: request.selected_date, amount: null, number_of_changes: 1 },
+            amounts_shown: false,
+            selected: hiddenDay(request.selected_date, 1),
             other_dates: [
-              { depart_date: `${month}-08`, amount: null, number_of_changes: 0 },
-              { depart_date: `${month}-20`, amount: null, number_of_changes: null },
+              hiddenDay(`${month}-08`, 0),
+              hiddenDay(`${month}-20`, null),
             ],
           });
         }),
@@ -351,13 +340,13 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
 
       expect(estimateCalls(calls)).toHaveLength(1);
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      const selected = within(results).getByRole("region", { name: "Your departure date" });
+      const selected = within(results).getByRole("region", { name: "Cached observation for your date" });
       expect(within(selected).getByText("Thu, 10 Dec 2026")).toBeInTheDocument();
-      expect(within(selected).getByText("1 connection")).toBeInTheDocument();
-      const others = within(results).getByRole("region", { name: "Other dates this month" });
+      expect(within(selected).getByText("In the cached observation: 1 connection")).toBeInTheDocument();
+      const others = within(results).getByRole("region", { name: "Cached observations for other dates this month" });
       expect(within(others).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-        "Tue, 8 Dec 2026Direct",
-        "Sun, 20 Dec 2026Connections: not specified",
+        "Tue, 8 Dec 2026In the cached observation: no connections",
+        "Sun, 20 Dec 2026In the cached observation: connections not specified",
       ]);
       expect(results).not.toHaveTextContent(/CHF|59|64[.,]5|9[,’]?999/);
       const note = within(results).getByRole("note");
@@ -390,10 +379,10 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       await fillForm(user);
       const results = await search(user);
 
-      const selected = within(results).getByRole("region", { name: "Your departure date" });
-      expect(selected).toHaveTextContent("No cached estimate for this date.");
+      const selected = within(results).getByRole("region", { name: "Cached observation for your date" });
+      expect(selected).toHaveTextContent("No suitable cached observation for this date. This says nothing about whether flights operate: please check current availability with the seller or the airline.");
       expect(selected).not.toHaveTextContent(/CHF/);
-      expect(within(results).getByRole("region", { name: "Other dates this month" })).toHaveTextContent(
+      expect(within(results).getByRole("region", { name: "Cached observations for other dates this month" })).toHaveTextContent(
         "CHF 64.50",
       );
       expect(within(results).getByRole("note")).toBeInTheDocument();
@@ -405,9 +394,9 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
         backend((request) =>
           answer(request, {
             other_dates: [
-              { depart_date: "2026-12-03", amount: "30", number_of_changes: 0 },
-              { depart_date: "2026-12-05", amount: "31", number_of_changes: 0 },
-              { depart_date: "2026-12-08", amount: "64.5", number_of_changes: 0 },
+              shownDay("2026-12-03", "30", 0),
+              shownDay("2026-12-05", "31", 0),
+              shownDay("2026-12-08", "64.5", 0),
             ],
           }),
         ),
@@ -416,13 +405,13 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       await fillForm(user);
       const results = await search(user);
 
-      const others = within(results).getByRole("region", { name: "Other dates this month" });
+      const others = within(results).getByRole("region", { name: "Cached observations for other dates this month" });
       const items = within(others).getAllByRole("listitem");
       expect(items.map((item) => (item.textContent ?? "").replace(/\u00a0/g, " "))).toEqual([
-        "Tue, 8 Dec 2026CHF 64.50Direct",
+        "Tue, 8 Dec 2026≈ CHF 64.50observed 3 h ago · the price may have changedIn the cached observation: no connections",
       ]);
       expect(results).not.toHaveTextContent(/CHF 30\.00|CHF 31\.00/);
-      expect(within(results).getByRole("region", { name: "Your departure date" })).toHaveTextContent("CHF 59.00");
+      expect(within(results).getByRole("region", { name: "Cached observation for your date" })).toHaveTextContent("CHF 59.00");
     });
 
     it("with only past other days and no figure for the chosen day: the empty message", async () => {
@@ -430,7 +419,7 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
         backend((request) =>
           answer(request, {
             selected: null,
-            other_dates: [{ depart_date: "2026-12-01", amount: "30", number_of_changes: 0 }],
+            other_dates: [shownDay("2026-12-01", "30", 0)],
           }),
         ),
         { flightsEnabled: true },
@@ -466,15 +455,15 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       await fillForm(user);
       await user.click(searchButton());
 
-      expect(await screen.findByText("Looking for cached estimates…")).toBeInTheDocument();
+      expect(await screen.findByText("Looking for cached observations…")).toBeInTheDocument();
       expect(searchButton()).toBeDisabled();
       await user.click(searchButton());
       expect(estimateCalls(calls)).toHaveLength(1);
 
       const request = bodies(calls)[0] as FlightEstimatesRequest;
       await act(async () => pending.resolve(answer(request)));
-      expect(await screen.findByRole("region", { name: "Cached estimates" })).toBeInTheDocument();
-      expect(screen.queryByText("Looking for cached estimates…")).not.toBeInTheDocument();
+      expect(await screen.findByRole("region", { name: "Cached observations" })).toBeInTheDocument();
+      expect(screen.queryByText("Looking for cached observations…")).not.toBeInTheDocument();
       expect(searchButton()).toBeEnabled();
     });
 
@@ -485,11 +474,11 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       const { user, calls } = renderApp(backend(() => (queue.shift() ?? first).promise), { flightsEnabled: true });
       await fillForm(user);
       await user.click(searchButton());
-      await screen.findByText("Looking for cached estimates…");
+      await screen.findByText("Looking for cached observations…");
 
       await chooseDay(user, /^Departure date/, DAY_12);
       expect(estimateCalls(calls)[0]?.init.signal?.aborted).toBe(true);
-      expect(screen.queryByText("Looking for cached estimates…")).not.toBeInTheDocument();
+      expect(screen.queryByText("Looking for cached observations…")).not.toBeInTheDocument();
       expect(searchButton()).toBeEnabled();
 
       await user.click(searchButton());
@@ -497,7 +486,7 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       expect(current?.selected_date).toBe("2026-12-12");
       // The second answer first, then the first one, late: only the second is shown.
       await act(async () => second.resolve(answer(current as FlightEstimatesRequest)));
-      const results = await screen.findByRole("region", { name: "Cached estimates" });
+      const results = await screen.findByRole("region", { name: "Cached observations" });
       await act(async () => first.resolve(answer(old as FlightEstimatesRequest)));
       expect(results).toHaveTextContent("Departure Sat, 12 Dec 2026");
       expect(screen.queryByText("Thu, 10 Dec 2026")).not.toBeInTheDocument();
@@ -514,7 +503,7 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       await search(user);
 
       await change(user);
-      expect(screen.queryByRole("region", { name: "Cached estimates" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Cached observations" })).not.toBeInTheDocument();
       expect(screen.queryByText(/CHF/)).not.toBeInTheDocument();
     });
 
@@ -525,7 +514,7 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       await user.click(screen.getByRole("button", { name: /^Passengers and class/ }));
       await user.click(screen.getByRole("button", { name: "Add: Adults" }));
       await user.click(screen.getByRole("button", { name: "Done" }));
-      expect(screen.getByRole("region", { name: "Cached estimates" })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Cached observations" })).toBeInTheDocument();
     });
 
     it("the estimates survive Settings and the train search", async () => {
@@ -536,12 +525,12 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       await user.click(screen.getByRole("button", { name: "Settings" }));
       await screen.findByRole("heading", { name: "Settings" });
       await user.click(screen.getByRole("button", { name: "Back" }));
-      expect(await screen.findByRole("region", { name: "Cached estimates" })).toHaveTextContent("CHF 59.00");
+      expect(await screen.findByRole("region", { name: "Cached observations" })).toHaveTextContent("CHF 59.00");
 
       await user.click(screen.getByRole("radio", { name: "Trains" }));
       await screen.findByRole("heading", { name: "Your train journey" });
       await user.click(screen.getByRole("radio", { name: "Flights" }));
-      expect(await screen.findByRole("region", { name: "Cached estimates" })).toHaveTextContent("CHF 59.00");
+      expect(await screen.findByRole("region", { name: "Cached observations" })).toHaveTextContent("CHF 59.00");
       expect(estimateCalls(calls)).toHaveLength(1);
     });
 
@@ -550,7 +539,7 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       const { user, calls } = renderApp(backend(() => pending.promise), { flightsEnabled: true });
       await fillForm(user);
       await user.click(searchButton());
-      await screen.findByText("Looking for cached estimates…");
+      await screen.findByText("Looking for cached observations…");
 
       await user.click(screen.getByRole("button", { name: "Settings" }));
       await screen.findByRole("heading", { name: "Settings" });
@@ -559,8 +548,8 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
       await screen.findByRole("button", { name: "Search flights" });
       const request = bodies(calls)[0] as FlightEstimatesRequest;
       await act(async () => pending.resolve(answer(request)));
-      expect(screen.queryByText("Looking for cached estimates…")).not.toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "Cached estimates" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Looking for cached observations…")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Cached observations" })).not.toBeInTheDocument();
       expect(searchButton()).toBeEnabled();
     });
   });
@@ -612,7 +601,7 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
 
       fail = false;
       await user.click(within(alert).getByRole("button", { name: "Try again" }));
-      expect(await screen.findByRole("region", { name: "Cached estimates" })).toBeInTheDocument();
+      expect(await screen.findByRole("region", { name: "Cached observations" })).toBeInTheDocument();
       expect(estimateCalls(calls)).toHaveLength(2);
     });
 
@@ -631,10 +620,11 @@ describe("flight estimates (VITE_FLIGHTS_ENABLED on)", () => {
 });
 
 /**
- * The answers are the backend's contract examples (src/test/contract/api-contract.json),
- * written by backend/tests/test_api_contract.py from POST /api/v1/flights/estimates →
- * FlightsService → TravelpayoutsClient over a mocked Travelpayouts (no network). Today there
- * is 15 January 2027 in Zurich, the search Zurich → Paris on 14 February 2027.
+ * The whole chain: form → API client → the backend's own answers. The answers
+ * are the backend's contract examples (src/test/contract/api-contract.json), written by
+ * backend/tests/test_api_contract.py from POST /api/v1/flights/estimates → FlightsService
+ * → TravelpayoutsClient over a mocked Travelpayouts (no network). Today there is
+ * 15 January 2027 in Zurich, the search Zurich → Paris on 14 February 2027.
  */
 describe("end to end with the backend's contract answers", () => {
   interface Example {
@@ -674,27 +664,31 @@ describe("end to end with the backend's contract answers", () => {
 
   it("estimates: the chosen day and the other days as the backend answered them", async () => {
     await searchWith("flights.estimates");
-    const results = await screen.findByRole("region", { name: "Cached estimates" });
-    const selected = within(results).getByRole("region", { name: "Your departure date" });
-    expect((selected.textContent ?? "").replace(/\u00a0/g, " ")).toContain("Sun, 14 Feb 2027CHF 59.00");
-    const others = within(results).getByRole("region", { name: "Other dates this month" });
+    const results = await screen.findByRole("region", { name: "Cached observations" });
+    const selected = within(results).getByRole("region", { name: "Cached observation for your date" });
+    expect((selected.textContent ?? "").replace(/\u00a0/g, " ")).toContain("Sun, 14 Feb 2027≈ CHF 59.00observed 12 h ago · the price may have changed");
+    const others = within(results).getByRole("region", { name: "Cached observations for other dates this month" });
     expect(within(others).getAllByRole("listitem").map((item) => (item.textContent ?? "").replace(/\u00a0/g, " "))).toEqual([
-      "Wed, 3 Feb 2027CHF 72.50Direct",
-      "Sat, 20 Feb 2027CHF 10,000.00Connections: not specified",
+      "Wed, 3 Feb 2027≈ CHF 72.50observed 2 days ago · older observation, the price may have changedIn the cached observation: no connections",
+      "Sat, 20 Feb 2027≈ CHF 10,000.00observed 3 h ago · the price may have changedIn the cached observation: connections not specified",
+      // Observed 5 days before: the backend sent no amount and no time.
+      "Thu, 25 Feb 2027In the cached observation: 1 connection",
     ]);
+    expect(results).toHaveTextContent("Dates without an amount have no cached observation recent enough to show one.");
+    expect(results).not.toHaveTextContent("640");
     expect(screen.queryByRole("link")).not.toBeInTheDocument(); // no seller link
   });
 
   it("hidden amounts (the project's default policy): dates and stops, no amount", async () => {
     await searchWith("flights.amounts_hidden");
-    const results = await screen.findByRole("region", { name: "Cached estimates" });
+    const results = await screen.findByRole("region", { name: "Cached observations" });
     expect(results).not.toHaveTextContent(/CHF/);
     expect(within(results).getByRole("note")).toHaveTextContent(/^Amounts are not shown in the app yet\./);
   });
 
   it("no results: says no cached figures were found, never 'no flights'", async () => {
     await searchWith("flights.empty");
-    const results = await screen.findByRole("region", { name: "Cached estimates" });
+    const results = await screen.findByRole("region", { name: "Cached observations" });
     expect(results).toHaveTextContent(/No suitable cached/i);
     expect(results).not.toHaveTextContent(/no flights/i);
   });

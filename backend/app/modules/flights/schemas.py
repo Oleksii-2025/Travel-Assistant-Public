@@ -1,26 +1,37 @@
-"""Request and response DTOs of ``GET /v2/prices/month-matrix``. **Request** —
-``MonthMatrixQuery``: only parameters documented for this method. Every required value is
-given explicitly; nothing is filled in by default. ``market`` is not part of the query: one
-client is built for exactly one market (``client.py``). **Response** —
-``parse_month_matrix`` turns the decoded JSON into ``MonthMatrixRecord`` values, field by
-field, without guessing: Fields are kept as Travelpayouts sent them, typed. It is a cached
-figure, never called a ticket price, a guaranteed or a final amount. ``actual`` is kept but
-says nothing about freshness. ``trip_class`` is kept as a number and is not mapped to a
-cabin. ``found_at`` is the instant written in the answer, as an aware UTC ``datetime``.
-Absent or ``null`` optional fields are ``None``. A record has no currency of its own: the
-currency is the top-level field of the answer, which must match the requested one (else the
-whole answer is refused). Unknown extra fields (``distance``, ``duration``,
-``show_to_affiliates``, ...) are ignored. A record that cannot be read (no valid
-``depart_date`` or ``value``, or a field of the wrong type) is left out and counted in
-``rejected_records``; so is a record whose ``value`` is outside ``0 < value <= MAX_VALUE``
-(project rule: one record, strictly above 0 and at most 10 000 CHF, both checked as
-``Decimal``); an answer whose top level is wrong is refused as a whole
-(``MonthMatrixFormatError``). Three outcomes: an empty ``data`` list is a normal answer
-without records; some readable records give a partial answer (``received_records`` entries
-were sent, ``rejected_records`` of them left out); ``data`` with entries none of which can
-be read is refused as a whole (``all_records_rejected``), never returned as an empty answer
-that could pass for "no data". ``data`` missing or not a list is a top-level error. Messages
-and reasons are fixed codes: they never contain values from the answer.
+"""Request and response DTOs of ``GET /v2/prices/month-matrix``.
+
+**Request** — ``MonthMatrixQuery``: only parameters documented for this method. Every
+required value is given explicitly; nothing is filled in by default. ``market`` is not part
+of the query: one client is built for exactly one market (``client.py``).
+
+**Response** — ``parse_month_matrix`` turns the decoded JSON into ``MonthMatrixRecord``
+values, field by field, without guessing:
+
+* Fields are kept as Travelpayouts sent them, typed. ``value`` is the number in the answer,
+  for one adult and the whole route, one way or return as ``one_way`` asks. It is a cached
+  figure, never called a ticket price, a guaranteed or a final amount. ``actual`` is kept
+  but says nothing about freshness. ``trip_class`` is kept as a number and is not mapped to
+  a cabin. ``gate`` is kept as sent.
+* ``found_at`` is the instant written in the answer, as an aware UTC ``datetime``. A value
+  of exactly ``T00:00:00Z`` is kept as such (``found_at_is_midnight_utc``); it is neither
+  shifted nor treated as a confirmed time of finding.
+* Absent or ``null`` optional fields are ``None``. ``return_date`` is ``None`` also for the
+  empty string, as one-way answers may carry it.
+* A record has no currency of its own: the currency is the top-level field of the answer,
+  which must match the requested one (else the whole answer is refused).
+* Unknown extra fields (``distance``, ``duration``, ``show_to_affiliates``, ...) are ignored.
+* A record that cannot be read (no valid ``depart_date`` or ``value``, or a field of the
+  wrong type) is left out and counted in ``rejected_records``; so is a record whose
+  ``value`` is outside ``0 < value <= MAX_VALUE`` (project rule: one record,
+  strictly above 0 and at most 10 000 CHF, both checked as ``Decimal``); an answer whose
+  top level is wrong is refused as a whole (``MonthMatrixFormatError``).
+* Three outcomes: an empty ``data`` list is a normal answer without records;
+  some readable records give a partial answer (``received_records`` entries were sent,
+  ``rejected_records`` of them left out); ``data`` with entries none of which can be read
+  is refused as a whole (``all_records_rejected``), never returned as an empty answer that
+  could pass for "no data". ``data`` missing or not a list is a top-level error.
+
+Messages and reasons are fixed codes: they never contain values from the answer.
 """
 
 from __future__ import annotations
@@ -134,6 +145,8 @@ class MonthMatrixRecord:
     """One entry of ``data`` as sent (see the module notes for what is not assumed)."""
 
     depart_date: date
+    # The number in the answer: one adult, economy, whole route per one_way; not a
+    # guaranteed or final amount.
     value: Decimal
     origin: str | None
     destination: str | None
@@ -142,10 +155,11 @@ class MonthMatrixRecord:
     actual: bool | None  # kept as sent; NOT a freshness flag
     trip_class: int | None  # kept as sent; not mapped to a cabin
     number_of_changes: int | None
-    gate: str | None
+    gate: str | None  # kept as sent ("" stays "")
 
     @property
     def found_at_is_midnight_utc(self) -> bool:
+        """``found_at`` is exactly 00:00:00 UTC (never taken as a time of a search)."""
         return self.found_at is not None and self.found_at.time() == time(0, 0)
 
 
@@ -161,6 +175,9 @@ class MonthMatrixAnswer:
 
 @dataclass(frozen=True, slots=True)
 class MonthMatrixResult:
+    """One answer, with the request context it belongs to (built by the client; defined
+    here, without HTTP, so normalization can use it)."""
+
     query: MonthMatrixQuery
     market: str
     answer: MonthMatrixAnswer
@@ -265,7 +282,10 @@ def _instant(value: object) -> datetime | None:
         raise _BadRecord from None
     if parsed.tzinfo is None:  # a time without a zone cannot be placed: never guessed
         raise _BadRecord
-    return parsed.astimezone(UTC)
+    try:
+        return parsed.astimezone(UTC)
+    except OverflowError:  # e.g. 9999-12-31T23:59:59-01:00: no UTC instant exists
+        raise _BadRecord from None
 
 
 def _optional[T](item: dict[str, Any], key: str, kind: type[T]) -> T | None:

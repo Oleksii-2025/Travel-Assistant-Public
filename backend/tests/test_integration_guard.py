@@ -117,7 +117,10 @@ LOCAL = "postgresql://ta_budget_test@127.0.0.1:5432"
 
 
 def test_only_the_exact_allowed_test_database() -> None:
-    assert dict(ALLOWED_TEST_DATABASES) == {"travel_assistant_budget_test": "ta_budget_test"}
+    assert dict(ALLOWED_TEST_DATABASES) == {
+        "travel_assistant_budget_test": "ta_budget_test",
+        "travel_assistant_links_tmp": "ta_links_tmp",
+    }
     with pytest.raises(TypeError):  # read-only: no test can add a database at run time
         ALLOWED_TEST_DATABASES["other_test"] = "x"  # type: ignore[index]
     assert check_configuration(f"{LOCAL}/{DB}", DB, None)
@@ -134,6 +137,9 @@ def test_only_the_exact_allowed_test_database() -> None:
         "other_test",
         "travel_assistant_budget_test2",
         "travel_assistant_budget_test_test",
+        "travel_assistant_links_tmp2",
+        "travel_assistant_links",
+        "Travel_Assistant_Links_Tmp",
         "Travel_Assistant_Test",
         "postgres",
         "template1",

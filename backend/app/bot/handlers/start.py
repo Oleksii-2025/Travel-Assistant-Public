@@ -10,7 +10,7 @@ from telegram.ext import ContextTypes
 
 from app.bot import keyboards
 from app.bot.handlers.common import register_user, reply
-from app.bot.handlers.menu import main_menu_markup
+from app.bot.handlers.menu import main_menu_markup, miniapp_button_shown
 from app.bot.services import get_services
 
 
@@ -20,14 +20,16 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     if registered is None or message is None:
         return
     profile, created = registered
-    t = get_services(context).translator
+    services = get_services(context)
+    t = services.translator
     lang = profile.language
 
     if created:
+        intro = "welcome.intro_app" if miniapp_button_shown(services) else "welcome.intro"
         text = "\n\n".join(
             [
                 t.t("welcome.greeting", lang),
-                t.t("welcome.intro", lang),
+                t.t(intro, lang),
                 t.t("welcome.choose_language", lang),
             ]
         )
@@ -35,4 +37,4 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         return
 
     text = "\n\n".join([t.t("welcome.greeting", lang), t.t("menu.title", lang)])
-    await reply(message, text, main_menu_markup(get_services(context), lang))
+    await reply(message, text, main_menu_markup(services, lang))

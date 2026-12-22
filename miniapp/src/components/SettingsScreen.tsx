@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { ApiClient } from "../api/client";
-import { ApiError, type ApiErrorKind } from "../api/errors";
+import { ApiError, SESSION_ERRORS, type ApiErrorKind } from "../api/errors";
 import type { Me, MeUpdate, Place } from "../api/types";
 import { useI18n } from "../i18n/i18n";
 import { LANGUAGE_NAMES, LANGUAGES, type Language, type MessageKey } from "../i18n/messages";
@@ -30,8 +30,6 @@ type Save =
   | { status: "saving" }
   | { status: "saved" }
   | { status: "error"; message: MessageKey };
-
-const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "not_registered"]);
 
 function errorKind(error: unknown): ApiErrorKind {
   return error instanceof ApiError ? error.kind : "server";

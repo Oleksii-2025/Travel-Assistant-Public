@@ -6,6 +6,7 @@
 *
 !backend/pyproject.toml
 !backend/README.md
+!backend/constraints.txt
 !backend/alembic.ini
 !backend/app/
 !backend/migrations/

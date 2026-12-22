@@ -3,7 +3,7 @@ import { useI18n } from "../i18n/i18n";
 import type { MessageKey } from "../i18n/messages";
 import { PlaneIcon } from "./Icons";
 
-export type StatusKind = "loading" | "outside" | ApiErrorKind;
+export type StatusKind = "loading" | ApiErrorKind;
 
 interface Texts {
   title: MessageKey;
@@ -14,7 +14,7 @@ interface Texts {
 /** What the user sees for each state; the backend's reasons are never shown. */
 export function statusTexts(kind: Exclude<StatusKind, "loading">): Texts {
   switch (kind) {
-    case "outside":
+    case "guest_disabled":
       return { title: "status.outside.title", body: "status.outside.body", retry: false };
     case "not_registered":
       return {

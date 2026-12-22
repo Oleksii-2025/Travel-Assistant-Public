@@ -1,12 +1,18 @@
-"""Bounded in-memory TTL + LRU cache with one shared load per key and event loop. Its
-semantics (lifetime, size, single flight, cancellation, threads, eager task factories) are
-described in ``app.modules.trains.cache``; in short: an entry is valid while its age is
-strictly below ``ttl`` (``clock``, monotonic by default; a clock that went back counts as
-expired) and is then never served again; a full cache drops expired entries first, then the
-least recently used ones; only values accepted by ``cacheable`` are stored; exceptions never
-are; identical concurrent callers on one event loop share one load (``asyncio.shield``: a
-cancelled caller does not cancel it for the others). Keys are compared, never logged;
-``repr`` shows only sizes.
+"""Bounded in-memory TTL + LRU cache with one shared load per key and event loop.
+
+Shared, so that the train search and the flight estimates use ONE cache mechanism. ``peek`` and
+``put`` serve the partner-link batches. Its semantics (lifetime, size, single flight,
+cancellation, threads, eager task
+factories) are described in ``app.modules.trains.cache``; in short:
+
+* an entry is valid while its age is strictly below ``ttl`` (``clock``, monotonic by
+  default; a clock that went back counts as expired) and is then never served again;
+* a full cache drops expired entries first, then the least recently used ones;
+* only values accepted by ``cacheable`` are stored; exceptions never are;
+* identical concurrent callers on one event loop share one load (``asyncio.shield``: a
+  cancelled caller does not cancel it for the others).
+
+Keys are compared, never logged; ``repr`` shows only sizes.
 """
 
 from __future__ import annotations
@@ -61,6 +67,20 @@ class TtlCache[K: Hashable, V]:
         """Forget every stored entry (loads in progress finish and may store again)."""
         with self._lock:
             self._entries.clear()
+
+    def peek(self, key: K) -> V | None:
+        """The valid stored value for ``key`` (marked as recently used), else ``None``.
+
+        No load is started; an expired entry is dropped. Callers that store ``None`` as a
+        value cannot tell it from a miss (partner links never store ``None``).
+        """
+        with self._lock:
+            entry = self._valid(key)
+            return None if entry is None else entry.value
+
+    def put(self, key: K, value: V) -> None:
+        """Store ``value`` under ``key`` now (same TTL and size rules as a finished load)."""
+        self._store(key, value)
 
     async def get_or_load(
         self,

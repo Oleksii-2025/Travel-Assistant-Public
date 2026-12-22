@@ -1,25 +1,33 @@
-"""``GET /api/v1/trains/stations`` and ``GET /api/v1/trains/connections``. ``ru`` searches
-in ``en``). **One way to OJP.** Every search goes through ``TrainsService``
-(``app.state.trains``, built once by ``TrainsService.from_settings``): its input checks,
-Europe/Zurich time rules, short in-memory cache and the shared PostgreSQL request budget.
-Without trains settings or a database the endpoints answer 503 ``service_unavailable``.
-**Off by default.** While ``TRAINS_ENABLED`` is off, every endpoint here answers 503
-``service_unavailable`` with ``retryable: false`` once the session is checked, before its
-parameters are read (``_require_enabled``, a dependency of the whole router). **Only
-timetables.** Answers carry what OJP 2.0 returned — stations, connections, legs, times,
-platforms and status flags as received (absent data stays ``null``). No price, fare, seat or
-booking field exists. ``source`` names the data source the interface has to credit. **SBB
-timetable link.** Each connection has ``sbb_url``: a signed ``/out`` link to the SBB online
-timetable for the chosen station names and the timetabled departure (``trains/sbb.py``), or
-``null`` when it cannot be built (for example without ``OUTBOUND_SIGNING_KEY`` or
-``MINIAPP_URL``) or the connection is ``cancelled`` or ``infeasible``. It opens the SBB
-website; it is not a booking, and the search answer is the same with or without it. Invalid
-parameters: 422 ``validation_error`` (field names only) or 422 with the service's fixed
-reason (``invalid_station``, ``same_station``, ``nonexistent_local_time`` with
-``suggested_local_time``, ...). Provider and budget failures: see ``_PROVIDER_ERRORS``.
-Nothing the user entered is echoed or logged here; the provider adapter logs only fixed
-reasons, and the access log hides the query string. Every answer of these endpoints has
-``Cache-Control: no-store``.
+"""``GET /api/v1/trains/stations`` and ``GET /api/v1/trains/connections``.
+
+* **Private.** Both are under ``/api/v1`` and not in ``PUBLIC_API_V1_ROUTES``, so
+  ``SessionAuthMiddleware`` requires a valid session and applies the per-user limit of the
+  private API before routing; the endpoints take the user through ``Caller`` and
+  search in the user's language (``users.language``; ``ru`` searches in ``en``).
+* **One way to OJP.** Every search goes through ``TrainsService`` (``app.state.trains``,
+  built once by ``TrainsService.from_settings``): its input checks, Europe/Zurich time
+  rules, short in-memory cache and the shared PostgreSQL request budget. Without trains
+  settings or a database the endpoints answer 503 ``service_unavailable``.
+* **Off by default.** While ``TRAINS_ENABLED`` is off, every endpoint here answers 503
+  ``service_unavailable`` with ``retryable: false`` once the session is checked, before
+  its parameters are read (``_require_enabled``, a dependency of the whole router).
+* **Only timetables.** Answers carry what OJP 2.0 returned — stations, connections, legs,
+  times, platforms and status flags as received (absent data stays ``null``). No price,
+  fare, seat or booking field exists. ``source`` names the data source the interface has
+  to credit.
+* **SBB timetable link.** Each connection has ``sbb_url``: a signed ``/out``
+  link to the SBB online timetable for the chosen station names and the timetabled
+  departure (``trains/sbb.py``), or ``null`` when it cannot be built (for example without
+  ``OUTBOUND_SIGNING_KEY`` or ``MINIAPP_URL``) or the connection is ``cancelled`` or
+  ``infeasible``. It opens the SBB website; it is not a
+  booking, and the search answer is the same with or without it.
+* **Errors** use the uniform format. Invalid parameters: 422 ``validation_error``
+  (field names only) or 422 with the service's fixed reason (``invalid_station``,
+  ``same_station``, ``nonexistent_local_time`` with ``suggested_local_time``, ...).
+  Provider and budget failures: see ``_PROVIDER_ERRORS``. Nothing the user entered is
+  echoed or logged here; the provider adapter logs only fixed reasons, and the access log
+  hides the query string.
+* Every answer of these endpoints has ``Cache-Control: no-store``.
 """
 
 from __future__ import annotations
@@ -43,7 +51,7 @@ from app.core.errors import (
     ProviderUnavailable,
     error_body,
 )
-from app.modules.auth.dependencies import SessionUser
+from app.modules.auth.dependencies import Caller
 from app.modules.outbound.links import OutboundLinkBuilder
 from app.modules.trains.models import (
     Leg,
@@ -79,9 +87,21 @@ def _require_enabled(request: Request) -> None:
         raise ApiError(503, "service_unavailable", retryable=False, headers=NO_STORE)
 
 
+def trains_available(state: object) -> bool:
+    """Whether the endpoints of this router would accept a search of an app's ``state``:
+    the switch is on and the service was built. A bool only, never why not;
+    ``GET /api/v1/me`` reports it, so the Mini App offers no search that can only fail."""
+    settings = getattr(state, "settings", None)
+    enabled = getattr(settings, "trains_enabled", False) is True
+    return enabled and getattr(state, "trains", None) is not None
+
+
 router = APIRouter(prefix="/trains", tags=["trains"], dependencies=[Depends(_require_enabled)])
 
-# Provider and budget failures → (HTTP status, code, retryable).
+# Provider and budget failures → (HTTP status, code, retryable). ``retryable`` tells the
+# client whether asking again later can help: a full budget or OJP's 429 can (the adapter
+# does not retry them at once), with ``Retry-After`` when a wait is known; an auth
+# error or an unusable answer cannot.
 _PROVIDER_ERRORS: Final[tuple[tuple[type[ProviderError], int, str, bool], ...]] = (
     (ProviderTimeout, 504, "provider_timeout", True),
     (ProviderRateLimited, 503, "provider_busy", True),  # shared budget full, or OJP 429
@@ -233,7 +253,7 @@ class ConnectionsResponse(BaseModel):
 @router.get("/stations", response_model=StationsResponse, responses=_ERRORS_DOC)
 async def search_stations(
     request: Request,
-    user: SessionUser,
+    user: Caller,
     q: Annotated[str, Query(min_length=1, max_length=MAX_QUERY)],
     limit: Annotated[int, Query(ge=1, le=MAX_RESULTS)] = DEFAULT_STATIONS,
 ) -> JSONResponse:
@@ -252,7 +272,7 @@ async def search_stations(
 @router.get("/connections", response_model=ConnectionsResponse, responses=_ERRORS_DOC)
 async def search_connections(
     request: Request,
-    user: SessionUser,
+    user: Caller,
     origin: Annotated[str, Query(alias="from", min_length=1, max_length=MAX_REF)],
     origin_name: Annotated[str, Query(alias="from_name", min_length=1, max_length=MAX_REF)],
     destination: Annotated[str, Query(alias="to", min_length=1, max_length=MAX_REF)],
@@ -301,8 +321,8 @@ async def search_connections(
 
 def _service(request: Request) -> TrainsService:
     trains: TrainsService | None = getattr(request.app.state, "trains", None)
-    if trains is None:
-        raise ApiError(503, "service_unavailable", retryable=True, headers=NO_STORE)
+    if trains is None:  # not configured: waiting does not help (as for flights)
+        raise ApiError(503, "service_unavailable", retryable=False, headers=NO_STORE)
     return trains
 
 

@@ -13,29 +13,54 @@ const TRIP_LABELS: Record<TripType, MessageKey> = {
 interface TripTypeToggleProps {
   value: TripType;
   onChange: (tripType: TripType) => void;
+  /** Round trip cannot be searched in the app right now: its option stays in
+   * view but is disabled, marked as unavailable and described by `unavailableNoteId` (the
+   * id of the explanation shown next to the switch). One way is never affected. */
+  roundTripUnavailable?: boolean;
+  unavailableNoteId?: string;
 }
 
 /** One way / round trip; arrows, Home and End with a roving tabindex. */
-export function TripTypeToggle({ value, onChange }: TripTypeToggleProps) {
+export function TripTypeToggle({
+  value,
+  onChange,
+  roundTripUnavailable = false,
+  unavailableNoteId,
+}: TripTypeToggleProps) {
   const { t } = useI18n();
-  const keys = useRadioKeys(TRIP_TYPES, onChange);
+  const isUnavailable = (option: TripType) => roundTripUnavailable && option === "round_trip";
+  // The keyboard moves between the options that can be chosen only.
+  const enabled = TRIP_TYPES.filter((option) => !isUnavailable(option));
+  const keys = useRadioKeys(enabled, onChange);
+  // The one option in the tab order: the chosen one, or the first that can be chosen.
+  const focusable = enabled.includes(value) ? value : enabled[0];
   return (
     <div className="segmented segmented--two" role="radiogroup" aria-label={t("trip.label")}>
-      {TRIP_TYPES.map((option) => (
-        <button
-          key={option}
-          ref={keys.register(option)}
-          type="button"
-          role="radio"
-          aria-checked={value === option}
-          tabIndex={value === option ? 0 : -1}
-          className={value === option ? "segmented__item segmented__item--active" : "segmented__item"}
-          onClick={() => onChange(option)}
-          onKeyDown={(event) => keys.onKeyDown(event, option)}
-        >
-          {t(TRIP_LABELS[option])}
-        </button>
-      ))}
+      {TRIP_TYPES.map((option) => {
+        const unavailable = isUnavailable(option);
+        const classes = ["segmented__item"];
+        if (value === option) classes.push("segmented__item--active");
+        if (unavailable) classes.push("segmented__item--unavailable");
+        return (
+          <button
+            key={option}
+            ref={keys.register(option)}
+            type="button"
+            role="radio"
+            aria-checked={value === option}
+            disabled={unavailable}
+            aria-describedby={unavailable ? unavailableNoteId : undefined}
+            tabIndex={option === focusable ? 0 : -1}
+            className={classes.join(" ")}
+            onClick={() => {
+              if (!unavailable) onChange(option);
+            }}
+            onKeyDown={(event) => keys.onKeyDown(event, option)}
+          >
+            {t(TRIP_LABELS[option])}
+          </button>
+        );
+      })}
     </div>
   );
 }

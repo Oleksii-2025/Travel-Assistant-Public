@@ -1,44 +1,62 @@
-"""Flights service: the ONE entry point to Travelpayouts. **One factory.**
-``FlightsService.from_settings`` is the only place in the application where a
-``TravelpayoutsClient`` is created (``tests/test_flights_architecture.py``). It takes
-everything from the given ``Settings``; it never reads ``.env`` or the environment itself,
-sends no request and retries nothing. **Shared budget.** The client is built with the
-PostgreSQL request budget (``PostgresTravelpayoutsBudget``: 240 requests in any 60 s for
-every process, a shared pause after a 429). Without a database there is no service (flights
-unavailable): no client can send outside the budget. Tests pass their own ``budget``.
-**Single flight.** Identical concurrent ``month-matrix`` requests of one process (same
-query, same event loop) share ONE provider request: the first caller starts it, the others
-wait for the same result or the same error. The entry is removed as soon as the request
-ends, so nothing is kept afterwards (this is not a cache); a later identical request asks
-again (and takes a budget slot again). Requests for different days of the same month have
-the same query and are shared too: the normalization of each caller is its own. Not a
-replacement for the shared budget. The key is the market and the whole ``MonthMatrixQuery``
-(route, month, currency, one way, limit): exactly what is sent, so different routes or
-months never share an answer. Passengers and the cabin are not part of the request (the
-answer is for one adult, economy; business and round trips are answered without any
-request), so they are not part of the key. The raw answer is stored; normalization (with the
-caller's ``today``) and the amounts policy run on every call. Errors are never stored. A
-cache hit takes no budget slot and sends nothing. No table and no migration: each process
-has its own cache (the API runs one process; the bot does not use flights); the shared
-budget in PostgreSQL still bounds requests across processes. The figures stay cached
-observations of Travelpayouts (``cached_estimate``): being kept here for up to 10 more
-minutes adds to their unknown age and never makes them current. **Required settings.**
-``Feature.FLIGHTS`` (``TRAVELPAYOUTS_API_TOKEN``, unchanged) and ``TRAVELPAYOUTS_MARKET``:
-exactly one market, no default, no automatic choice, no fallback. The value is passed to the
-client unchanged and must be in ``ACCEPTED_MARKETS``, which holds only the project's market
-``ch`` (``markets.py``); any other value means no service. Missing or invalid settings →
-``None`` (flights unavailable) and one warning that names variables, never values. The token
-never reaches a log, an error or ``repr``. Used by ``POST /api/v1/flights/estimates``
-(``router.py``) through ``estimate`` only; ``create_app`` builds the service only while
-``FLIGHTS_ENABLED`` is on (off by default) and closes it on shutdown. The Mini App uses it
-through that endpoint (behind ``VITE_FLIGHTS_ENABLED``); the bot does not. An estimate is a
-cached figure (``cached_estimate``), not a live price. **Amounts policy.**
-``FLIGHT_AMOUNTS_POLICY``, independent of ``FLIGHTS_ENABLED``, is applied here, in
-``estimate``, after the normalization and before the result leaves the service: unless it is
-exactly ``t1t2-v1``, every ``amount`` (``selected`` and ``other_dates``) is ``None``, so no
-consumer of the service — the router or a future one — can get an amount. Dates, changes,
-counts and the reason of an unsupported mode are kept. The default and the meaning of any
-other value is ``hidden``; a service built without a policy hides the amounts too.
+"""Flights service: the ONE entry point to Travelpayouts.
+
+* **One factory.** ``FlightsService.from_settings`` is the only place in the application
+  where a ``TravelpayoutsClient`` is created (``tests/test_flights_architecture.py``). It
+  takes everything from the given ``Settings``; it never reads ``.env`` or the environment
+  itself, sends no request and retries nothing.
+* **Shared budget.** The client is built with the PostgreSQL request budget
+  (``PostgresTravelpayoutsBudget``: 240 requests in any 60 s for every process, a shared
+  pause after a 429). Without a database there is no service (flights unavailable): no
+  client can send outside the budget. Tests pass their own ``budget``.
+* **Single flight.** Identical concurrent ``month-matrix`` requests of one
+  process (same query, same event loop) share ONE provider request: the first caller
+  starts it, the others wait for the same result or the same error. The entry is removed
+  as soon as the request ends, so nothing is kept afterwards (this is not a cache); a
+  later identical request asks again (and takes a budget slot again). Requests for
+  different days of the same month have the same query and are shared too: the
+  normalization of each caller is its own. Not a replacement for the shared budget.
+* **Estimates cache (in memory).** A successful ``month-matrix`` answer is
+  kept for ``ESTIMATES_TTL`` (10 min) in the memory of this process, at most
+  ``ESTIMATES_MAX`` (500) answers, in the shared ``app.core.ttl_cache.TtlCache`` (the
+  mechanism of the train search; expired first, then least recently used). The key is the
+  market and the whole ``MonthMatrixQuery`` (route, month, currency, one way, limit):
+  exactly what is sent, so different routes or months never share an answer. Passengers
+  and the cabin are not part of the request (the answer is for one adult, economy;
+  business and round trips are answered without any request), so they are not part of
+  the key. The raw answer is stored; normalization (with the caller's ``today``) and the
+  amounts policy run on every call. Errors are never stored. A cache hit takes no budget
+  slot and sends nothing. No table and no migration: each process has its own cache (the
+  API runs one process; the bot does not use flights); the shared budget in PostgreSQL
+  still bounds requests across processes. The figures stay cached observations of
+  Travelpayouts (``cached_estimate``): being kept here for up to 10 more minutes adds to
+  their unknown age and never makes them current.
+* **Required settings.** ``Feature.FLIGHTS`` (``TRAVELPAYOUTS_API_TOKEN``, unchanged) and
+  ``TRAVELPAYOUTS_MARKET``: exactly one market, no default, no automatic choice, no
+  fallback. The value is passed to the client unchanged and must be in
+  ``ACCEPTED_MARKETS``, which holds only the project's market ``ch``
+  (``markets.py``); any other value means no service.
+* Missing or invalid settings → ``None`` (flights unavailable) and one warning that names
+  variables, never values. The token never reaches a log, an error or ``repr``.
+* Used by ``POST /api/v1/flights/estimates`` (``router.py``) through
+  ``estimate`` only; ``create_app`` builds the service only while ``FLIGHTS_ENABLED`` is on
+  (off by default) and closes it on shutdown. The Mini App uses it through that endpoint
+  (behind ``VITE_FLIGHTS_ENABLED``); the bot does not. An estimate is a cached figure
+  (``cached_estimate``), not a live price.
+* **Amounts policy.** ``FLIGHT_AMOUNTS_POLICY``, independent of
+  ``FLIGHTS_ENABLED``, is applied here, in ``estimate``, after the normalization and before
+  the result leaves the service: unless it is exactly ``t1t2-v1``, every ``amount``
+  (``selected`` and ``other_dates``) is ``None``, so no consumer of the service — the
+  router or a future one — can get an amount. Dates, changes, counts and the reason of
+  an unsupported mode are kept. The default and the meaning of any other value is
+  ``hidden``; a service built without a policy hides the amounts too.
+* **T1/T2.** ``t1t2-v1`` never keeps an amount as such: each day is
+  classified by its ``found_at`` against ``now``, the backend's time given by the caller
+  (``freshness.classify_freshness``). Only ``t1`` (age ≤ 24 h) and ``t2`` (≤ 72 h) keep
+  the amount, with their class and ``found_at``; ``expired``, ``future`` and ``unknown``
+  (no ``found_at``, no ``now``) lose the amount and ``found_at``. ``actual`` is never
+  used. The classification runs on every call, also for an answer reused from the
+  cache, so the cache never makes an observation younger. ``hidden`` drops every
+  amount, class and ``found_at``.
 """
 
 from __future__ import annotations
@@ -48,7 +66,7 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from typing import Final, Self
 
 import httpx
@@ -65,6 +83,7 @@ from app.core.ttl_cache import TtlCache
 from app.db.session import Database
 from app.modules.flights.budget import FlightsRequestBudget, PostgresTravelpayoutsBudget
 from app.modules.flights.client import MonthMatrixResult, TravelpayoutsClient
+from app.modules.flights.freshness import classify_freshness
 from app.modules.flights.markets import ACCEPTED_MARKETS, is_accepted_market
 from app.modules.flights.normalize import (
     Cabin,
@@ -219,21 +238,28 @@ class FlightsService:
         cabin: Cabin,
         one_way: bool,
         today: date,
+        now: datetime | None = None,
     ) -> FlightEstimate:
-        """The cached estimate for ``selected_date`` (``normalize.py``). An unsupported mode
-        (business, round trip) is answered without any request. Otherwise exactly one
-        ``month-matrix`` request for the month of ``selected_date`` (one way, CHF, up to 31
-        days; no ``trip_duration``, no neighbouring month, no retry; identical requests in
-        progress share it; a successful answer is reused for ``ESTIMATES_TTL``), then the
-        pure normalization. ``today`` is the caller's reference day in Europe/Zurich: other
-        days outside ``[today, today + 365 days]`` are left out. Invalid route codes or date
-        raise ``MonthMatrixQueryError`` before any request; provider errors propagate
-        unchanged."""
+        """The cached estimate for ``selected_date`` (``normalize.py``).
+
+        An unsupported mode (business, round trip) is answered without any request.
+        Otherwise exactly one ``month-matrix`` request for the month of ``selected_date``
+        (one way, CHF, up to 31 days; no ``trip_duration``, no neighbouring month, no
+        retry; identical requests in progress share it; a successful answer is
+        reused for ``ESTIMATES_TTL``), then the pure
+        normalization. ``today`` is the caller's reference day in
+        Europe/Zurich: other days outside ``[today, today + 365 days]`` are left out.
+        Invalid route codes or date raise ``MonthMatrixQueryError`` before any request;
+        provider errors propagate unchanged. The amounts policy is applied last, on every
+        path (``apply_amounts_policy``), with ``now``: the backend's current time (aware),
+        against which ``t1t2-v1`` classifies each ``found_at``; without it no amount is
+        kept.
+        """
         if type(selected_date) is not date:
             raise TypeError("selected_date must be a date")
         reason = unsupported_reason(cabin, one_way)
         if reason is not None:
-            return self._with_policy(unsupported_estimate(selected_date, reason))
+            return self._with_policy(unsupported_estimate(selected_date, reason), now)
         query = MonthMatrixQuery(
             origin=origin,
             destination=destination,
@@ -244,21 +270,45 @@ class FlightsService:
         )
         result = await self._month_matrix_cached(query)
         estimate = normalize_month_matrix(result, selected_date, cabin, one_way, today=today)
-        return self._with_policy(estimate)
+        return self._with_policy(estimate, now)
 
-    def _with_policy(self, estimate: FlightEstimate) -> FlightEstimate:
-        return apply_amounts_policy(estimate, shown=self.amounts_shown)
+    def _with_policy(self, estimate: FlightEstimate, now: datetime | None) -> FlightEstimate:
+        return apply_amounts_policy(estimate, shown=self.amounts_shown, now=now)
 
 
-def apply_amounts_policy(estimate: FlightEstimate, *, shown: bool) -> FlightEstimate:
+def apply_amounts_policy(
+    estimate: FlightEstimate, *, shown: bool, now: datetime | None = None
+) -> FlightEstimate:
+    """A copy of ``estimate`` with the amounts the policy allows.
+
+    ``shown`` not exactly ``True`` (``hidden``): every ``amount``, ``found_at`` and
+    ``freshness`` is ``None``. ``shown is True`` (``t1t2-v1``): each day keeps its amount
+    only if ``classify_freshness(found_at, now)`` is ``t1`` or ``t2`` (then with that
+    class); any other day is hidden the same way. Dates, changes and the reason of an
+    unsupported mode are kept."""
     if shown is True:
-        return estimate
+        keep = _classified
+    else:
+        keep = _hidden_at
     return replace(
         estimate,
-        selected=_hidden(estimate.selected) if estimate.selected is not None else None,
-        other_dates=tuple(_hidden(day) for day in estimate.other_dates),
+        selected=keep(estimate.selected, now) if estimate.selected is not None else None,
+        other_dates=tuple(keep(day, now) for day in estimate.other_dates),
     )
 
 
 def _hidden(day: DayEstimate) -> DayEstimate:
-    return replace(day, amount=None)
+    return replace(day, amount=None, found_at=None, freshness=None)
+
+
+def _hidden_at(day: DayEstimate, _now: datetime | None) -> DayEstimate:
+    return _hidden(day)
+
+
+def _classified(day: DayEstimate, now: datetime | None) -> DayEstimate:
+    if day.amount is None:
+        return _hidden(day)
+    freshness = classify_freshness(day.found_at, now)
+    if freshness == "t1" or freshness == "t2":
+        return replace(day, freshness=freshness)
+    return _hidden(day)

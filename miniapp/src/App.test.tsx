@@ -128,8 +128,8 @@ async function chooseSwiss(user: User, label: "From" | "To", airport: RegExp) {
 describe("App", () => {
   it.each([
     {
-      screenName: "outside Telegram",
-      start: () => renderApp(backend(catalog), { inTelegram: false }),
+      screenName: "website without guest access",
+      start: () => renderApp(() => apiError(403, "guest_access_disabled"), { inTelegram: false }),
       en: "Open in Telegram",
       ru: "Откройте в Telegram",
     },
@@ -157,13 +157,6 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "RU" })).toHaveAttribute("aria-pressed", "true");
     expect(calls).toHaveLength(before);
     expect(calls.filter((c) => c.url.startsWith("/api/v1/me"))).toHaveLength(0);
-  });
-
-  it("outside Telegram asks to open the app in Telegram and calls nothing", async () => {
-    const { calls } = renderApp(backend(catalog), { inTelegram: false });
-
-    expect(await screen.findByRole("heading", { name: "Open in Telegram" })).toBeInTheDocument();
-    expect(calls).toHaveLength(0);
   });
 
   it("an unregistered user is asked to start the bot", async () => {

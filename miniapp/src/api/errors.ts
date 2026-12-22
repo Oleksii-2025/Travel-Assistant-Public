@@ -10,11 +10,19 @@ export type ApiErrorKind =
   | "bad_request" // 400: the app sent a malformed request
   | "unauthorized" // 401: initData invalid or expired, or no valid session after a retry
   | "not_registered" // 403 user_not_registered: start the bot with /start first
+  | "guest_disabled" // 403 guest_access_disabled: the site is not open without Telegram
   | "validation" // 422: invalid parameters
   | "rate_limited" // 429 rate_limited: too many requests, wait `retryAfter` seconds
   | "unavailable" // 503, or 502/504 from a failed or slow upstream source (timetable)
   | "network" // no response (offline, DNS, connection reset)
   | "server"; // 5xx, other statuses, or a response of an unexpected shape
+
+/** Errors that end the session: the app shows them full screen, whatever was open. */
+export const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set([
+  "unauthorized",
+  "not_registered",
+  "guest_disabled",
+]);
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -73,7 +81,8 @@ export function kindForStatus(status: number, code: string | null): ApiErrorKind
     case 401:
       return "unauthorized";
     case 403:
-      return code === "user_not_registered" ? "not_registered" : "server";
+      if (code === "user_not_registered") return "not_registered";
+      return code === "guest_access_disabled" ? "guest_disabled" : "server";
     case 422:
       return "validation";
     case 429: // rate_limited, with Retry-After

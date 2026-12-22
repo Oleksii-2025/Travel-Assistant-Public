@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import type { ApiClient } from "./api/client";
-import { ApiError, isAbortError, type ApiErrorKind } from "./api/errors";
+import { ApiError, SESSION_ERRORS, isAbortError, type ApiErrorKind } from "./api/errors";
 import type { Me } from "./api/types";
 import { FlightSearchScreen, type SwissList } from "./components/FlightSearchScreen";
 import { BrandMark, SettingsIcon } from "./components/Icons";
@@ -14,6 +14,12 @@ import { TrainSearchScreen, type TrainResults } from "./components/TrainSearchSc
 import { todayInZurich } from "./features/flights/dates";
 import { NO_FLIGHT_RESULTS, type FlightResults } from "./features/flights/estimates";
 import { FLIGHTS_ENABLED } from "./features/flights/flag";
+import {
+  FLIGHT_OBSERVATIONS_ENABLED,
+  NO_OBSERVATIONS,
+  type ObservationResults,
+} from "./features/flights/observations";
+import { NO_PARTNER_LINK, PARTNER_LINKS_ENABLED, type PartnerLinkState } from "./features/flights/partnerLink";
 import { homeSwissAirport } from "./features/flights/places";
 import { initialSearchState, searchReducer } from "./features/flights/searchForm";
 import { TRAINS_ENABLED } from "./features/trains/flag";
@@ -21,15 +27,14 @@ import { zurichTimeNow } from "./features/trains/format";
 import { initialTrainSearch, trainSearchReducer } from "./features/trains/searchForm";
 import { useZurichToday } from "./hooks/useZurichToday";
 import { useI18n } from "./i18n/i18n";
-import { openExternalLink, type TelegramWebApp } from "./telegram/webapp";
+import { openExternalLink, openInBrowser, type TelegramWebApp } from "./telegram/webapp";
 
 type AuthState = { status: "ready" } | { status: StatusKind };
 
-const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "not_registered"]);
-
 interface AppProps {
   webApp: TelegramWebApp | null;
-  /** Whether the app was opened from Telegram with initData. */
+  /** Whether the app was opened from Telegram with initData. If not, the visitor uses the
+   * website as a guest: the same searches, no settings, links in a new tab. */
   hasInitData: boolean;
   client: ApiClient;
   /** Milliseconds since the epoch (tests pass a fixed clock); "today" is its date in
@@ -43,6 +48,23 @@ interface AppProps {
    * to the build switch `VITE_FLIGHTS_ENABLED` (off unless "true"); tests pass it
    * explicitly. Off: the flight form is exactly as before, its search button disabled. */
   flightsEnabled?: boolean;
+  /** Whether a flight search also asks for the Aviasales partner link.
+   * Defaults to the build switch `VITE_PARTNER_LINKS_ENABLED` (off unless "true"); tests
+   * pass it explicitly. Off: no request and no button. The backend must say
+   * so as well (`partner_links_available` of GET /api/v1/me); until it has, and if it
+   * could not be read, the link is off and a round trip is not offered. */
+  partnerLinksEnabled?: boolean;
+  /** Whether the flight search asks for cached observations of Travelpayouts GraphQL
+   * instead of estimates. Defaults to the build switch
+   * `VITE_FLIGHT_OBSERVATIONS_ENABLED` (off unless "true"); effective only with
+   * `flightsEnabled`. Off: the flight search is exactly as before. */
+  observationsEnabled?: boolean;
+}
+
+/** A guest cannot "open the app again from the bot": a session that could not be renewed is
+ * an ordinary error with "Try again". */
+function statusKind(kind: ApiErrorKind, guest: boolean): StatusKind {
+  return guest && kind === "unauthorized" ? "server" : kind;
 }
 
 const NO_TRAIN_RESULTS: TrainResults = { status: "idle" };
@@ -52,13 +74,14 @@ export function App({
   hasInitData,
   client,
   now = Date.now,
-  trainsEnabled = TRAINS_ENABLED,
-  flightsEnabled = FLIGHTS_ENABLED,
+  trainsEnabled: trainsBuilt = TRAINS_ENABLED,
+  flightsEnabled: flightsBuilt = FLIGHTS_ENABLED,
+  partnerLinksEnabled = PARTNER_LINKS_ENABLED,
+  observationsEnabled = FLIGHT_OBSERVATIONS_ENABLED,
 }: AppProps) {
-  const { t, setLanguage } = useI18n();
-  const [auth, setAuth] = useState<AuthState>(
-    hasInitData ? { status: "loading" } : { status: "outside" },
-  );
+  const { language, t, setLanguage } = useI18n();
+  const guest = !hasInitData;
+  const [auth, setAuth] = useState<AuthState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [search, dispatch] = useReducer(searchReducer, undefined, initialSearchState);
   const [swissList, setSwissList] = useState<SwissList>({ status: "loading" });
@@ -78,6 +101,15 @@ export function App({
   // The last flight estimates, in memory only, kept like the train results
   // while the user looks at the settings or the train search.
   const [flightResults, setFlightResults] = useState<FlightResults>(NO_FLIGHT_RESULTS);
+  // The last flight observations, in memory only, kept like the estimates.
+  const [observationResults, setObservationResults] = useState<ObservationResults>(NO_OBSERVATIONS);
+  // The partner link of the last flight search, in memory only.
+  const [partnerLink, setPartnerLink] = useState<PartnerLinkState>(NO_PARTNER_LINK);
+  // A search is offered only if the build switch is on AND the backend says it
+  // can answer (GET /api/v1/me), so a mismatch never shows a search that can only fail. If
+  // /me could not be read, the build switch decides (a passing error hides nothing).
+  const flightsEnabled = flightsBuilt && (me === null || me.flights_available);
+  const trainsEnabled = trainsBuilt && (me === null || me.trains_available);
   const trains = trainsEnabled && mode === "trains";
   const headerChoice = useRef(false);
   const onHeaderChoice = useCallback(() => {
@@ -85,7 +117,6 @@ export function App({
   }, []);
 
   useEffect(() => {
-    if (!hasInitData) return;
     let cancelled = false;
     setAuth({ status: "loading" });
     client
@@ -105,15 +136,16 @@ export function App({
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        setAuth({ status: error instanceof ApiError ? error.kind : "server" });
+        setAuth({ status: statusKind(error instanceof ApiError ? error.kind : "server", guest) });
       });
     return () => {
       cancelled = true;
     };
-  }, [client, hasInitData, attempt, setLanguage]);
+  }, [client, guest, attempt, setLanguage]);
 
   const retry = useCallback(() => {
     client.clearSession();
+    setSwissList({ status: "loading" }); // a new session reads the list anew
     setAttempt((n) => n + 1);
   }, [client]);
 
@@ -121,19 +153,22 @@ export function App({
     dispatch({ type: "close_panel" });
     trainDispatch({ type: "close_panel" });
     setSettingsOpen(false);
-    setAuth({ status: kind });
-  }, []);
+    setAuth({ status: statusKind(kind, guest) });
+  }, [guest]);
 
   const onSaved = useCallback((me: Me) => setLanguage(me.language), [setLanguage]);
 
   const ready = auth.status === "ready";
+  const namesLanguage = guest ? language : null;
 
   // The Swiss side of every route comes from the backend only; loaded once the session
-  // is ready (again after "Try again"). An empty list is an error (api/client.ts).
+  // is ready (again after "Try again"). An empty list is an error (api/client.ts). A list
+  // already there stays while its names are read in another language, and if that fails:
+  // a guest who changes the language keeps the form and an open choice.
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
-    setSwissList({ status: "loading" });
+    setSwissList((list) => (list.status === "ready" ? list : { status: "loading" }));
     client.getSwissDepartures(controller.signal).then(
       (airports) => {
         if (!controller.signal.aborted) setSwissList({ status: "ready", airports });
@@ -142,11 +177,11 @@ export function App({
         if (controller.signal.aborted || isAbortError(error)) return;
         const kind: ApiErrorKind = error instanceof ApiError ? error.kind : "server";
         if (SESSION_ERRORS.has(kind)) onSessionError(kind);
-        else setSwissList({ status: "error", kind });
+        else setSwissList((list) => (list.status === "ready" ? list : { status: "error", kind }));
       },
     );
     return () => controller.abort();
-  }, [client, ready, swissAttempt, onSessionError]);
+  }, [client, ready, swissAttempt, namesLanguage, onSessionError]);
 
   // The home airport fills the Swiss side only if it is one of the backend's Swiss
   // airports and the side is still empty (the reducer keeps a chosen airport).
@@ -162,7 +197,7 @@ export function App({
   const overlayOpen = (trains ? trainSearch.panel !== null : search.panel !== null) || settingsOpen;
   useEffect(() => {
     const back = webApp?.BackButton;
-    if (!back || !overlayOpen) return;
+    if (guest || !back || !overlayOpen) return;
     const close = () => {
       dispatch({ type: "close_panel" });
       trainDispatch({ type: "close_panel" });
@@ -174,7 +209,9 @@ export function App({
       back.offClick(close);
       back.hide();
     };
-  }, [webApp, overlayOpen]);
+  }, [webApp, guest, overlayOpen]);
+
+  const openLink = (url: string) => (guest ? openInBrowser(url) : openExternalLink(webApp, url));
 
   // Today in Zurich: read on every render and moved on by a timer at local midnight,
   // so past dates show their error and the calendar starts at the new day.
@@ -211,7 +248,7 @@ export function App({
         </div>
         <div className="app-header__tools">
           <LanguageSwitcher onChoose={onHeaderChoice} />
-          {ready && !overlayOpen ? (
+          {ready && !guest && !overlayOpen ? (
             <button
               ref={settingsButton}
               type="button"
@@ -250,10 +287,11 @@ export function App({
             client={client}
             onSessionError={onSessionError}
             modeToggle={trainSearch.panel === null ? <ModeToggle value={mode} onChange={setMode} /> : null}
-            onOpenLink={(url) => openExternalLink(webApp, url)}
+            onOpenLink={openLink}
           />
         ) : (
           <FlightSearchScreen
+            guest={guest}
             search={search}
             dispatch={dispatch}
             today={today}
@@ -265,6 +303,13 @@ export function App({
             flightsEnabled={flightsEnabled}
             results={flightResults}
             onResults={setFlightResults}
+            partnerLinksEnabled={flightsEnabled && partnerLinksEnabled && me?.partner_links_available === true}
+            partnerLink={partnerLink}
+            onPartnerLink={setPartnerLink}
+            onOpenLink={openLink}
+            observationsEnabled={observationsEnabled}
+            observations={observationResults}
+            onObservations={setObservationResults}
           />
         )}
       </main>

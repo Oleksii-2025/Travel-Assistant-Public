@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FlightEstimates } from "../../api/types";
-import { CDG, GVA, PAR, ZRH } from "../../test/fakeBackend";
+import { CDG, GVA, PAR, ZRH, shownDay } from "../../test/fakeBackend";
 import { todayInZurich } from "./dates";
 import {
   estimateRequest,
@@ -81,13 +81,14 @@ describe("isFlightsSwitchedOff", () => {
 
 describe("visibleEstimates", () => {
   const TODAY = "2026-12-13";
-  const day = (depart_date: string, amount = "64.5") => ({ depart_date, amount, number_of_changes: 0 });
+  const day = (depart_date: string, amount = "64.5") => shownDay(depart_date, amount, 0);
   function answer(selected: string, others: string[]): FlightEstimates {
     return {
       price_kind: "cached_estimate",
       currency: "CHF",
       selected_date: selected,
       unsupported_reason: null,
+      amounts_shown: true,
       selected: day(selected, "59"),
       other_dates: others.map((date) => day(date)),
     };

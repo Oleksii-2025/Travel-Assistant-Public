@@ -211,6 +211,46 @@ def test_all_rejected_counts_every_entry_sent() -> None:
     assert caught.value.rejected_records == 3
 
 
+# A found_at at the edge of the date range with an
+# offset has no UTC instant; converting it raised OverflowError, which escaped the record
+# check and broke the whole answer (HTTP 500). It now rejects that record only.
+POSITIVE_EDGE: dict[str, Any] = {**GOOD, "found_at": "0001-01-01T00:30:00+01:00"}
+NEGATIVE_EDGE: dict[str, Any] = {**GOOD, "found_at": "9999-12-31T23:59:59-01:00"}
+
+
+@pytest.mark.parametrize("edge", [POSITIVE_EDGE, NEGATIVE_EDGE], ids=["plus", "minus"])
+def test_an_edge_found_at_rejects_only_that_record(edge: dict[str, Any]) -> None:
+    answer = parse_month_matrix(body(edge, GOOD_2), currency="CHF")
+    assert answer.rejected_records == 1 and answer.received_records == 2
+    assert [r.depart_date for r in answer.records] == [date(2027, 1, 20)]
+    answer = fetch(body(edge, GOOD_2)).answer  # through the client as well
+    assert answer.rejected_records == 1 and len(answer.records) == 1
+
+
+def test_edge_found_at_values_at_the_limit_without_overflow_are_kept() -> None:
+    # The same edges in UTC exist: kept as instants (their class is decided elsewhere).
+    for text in ("9999-12-31T23:59:59Z", "0001-01-01T00:30:00Z", "9999-12-31T23:59:59+01:00"):
+        answer = parse_month_matrix(body({**GOOD, "found_at": text}), currency="CHF")
+        assert answer.rejected_records == 0 and answer.records[0].found_at is not None
+
+
+def test_only_edge_found_at_records_refuse_the_answer_as_all_rejected() -> None:
+    with pytest.raises(MonthMatrixFormatError) as caught:
+        parse_month_matrix(body(POSITIVE_EDGE, NEGATIVE_EDGE), currency="CHF")
+    assert caught.value.reason == "all_records_rejected"
+    assert caught.value.rejected_records == 2
+    with pytest.raises(ProviderBadResponse) as provider_error:
+        fetch(body(POSITIVE_EDGE, NEGATIVE_EDGE))
+    assert provider_error.value.reason == "all_records_rejected"
+
+
+def test_a_midnight_utc_found_at_written_with_another_offset_is_flagged() -> None:
+    sent = {**GOOD, "found_at": "2026-12-19T01:00:00+01:00"}
+    record = parse_month_matrix(body(sent), currency="CHF").records[0]
+    assert record.found_at == datetime(2026, 12, 19, 0, 0, tzinfo=UTC)
+    assert record.found_at_is_midnight_utc
+
+
 def test_all_rejected_is_logged_as_counts_only(logs: pytest.LogCaptureFixture) -> None:
     with pytest.raises(ProviderBadResponse):
         fetch(body(BAD_DATE, BAD_VALUE))
@@ -356,6 +396,7 @@ def test_logs_hold_no_record_content_token_or_url(logs: pytest.LogCaptureFixture
     assert all("could not be read" in r.getMessage() for r in own)
 
 
+# --- Provider errors keep the client's behaviour ------------------------------------
 
 
 def _raise(exc: Exception) -> Any:

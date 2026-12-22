@@ -1,20 +1,39 @@
-"""Private-by-default protection of ``/api/v1/*``. A pure ASGI middleware checks every HTTP
-request whose path is ``/api/v1`` or starts with ``/api/v1/``, before routing — so a new
-route is protected however it is registered (``api_v1_router``, a nested router, or
-``app.get`` directly), and FastAPI's nested ``_IncludedRouter`` structure does not matter.
-Only the exact (HTTP method, path) pairs of the allowlist (``PUBLIC_API_V1_ROUTES`` in
-``app.api``) skip the check; another method on a public path is private. ``/health`` and
-``/ready`` are outside the prefix. The path is taken as Starlette routing sees it:
-``scope["path"]`` without ``scope["root_path"]`` (same rule as
-``starlette._utils.get_route_path``, reimplemented here), so ``uvicorn --root-path`` cannot
-move a route out of the check. Only the ASGI server sets ``root_path``; a client's
-``X-Forwarded-Prefix`` header is not read. WebSocket connections under the prefix are always
-refused before ``accept`` (close code 1008): there are no public WebSocket routes and a
-browser cannot send the header. For a private request: 1. exactly one ``Authorization:
-Bearer <token>`` header → else 401; 2. Mini App auth configured and the users storage
-present → else 503; 3. ``SessionTokenService.verify`` → any failure 401; 4. Bearer`` and
-never say which check failed. Logs contain fixed reason codes and exception class names
-only.
+"""Private-by-default protection of ``/api/v1/*``.
+
+A pure ASGI middleware checks every HTTP request whose path is ``/api/v1`` or starts with
+``/api/v1/``, before routing — so a new route is protected however it is registered
+(``api_v1_router``, a nested router, or ``app.get`` directly), and FastAPI's nested
+``_IncludedRouter`` structure does not matter. Only the exact (HTTP method, path) pairs
+of the allowlist (``PUBLIC_API_V1_ROUTES`` in ``app.api``) skip the check; another
+method on a public path is private. ``/health`` and ``/ready`` are outside the prefix.
+
+The path is taken as Starlette routing sees it: ``scope["path"]`` without
+``scope["root_path"]`` (same rule as ``starlette._utils.get_route_path``, reimplemented
+here), so ``uvicorn --root-path`` cannot move a route out of the check. Only the ASGI
+server sets ``root_path``; a client's ``X-Forwarded-Prefix`` header is not read.
+
+WebSocket connections under the prefix are always refused before ``accept`` (close code
+1008): there are no public WebSocket routes and a browser cannot send the header.
+
+For a private request:
+
+1. exactly one ``Authorization: Bearer <token>`` header → else 401;
+2. Mini App auth configured and the users storage present → else 503;
+3. ``SessionTokenService.verify`` → any failure 401;
+4. ``UsersService.get`` by the token's Telegram ID (no creation, no writes) → storage
+   error 503; no record, or a record whose ``id`` / ``telegram_user_id`` differ from the
+   token → 401 (a user deleted by ``/deletedata`` and registered again has a new id);
+5. the endpoint gets a ``CurrentUser`` through the ``current_user`` dependency.
+
+Website guests. A guest token (``g1.…``, ``POST /api/v1/auth/guest``) names
+no user and never reaches the database. It opens only the exact (method, path) pairs of
+``guest_routes`` (``GUEST_API_V1_ROUTES`` in ``app.api``); every other private route, a new
+one included, answers 403 ``guest_not_allowed``. Its limits count the client's network,
+not the session, and ``guest_search_routes`` have a lower one. The endpoint gets a
+``GuestUser``, which has no user id; ``current_user`` refuses it as well.
+
+401 responses carry ``WWW-Authenticate: Bearer`` and never say which check failed.
+Logs contain fixed reason codes and exception class names only.
 """
 
 from __future__ import annotations
@@ -33,7 +52,14 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocketClose
 
 from app.core.errors import error_body
-from app.modules.auth.sessions import SessionTokenError, SessionTokenErrorReason
+from app.core.ratelimit import RateLimits, client_ip, client_network
+from app.modules.auth.sessions import (
+    SessionTokenError,
+    SessionTokenErrorReason,
+    SessionTokenService,
+    is_guest_token,
+)
+from app.modules.i18n.languages import normalize_language_code
 from app.modules.users.schemas import UserProfile
 
 logger = logging.getLogger(__name__)
@@ -49,6 +75,14 @@ class CurrentUser:
     user_id: int = field(repr=False)  # users.id
     telegram_user_id: int = field(repr=False)
     language: str = field(repr=False)  # users.language (one of the five)
+
+
+@dataclass(frozen=True, slots=True)
+class GuestUser:
+    """A website guest: no id, no record, nothing personal. ``language`` is only the
+    browser's wish (``Accept-Language``) for names in the answers."""
+
+    language: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +149,54 @@ def authenticate(authorization: list[str], state: object, now: float) -> Current
     return CurrentUser(profile.id, profile.telegram_user_id, profile.language)
 
 
+def guest_bearer(authorization: list[str]) -> str | None:
+    """The token of a request that presents a guest token, else ``None``."""
+    if len(authorization) != 1:
+        return None
+    match = _BEARER.fullmatch(authorization[0].strip())
+    return match.group(1) if match is not None and is_guest_token(match.group(1)) else None
+
+
+def guest_language(accept_language: str, default: str) -> str:
+    """The first of the app's languages in ``Accept-Language``, else ``default``."""
+    for item in accept_language[:200].split(","):
+        language = normalize_language_code(item.split(";", 1)[0].strip())
+        if language is not None:
+            return language
+    return default
+
+
+def authenticate_guest(
+    token: str, scope: Scope, state: object, now: float, *, allowed: bool, search: bool
+) -> GuestUser | _Refusal:
+    """The guest check: signature and time, limits, then the route. No I/O."""
+    sessions: SessionTokenService | None = getattr(state, "guest_sessions", None)
+    if sessions is None:  # switched off or not configured: an old guest token is no session
+        return _unauthorized("guest sessions are off")
+    reason: SessionTokenErrorReason | None = None
+    try:
+        sessions.verify_guest(token, now=now)
+    except SessionTokenError as exc:
+        reason = exc.reason
+    if reason is SessionTokenErrorReason.CONFIGURATION:
+        return _unavailable("session tokens not configured")
+    if reason is not None:
+        return _unauthorized(f"guest token {reason.value}")
+    limits: RateLimits | None = getattr(state, "rate_limits", None)
+    if limits is not None:
+        key = client_network(client_ip(scope, limits.trusted_proxies))
+        for limiter in (limits.guest_ip, limits.guest_search_ip if search else None):
+            retry_after = limiter.hit(key) if limiter is not None else None
+            if limiter is not None and retry_after is not None:
+                log = f"rate limit exceeded ({limiter.name})"
+                return _Refusal(429, "rate_limited", log, retry_after)
+    if not allowed:
+        return _Refusal(403, "guest_not_allowed", "route not open to guests")
+    settings = getattr(state, "settings", None)
+    wish = ",".join(Headers(scope=scope).getlist("accept-language"))
+    return GuestUser(guest_language(wish, getattr(settings, "default_language", "en")))
+
+
 def route_path(scope: Scope) -> str:
     """The path Starlette routing matches: ``path`` without ``root_path``.
 
@@ -134,11 +216,19 @@ def route_path(scope: Scope) -> str:
 
 class SessionAuthMiddleware:
     def __init__(
-        self, app: ASGIApp, *, prefix: str, public_routes: Collection[tuple[str, str]]
+        self,
+        app: ASGIApp,
+        *,
+        prefix: str,
+        public_routes: Collection[tuple[str, str]],
+        guest_routes: Collection[tuple[str, str]] = (),
+        guest_search_routes: Collection[tuple[str, str]] = (),
     ) -> None:
         self.app = app
         self.prefix = prefix.rstrip("/")
         self.public_routes = frozenset(public_routes)
+        self.guest_routes = frozenset(guest_routes)
+        self.guest_search_routes = frozenset(guest_search_routes)
 
     def is_private(self, method: str | None, path: str) -> bool:
         """``method`` is ``None`` for a WebSocket: never public."""
@@ -160,7 +250,20 @@ class SessionAuthMiddleware:
         state = scope["app"].state
         clock: Callable[[], float] = state.clock
         authorization = Headers(scope=scope).getlist("authorization")
-        result = await anyio.to_thread.run_sync(authenticate, authorization, state, clock())
+        guest_token = guest_bearer(authorization)
+        result: CurrentUser | GuestUser | _Refusal
+        if guest_token is not None:
+            route = (method, route_path(scope))
+            result = authenticate_guest(
+                guest_token,
+                scope,
+                state,
+                clock(),
+                allowed=route in self.guest_routes,
+                search=route in self.guest_search_routes,
+            )
+        else:
+            result = await anyio.to_thread.run_sync(authenticate, authorization, state, clock())
         if isinstance(result, _Refusal):
             logger.info("API request refused: %s", result.log)
             retryable = result.status_code in (429, 503)

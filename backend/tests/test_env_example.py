@@ -32,9 +32,15 @@ SECRET_VARIABLES = {
 OFF_SWITCHES = {
     "FLIGHTS_ENABLED": "false",
     "TRAINS_ENABLED": "false",
+    "WEB_GUEST_ENABLED": "false",
     "VITE_FLIGHTS_ENABLED": "false",
     "VITE_TRAINS_ENABLED": "false",
     "FLIGHT_AMOUNTS_POLICY": "hidden",
+    "PARTNER_LINKS_BOT_ENABLED": "false",
+    "PARTNER_LINKS_MINIAPP_ENABLED": "false",
+    "VITE_PARTNER_LINKS_ENABLED": "false",
+    "FLIGHT_OBSERVATIONS_ENABLED": "false",
+    "VITE_FLIGHT_OBSERVATIONS_ENABLED": "false",
 }
 
 
@@ -337,6 +343,16 @@ VARIABLES: dict[str, tuple[str, str, bool]] = {
     "FLIGHTS_ENABLED": (DEMO, "false", True),
     "FLIGHT_AMOUNTS_POLICY": (DEMO, "hidden", True),
     "VITE_FLIGHTS_ENABLED": (DEMO, "false", True),
+    "FLIGHT_OBSERVATIONS_ENABLED": (DEMO, "false", True),
+    "VITE_FLIGHT_OBSERVATIONS_ENABLED": (DEMO, "false", True),
+    # Partner Links, one project per traffic source.
+    "PARTNER_LINKS_BOT_ENABLED": (DEMO, "false", True),
+    "TRAVELPAYOUTS_BOT_TRS": (EMPTY, "", False),
+    "TRAVELPAYOUTS_BOT_MARKER": (EMPTY, "", False),
+    "PARTNER_LINKS_MINIAPP_ENABLED": (DEMO, "false", True),
+    "TRAVELPAYOUTS_MINIAPP_TRS": (EMPTY, "", False),
+    "TRAVELPAYOUTS_MINIAPP_MARKER": (EMPTY, "", False),
+    "VITE_PARTNER_LINKS_ENABLED": (DEMO, "false", True),
     "OJP_API_KEY": (SECRET, "", False),
     # Not secret, but registered for one key (suffix _test, _int or _prod): no example.
     "OJP_REQUESTOR_REF": (EMPTY, "", False),
@@ -345,6 +361,7 @@ VARIABLES: dict[str, tuple[str, str, bool]] = {
     # Signing keys and session windows
     "SESSION_SIGNING_KEY": (SECRET, "", False),
     "OUTBOUND_SIGNING_KEY": (SECRET, "", False),
+    "WEB_GUEST_ENABLED": (DEMO, "false", True),
     "SESSION_TTL": (DEMO, "43200", False),
     "INITDATA_MAX_AGE": (DEMO, "3600", False),
     # Database. The local database and role name are not secret (same in docker-compose.yml).
@@ -368,6 +385,8 @@ VARIABLES: dict[str, tuple[str, str, bool]] = {
     "RATE_LIMIT_AUTH_IP_PER_MINUTE": (DEMO, "30", True),
     "RATE_LIMIT_AUTH_USER_PER_MINUTE": (DEMO, "10", True),
     "RATE_LIMIT_OUT_IP_PER_MINUTE": (DEMO, "60", True),
+    "RATE_LIMIT_GUEST_PER_MINUTE": (DEMO, "120", True),
+    "RATE_LIMIT_GUEST_SEARCH_PER_MINUTE": (DEMO, "30", True),
     # A number, not a key: "KEYS" in the name says nothing about secrecy.
     "RATE_LIMIT_MAX_KEYS": (DEMO, "10000", True),
     # Empty is the default: X-Forwarded-For is ignored. Production fixes both lists to
@@ -387,6 +406,10 @@ DISABLED_INTEGRATIONS = {
     "TRAVELPAYOUTS_API_TOKEN",
     "TRAVELPAYOUTS_MARKER",
     "TRAVELPAYOUTS_MARKET",
+    "TRAVELPAYOUTS_BOT_TRS",
+    "TRAVELPAYOUTS_BOT_MARKER",
+    "TRAVELPAYOUTS_MINIAPP_TRS",
+    "TRAVELPAYOUTS_MINIAPP_MARKER",
     "OJP_API_KEY",
     "OJP_REQUESTOR_REF",
 }

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { ApiClient } from "../api/client";
-import { ApiError, isAbortError, type ApiErrorKind } from "../api/errors";
+import { ApiError, SESSION_ERRORS, isAbortError, type ApiErrorKind } from "../api/errors";
 import { MAX_STATION_QUERY_LENGTH, type Station } from "../api/types";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useI18n } from "../i18n/i18n";
@@ -17,8 +17,6 @@ type SearchState =
   | { status: "loading" }
   | { status: "done"; stations: Station[] }
   | { status: "error"; kind: ApiErrorKind; httpStatus: number | null; retryable: boolean };
-
-const SESSION_ERRORS: ReadonlySet<ApiErrorKind> = new Set(["unauthorized", "not_registered"]);
 
 interface StationPickerProps {
   end: "from" | "to";

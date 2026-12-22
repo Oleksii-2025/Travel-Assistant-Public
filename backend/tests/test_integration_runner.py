@@ -46,12 +46,14 @@ def test_parameters_cannot_select_another_database_role_or_host() -> None:
 
 
 def test_the_pair_matches_the_guard_allowlist() -> None:
+    """The Data API runner accepts only its own pair; the Partner Links pair
+    belongs to ``run_links_budget.ps1`` alone."""
     from tests.integration.guard import ALLOWED_TEST_DATABASES
 
-    assert dict(ALLOWED_TEST_DATABASES) == {"travel_assistant_budget_test": "ta_budget_test"}
-    for name, role in ALLOWED_TEST_DATABASES.items():
-        assert f"ValidateSet('{name}', IgnoreCase = $false)" in CODE
-        assert f"ValidateSet('{role}', IgnoreCase = $false)" in CODE
+    assert ALLOWED_TEST_DATABASES["travel_assistant_budget_test"] == "ta_budget_test"
+    assert "ValidateSet('travel_assistant_budget_test', IgnoreCase = $false)" in CODE
+    assert "ValidateSet('ta_budget_test', IgnoreCase = $false)" in CODE
+    assert "travel_assistant_links_tmp" not in CODE and "ta_links_tmp" not in CODE
 
 
 @pytest.mark.parametrize("old", ["'travel_assistant_test'", "'ta_test'", "travel_assistant_app"])

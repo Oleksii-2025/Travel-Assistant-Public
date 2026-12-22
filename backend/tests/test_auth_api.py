@@ -491,17 +491,28 @@ def test_no_secrets_or_init_data_in_responses_or_logs(
 
 
 def test_no_new_tables_or_migrations() -> None:
+    # Auth stores nothing of its own; the other tables are the OJP request budget
+    #  and the Travelpayouts request budget
+    #  and the Partner Links budget
+    # and the Travelpayouts GraphQL budget.
     assert set(Base.metadata.tables) == {
         "users",
         "ojp_request_log",
         "travelpayouts_request_log",
         "travelpayouts_pause",
+        "travelpayouts_links_request_log",
+        "travelpayouts_links_pause",
+        "travelpayouts_graphql_request_log",
+        "travelpayouts_graphql_pause",
     }
     versions = sorted(p.name for p in (BACKEND_DIR / "migrations" / "versions").glob("*.py"))
     assert versions == [
         "0001_create_users.py",
         "0002_create_ojp_request_log.py",
         "0003_create_travelpayouts_budget.py",
+        "0004_create_travelpayouts_links_request_log.py",
+        "0005_create_travelpayouts_links_pause.py",
+        "0006_create_travelpayouts_graphql_budget.py",
     ]
 
 
