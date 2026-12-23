@@ -110,6 +110,9 @@ export function App({
   // /me could not be read, the build switch decides (a passing error hides nothing).
   const flightsEnabled = flightsBuilt && (me === null || me.flights_available);
   const trainsEnabled = trainsBuilt && (me === null || me.trains_available);
+  // Each only when the backend says it can give one.
+  const partnerLinks = partnerLinksEnabled && me?.partner_links_available === true;
+  const directLinks = guest && me?.search_links_available === true;
   const trains = trainsEnabled && mode === "trains";
   const headerChoice = useRef(false);
   const onHeaderChoice = useCallback(() => {
@@ -303,7 +306,8 @@ export function App({
             flightsEnabled={flightsEnabled}
             results={flightResults}
             onResults={setFlightResults}
-            partnerLinksEnabled={flightsEnabled && partnerLinksEnabled && me?.partner_links_available === true}
+            partnerLinksEnabled={flightsEnabled && (partnerLinks || directLinks)}
+            directLink={directLinks}
             partnerLink={partnerLink}
             onPartnerLink={setPartnerLink}
             onOpenLink={openLink}

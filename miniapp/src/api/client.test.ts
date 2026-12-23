@@ -295,7 +295,7 @@ describe("places", () => {
 
     const result = await api.getMe();
 
-    expect(result).toEqual({ guest: false, language: "de", home_airport: "ZRH", home_airport_place: ZRH, partner_links_available: true, flights_available: true, trains_available: true });
+    expect(result).toEqual({ guest: false, language: "de", home_airport: "ZRH", home_airport_place: ZRH, partner_links_available: true, search_links_available: false, flights_available: true, trains_available: true });
     const call = calls[1]!;
     expect(call.url).toBe("/api/v1/me");
     expect(call.init.method).toBe("GET");

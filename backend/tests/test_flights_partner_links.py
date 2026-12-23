@@ -53,9 +53,12 @@ PARTNER = (
 
 def test_no_host_is_approved_yet_and_sbb_is_unchanged() -> None:
     assert frozenset() == PARTNER_URL_HOSTS == SOURCE_HOSTS
-    assert frozenset({"www.sbb.ch"}) == ALLOWED_HOSTS
+    assert frozenset({"www.sbb.ch", "www.aviasales.com"}) == ALLOWED_HOSTS
     assert is_allowed_target("https://www.sbb.ch/en")
-    assert not is_allowed_target(SOURCE)
+    # /out knows the host of the website's plain search link;
+    # that approves nothing here: a partner_url on it is still refused.
+    assert is_allowed_target(SOURCE)
+    assert not acceptable_partner_url(SOURCE)
     assert not is_allowed_target(PARTNER)
 
 
@@ -535,8 +538,12 @@ def test_partner_links_are_wired_only_for_the_mini_app() -> None:
                 for node in ast.walk(tree)
             ), path
             continue
+        plain_link = path.parts[-2:] == ("flights", "search_link_router.py")
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module:
+                if plain_link and node.module == "app.modules.flights.search_url":
+                    assert "SOURCE_HOSTS" not in {alias.name for alias in node.names}
+                    continue
                 assert not node.module.endswith(modules), path
                 if node.module == "app.modules.flights":
                     names = {alias.name for alias in node.names}

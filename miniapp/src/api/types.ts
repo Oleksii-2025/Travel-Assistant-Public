@@ -42,6 +42,8 @@ export interface Me {
   /** Whether the flight partner link can be asked for: only then is a round
    * trip offered. Missing or anything but `true` in an answer reads as false. */
   partner_links_available: boolean;
+  /** Missing or anything but `true` reads as false. */
+  search_links_available: boolean;
   /** Whether the backend can answer flight estimates and train searches: the
    * app offers a search only then. Missing or anything but `true` reads as false. */
   flights_available: boolean;

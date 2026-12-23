@@ -171,6 +171,7 @@ def test_every_registered_api_v1_path_outside_the_allowlist_is_protected(
         "/api/v1/trains/connections",
         "/api/v1/flights/estimates",
         "/api/v1/flights/partner-link",
+        "/api/v1/flights/search-link",
         "/api/v1/flights/observations",
     }
     with TestClient(app, raise_server_exceptions=False) as test_client:
@@ -201,6 +202,7 @@ def test_the_application_routes_are_the_public_ones_plus_private_ones(settings: 
         ("GET", "/api/v1/trains/connections"),
         ("POST", "/api/v1/flights/estimates"),
         ("POST", "/api/v1/flights/partner-link"),
+        ("POST", "/api/v1/flights/search-link"),
         ("POST", "/api/v1/flights/observations"),
     }
     assert PUBLIC_API_V1_ROUTES <= operations

@@ -90,10 +90,9 @@ async def partner_link(
 ) -> JSONResponse:
     """The signed partner link of one search, or ``null`` (``PartnerLinks.search_link``)."""
     links, outbound = _ready(request)
-    if body.origin == body.destination:
-        return _invalid("destination")
-    if body.return_date is not None and body.return_date <= body.depart_date:
-        return _invalid("return_date")
+    refused = invalid_search(body)
+    if refused is not None:
+        return refused
     now = float(request.app.state.clock())
     search = SearchRequest(
         origin=body.origin,
@@ -175,6 +174,15 @@ def _signed(
 def _answer(url: str | None) -> JSONResponse:
     content = PartnerLinkResponse(url=url).model_dump(mode="json")
     return JSONResponse(content=content, headers=NO_STORE)
+
+
+def invalid_search(body: PartnerLinkRequest) -> JSONResponse | None:
+    """422 for a search whose fields do not fit together, else ``None``."""
+    if body.origin == body.destination:
+        return _invalid("destination")
+    if body.return_date is not None and body.return_date <= body.depart_date:
+        return _invalid("return_date")
+    return None
 
 
 def _invalid(field: str) -> JSONResponse:

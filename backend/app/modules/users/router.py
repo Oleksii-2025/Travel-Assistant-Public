@@ -1,27 +1,21 @@
-"""``GET`` and ``PATCH /api/v1/me``: the Mini App user's own settings.
-
-Private: ``SessionAuthMiddleware`` requires a valid session before routing;
-the endpoints get the user through ``SessionUser``. Only what the plan allows is read or
-changed: the interface language (``users.language``) and the
-home airport (``users.settings.home_airport``). Nothing else about the user is returned
-or stored; notification consent stays with the bot.
-
+"""``GET`` and ``PATCH /api/v1/me``: the Mini App user's own settings. Private:
+``SessionAuthMiddleware`` requires a valid session before routing; the endpoints get the
+user through ``SessionUser``. Only what the plan allows is read or changed: the interface
+language (``users.language``) and the home airport (``users.settings.home_airport``).
+Nothing else about the user is returned or stored; notification consent stays with the bot.
 The home airport must be an airport offered by the places catalog (``PlacesService.get``,
-kind ``airport``); a city code, an unknown or an unavailable code is refused with 422.
-All checks run before anything is written, and the changes are saved in one transaction
-(``UsersService.update_profile``): a failure leaves both fields unchanged. Values are
-never logged.
-
-``partner_links_available`` is not a setting of the user: it tells the Mini
-App whether the flight partner link can be asked for at all, so a round trip is offered
-only then. It is exactly ``partner_links_ready`` of the partner link endpoint (the one
-check of readiness), as a bool: never why not, no TRS, marker, host or other value.
-``flights_available`` and ``trains_available`` say the same way whether the
-flight estimates and the train search are switched on and configured in this backend.
-
-A website guest may only read: ``guest`` is true, the language is the
-browser's, there is no home airport and the partner link is never available (its
-Travelpayouts project is the Mini App's). No user record is looked up.
+kind ``airport``); a city code, an unknown or an unavailable code is refused with 422. All
+checks run before anything is written, and the changes are saved in one transaction
+(``UsersService.update_profile``): a failure leaves both fields unchanged. Values are never
+logged. ``partner_links_available`` is not a setting of the user: it tells the Mini App
+whether the flight partner link can be asked for at all, so a round trip is offered only
+then. It is exactly ``partner_links_ready`` of the partner link endpoint (the one check of
+readiness), as a bool: never why not, no TRS, marker, host or other value.
+``flights_available`` and ``trains_available`` say the same way whether the flight estimates
+and the train search are switched on and configured in this backend. A website guest may
+only read: ``guest`` is true, the language is the browser's, there is no home airport and
+the partner link is never available (its Travelpayouts project is the Mini App's). No user
+record is looked up.
 """
 
 from __future__ import annotations
@@ -38,6 +32,7 @@ from app.core.errors import ApiError, error_body
 from app.modules.auth.dependencies import Caller, GuestUser, SessionUser
 from app.modules.flights.links_router import partner_links_available
 from app.modules.flights.router import flights_available
+from app.modules.flights.search_link_router import search_links_available
 from app.modules.i18n.languages import Language
 from app.modules.places.models import PlaceKind
 from app.modules.places.router import PlaceItem, place_item
@@ -65,6 +60,7 @@ class MeResponse(BaseModel):
     home_airport_place: PlaceItem | None
     # Whether the flight partner link can be asked for now; never why not.
     partner_links_available: bool
+    search_links_available: bool
     # Whether the flight estimates / the train search can be asked for now.
     flights_available: bool
     trains_available: bool
@@ -101,6 +97,7 @@ def _response(profile: UserProfile, request: Request) -> JSONResponse:
         home_airport=code,
         home_airport_place=place_item(place) if place is not None else None,
         partner_links_available=partner_links_available(request.app.state),
+        search_links_available=False,
         flights_available=flights_available(request.app.state),
         trains_available=trains_available(request.app.state),
     )
@@ -142,6 +139,7 @@ def get_me(request: Request, user: Caller) -> JSONResponse:
             home_airport=None,
             home_airport_place=None,
             partner_links_available=False,
+            search_links_available=search_links_available(request.app.state),
             flights_available=flights_available(request.app.state),
             trains_available=trains_available(request.app.state),
         )

@@ -659,6 +659,23 @@ def generate_contract() -> dict[str, Any]:
         add("partner_link.switched_off", "ErrorResponse", response, method="POST",
             route=partner_route, request=partner_request)  # fmt: skip
 
+    # The website's plain Aviasales search link: guests only, its own switch.
+    search_link_route = f"{API_V1_PREFIX}/flights/search-link"
+    search_settings = _settings(
+        web_guest_enabled=True, flights_enabled=True, aviasales_search_links_enabled=True
+    )
+    with _client(search_settings, db) as client:
+        token = client.post(f"{API_V1_PREFIX}/auth/guest", json={}).json()["access_token"]
+        visitor = {"Authorization": f"Bearer {token}"}
+
+        def search_link(name: str, schema: str, **changes: Any) -> None:
+            request = partner_request | changes
+            response = client.post(search_link_route, json=request, headers=visitor)
+            add(name, schema, response, method="POST", route=search_link_route, request=request)
+
+        search_link("search_link.link", "PartnerLinkResponse")
+        search_link("search_link.none", "PartnerLinkResponse", return_date="2028-02-20")
+
     _record_observations(add, db)
 
     # The per-user limit of the private API (one request a minute here; a fixed clock).

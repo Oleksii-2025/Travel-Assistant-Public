@@ -1,17 +1,34 @@
-"""The seller's route-search URL that a partner link is made from. ``PARAMS`` is
-case-sensitive and holds the route, the class and the passengers in one string without
-separators; places: IATA codes, three upper-case Latin letters (city or airport), never
-rewritten; dates: ``ZRH1607PAR2007``; class: Economy — empty code, Business — ``c`` (``w``
-and ``f`` are not used here); passengers: one digit each, in the order adults, children,
-infants; adults are mandatory (the link does not work without them). **Date window.** Every
-date is in ``[today, today + MAX_DAYS_AHEAD]`` in Europe/Zurich (the caller passes
-``today``). ``MAX_DAYS_AHEAD`` is 364, not 365: ``today + 365`` has the same ``DDMM`` as
-``today`` (outside windows holding 29 February), so a link for it could open today's search.
-Within 364 days no ``DDMM`` repeats. ``1`` is one adult without children and infants (zeros
-at the end are left out), ``f21`` two adults and one child, ``w101`` one adult and one
-infant (a zero inside the block is written as ``0``). So the block is adults, then the
-children digit only when infants follow or children are present, then the infants digit only
-when non-zero.
+"""The seller's route-search URL that a partner link is made from.
+
+A pure function with no I/O, settings or logging:
+
+* template ``https://<host>/search/PARAMS``; ``PARAMS`` is case-sensitive and holds the
+  route, the class and the passengers in one string without separators;
+* places: IATA codes, three upper-case Latin letters (city or airport), never rewritten;
+* dates: ``DDMM``, without a year — the year is chosen by Aviasales;
+* one way ``ZRH1607PAR``; a round trip adds the return date: ``ZRH1607PAR2007``;
+* class: Economy — empty code, Business — ``c`` (``w`` and ``f`` are not used here);
+* passengers: one digit each, in the order adults, children, infants; adults are
+  mandatory (the link does not work without them).
+
+Project rules:
+
+* **Host.** Built only for a host of ``SOURCE_HOSTS``, the exact hosts approved in the code.
+  The list is empty; callers with an approved host pass their own list.
+* **Date window.** Every date is in ``[today, today + MAX_DAYS_AHEAD]`` in Europe/Zurich
+  (the caller passes ``today``). ``MAX_DAYS_AHEAD`` is 364, not 365: ``today + 365`` has the
+  same ``DDMM`` as ``today`` (outside windows holding 29 February), so a link for it could
+  open today's search. Within 364 days no ``DDMM`` repeats.
+* **Return.** Strictly after the departure: a same-day return is not offered.
+* **Passengers.** One digit per group. Zeros are written as follows: ``1`` is one adult
+  without children and infants (zeros at the end are left out), ``f21`` two adults and one
+  child, ``w101`` one adult and one infant (a zero inside the block is written as ``0``). So
+  the block is adults, then the children digit only when infants follow or children are
+  present, then the infants digit only when non-zero. A total limit or a ratio of infants to
+  adults is not checked here.
+
+No other parameter (language, currency, marker, sub_id) is added to the URL: the partner
+attribution comes from the Links API only.
 """
 
 from __future__ import annotations
@@ -24,7 +41,13 @@ from typing import Final
 
 from app.modules.outbound.targets import is_allowed_target
 
+# Exact hosts the search URL may be built for (a reviewed code change); none approved yet.
 SOURCE_HOSTS: Final[frozenset[str]] = frozenset()
+
+# The one host of the website's plain search link (``search_link_router``): project decision,
+# the host of the documented template. Not an approval for the Links API: that
+# one keeps ``SOURCE_HOSTS`` above.
+DIRECT_SEARCH_HOST: Final = "www.aviasales.com"
 
 MAX_DAYS_AHEAD: Final = 364
 MAX_DIGIT: Final = 9

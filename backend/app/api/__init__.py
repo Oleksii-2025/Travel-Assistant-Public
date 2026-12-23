@@ -7,6 +7,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.flights.graphql_router import router as observations_router
 from app.modules.flights.links_router import router as partner_link_router
 from app.modules.flights.router import router as flights_router
+from app.modules.flights.search_link_router import router as search_link_router
 from app.modules.places.router import router as places_router
 from app.modules.trains.router import router as trains_router
 from app.modules.users.router import router as me_router
@@ -41,6 +42,7 @@ GUEST_API_V1_ROUTES: frozenset[tuple[str, str]] = GUEST_SEARCH_ROUTES | {
     ("GET", f"{API_V1_PREFIX}/me"),
     ("GET", f"{API_V1_PREFIX}/places"),
     ("GET", f"{API_V1_PREFIX}/places/swiss-departures"),
+    ("POST", f"{API_V1_PREFIX}/flights/search-link"),
 }
 
 api_v1_router = APIRouter(prefix=API_V1_PREFIX)
@@ -62,6 +64,7 @@ api_v1_router.include_router(flights_router)
 # /flights/partner-link); off unless FLIGHTS_ENABLED, PARTNER_LINKS_MINIAPP_ENABLED and
 # the approved host lists allow it.
 api_v1_router.include_router(partner_link_router)
+api_v1_router.include_router(search_link_router)
 # Private: cached flight observations from Travelpayouts GraphQL (POST
 # /flights/observations); off unless FLIGHT_OBSERVATIONS_ENABLED is on and its service exists.
 api_v1_router.include_router(observations_router)

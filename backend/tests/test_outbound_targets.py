@@ -7,8 +7,8 @@ import pytest
 from app.modules.outbound.targets import ALLOWED_HOSTS, MAX_TARGET_LENGTH, is_allowed_target
 
 
-def test_allowlist_holds_only_the_confirmed_host() -> None:
-    assert frozenset({"www.sbb.ch"}) == ALLOWED_HOSTS
+def test_allowlist_holds_only_the_confirmed_hosts() -> None:
+    assert frozenset({"www.sbb.ch", "www.aviasales.com"}) == ALLOWED_HOSTS
 
 
 @pytest.mark.parametrize(

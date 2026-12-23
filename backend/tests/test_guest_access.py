@@ -201,6 +201,7 @@ def test_the_guest_routes_are_exactly_the_agreed_ones() -> None:
         ("GET", "/api/v1/me"),
         ("GET", "/api/v1/places"),
         ("GET", "/api/v1/places/swiss-departures"),
+        ("POST", "/api/v1/flights/search-link"),
     }
 
 
@@ -248,6 +249,7 @@ def test_me_of_a_guest_has_nobodys_data(client: TestClient, users: FakeUsers) ->
         "home_airport": None,
         "home_airport_place": None,
         "partner_links_available": False,
+        "search_links_available": False,
         "flights_available": False,
         "trains_available": True,
     }

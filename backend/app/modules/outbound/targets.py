@@ -17,7 +17,7 @@ import re
 from typing import Final
 from urllib.parse import urlsplit
 
-ALLOWED_HOSTS: Final[frozenset[str]] = frozenset({"www.sbb.ch"})
+ALLOWED_HOSTS: Final[frozenset[str]] = frozenset({"www.sbb.ch", "www.aviasales.com"})
 
 MAX_TARGET_LENGTH: Final = 2048
 

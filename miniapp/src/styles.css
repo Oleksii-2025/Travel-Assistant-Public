@@ -2172,6 +2172,12 @@ svg {
   margin-top: 12px;
 }
 
+.flight-partner + .flight-estimates,
+.flight-partner + .inline-error,
+.flight-partner + .picker__hint {
+  margin-top: 16px;
+}
+
 .flight-partner__open {
   width: 100%;
   min-height: 44px;
@@ -2224,6 +2230,70 @@ svg {
   border-radius: var(--radius-md);
   padding: 12px 14px;
   margin-top: 10px;
+}
+
+/* Wider screens: the days side by side instead of one long column. */
+@media (min-width: 600px) {
+  .app--photo[data-mode="flights"] .app-main > .flight-results__area {
+    max-width: 760px;
+  }
+
+  .flight-estimate-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .flight-estimate-list > .flight-estimate {
+    margin-top: 0;
+  }
+
+  .flight-partner__open {
+    max-width: 440px;
+  }
+}
+
+/*
+ * The card's row takes what the photo needs beyond the headline, and none of the empty space
+ * of a tall window.
+ */
+@media (min-width: 1024px) {
+  .app.app--photo[data-mode="flights"] {
+    grid-template-areas:
+      "header header"
+      "intro hero"
+      "main hero"
+      "results results";
+    grid-template-rows: auto auto 0.001fr auto;
+    align-content: start;
+  }
+
+  .app--photo[data-mode="flights"] .app-main {
+    display: contents;
+  }
+
+  .app--photo[data-mode="flights"] .app-main > * {
+    grid-area: main;
+    position: relative;
+    z-index: 3;
+  }
+
+  .app--photo[data-mode="flights"] .app-main > .flight-results__area {
+    grid-area: results;
+    max-width: none;
+    margin: 32px 0 0;
+  }
+
+  .app--photo[data-mode="flights"] .app-main > .sheet-backdrop {
+    position: fixed;
+    z-index: 10;
+  }
+
+  .flight-results__area .field-note,
+  .flight-results__area .flight-estimates__notice p {
+    max-width: 80ch;
+  }
 }
 
 .flight-estimate__summary {

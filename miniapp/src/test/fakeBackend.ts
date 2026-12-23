@@ -114,6 +114,7 @@ export function me(language = "en", airport: Place | null = null, partnerLinksAv
     language,
     home_airport: airport?.code ?? null,
     home_airport_place: airport,
+    search_links_available: false,
     flights_available: true,
     trains_available: true,
   };
@@ -122,13 +123,14 @@ export function me(language = "en", airport: Place | null = null, partnerLinksAv
 }
 
 /** GET /api/v1/me of a website guest. */
-export function guestMe(language = "en", flights = true, trains = true) {
+export function guestMe(language = "en", flights = true, trains = true, searchLinks = false) {
   return json(200, {
     guest: true,
     language,
     home_airport: null,
     home_airport_place: null,
     partner_links_available: false,
+    search_links_available: searchLinks,
     flights_available: flights,
     trains_available: trains,
   });

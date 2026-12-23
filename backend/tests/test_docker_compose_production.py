@@ -631,6 +631,7 @@ def test_guest_access_is_an_api_switch_that_is_off_by_default(
     assert _environment(services["api"])["WEB_GUEST_ENABLED"] == "${WEB_GUEST_ENABLED:-false}"
     for name in SERVICES - {"api"}:
         assert not {k for k in _environment(services[name]) if "GUEST" in k}, name
+        assert "AVIASALES_SEARCH_LINKS_ENABLED" not in _environment(services[name]), name
     assert not [key for key in services["migrate"]["build"]["args"] if "GUEST" in key]
 
 
@@ -639,7 +640,12 @@ def test_the_api_gets_the_switches_of_the_env_file(
     services: dict[str, dict[str, Any]], monkeypatch: pytest.MonkeyPatch, on: bool
 ) -> None:
     # One .env value reaches the backend's setting and, for a search, the Mini App's build.
-    switches = ("WEB_GUEST_ENABLED", "FLIGHTS_ENABLED", "TRAINS_ENABLED")
+    switches = (
+        "WEB_GUEST_ENABLED",
+        "FLIGHTS_ENABLED",
+        "TRAINS_ENABLED",
+        "AVIASALES_SEARCH_LINKS_ENABLED",
+    )
     env = _environment(services["api"])
     for key in switches:
         assert _VARIABLE.findall(env[key]) == [key]
@@ -648,6 +654,7 @@ def test_the_api_gets_the_switches_of_the_env_file(
     assert (settings.web_guest_enabled, settings.flights_enabled, settings.trains_enabled) == (
         (on,) * 3
     )
+    assert settings.aviasales_search_links_enabled is on
     assert settings.flight_amounts_policy == "hidden"
 
 

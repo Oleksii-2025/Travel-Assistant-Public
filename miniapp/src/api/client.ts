@@ -95,6 +95,7 @@ export interface ApiClient {
    * search, or null (no link: show no button). Asked only on an explicit action of the
    * user. The body has exactly the eight fields of the request. */
   getPartnerLink(request: PartnerLinkRequest, signal?: AbortSignal): Promise<string | null>;
+  getSearchLink(request: PartnerLinkRequest, signal?: AbortSignal): Promise<string | null>;
   /** POST /api/v1/flights/observations: cached observations of Travelpayouts
    * GraphQL for one route and day(s), economy (not live offers). Exactly four fields. */
   getFlightObservations(request: FlightObservationsRequest, signal?: AbortSignal): Promise<FlightObservations>;
@@ -111,10 +112,16 @@ const STATIONS_PATH = "/api/v1/trains/stations";
 const CONNECTIONS_PATH = "/api/v1/trains/connections";
 const FLIGHT_ESTIMATES_PATH = "/api/v1/flights/estimates";
 const PARTNER_LINK_PATH = "/api/v1/flights/partner-link";
+const SEARCH_LINK_PATH = "/api/v1/flights/search-link";
 const FLIGHT_OBSERVATIONS_PATH = "/api/v1/flights/observations";
 
 /** What the backend says is available, and whether this is a guest; read by `toMe` (missing or not `true`: false). */
-type Availability = "guest" | "partner_links_available" | "flights_available" | "trains_available";
+type Availability =
+  | "guest"
+  | "partner_links_available"
+  | "search_links_available"
+  | "flights_available"
+  | "trains_available";
 /** The parts of GET/PATCH /api/v1/me that must be there; without the availability fields
  * an answer still opens the app. */
 type MeBody = Omit<Me, Availability> & Partial<Record<Availability, unknown>>;
@@ -138,6 +145,7 @@ function toMe(body: MeBody): Me {
     home_airport: body.home_airport,
     home_airport_place: body.home_airport_place,
     partner_links_available: body.partner_links_available === true,
+    search_links_available: body.search_links_available === true,
     flights_available: body.flights_available === true,
     trains_available: body.trains_available === true,
   };
@@ -798,6 +806,21 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     throw new ApiError("unauthorized", 401, "unauthorized", false);
   }
 
+  async function requestLink(path: string, request: PartnerLinkRequest, signal?: AbortSignal) {
+    // Exactly the eight fields of the backend's request, whatever else `request` carries.
+    const body: PartnerLinkRequest = {
+      origin: request.origin,
+      destination: request.destination,
+      depart_date: request.depart_date,
+      return_date: request.return_date,
+      cabin: request.cabin,
+      adults: request.adults,
+      children: request.children,
+      infants: request.infants,
+    };
+    return partnerLinkFrom(await authorizedRequest("POST", path, { signal, body }), linkOrigin);
+  }
+
   return {
     async authenticate() {
       await token();
@@ -873,20 +896,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await authorizedRequest("POST", FLIGHT_ESTIMATES_PATH, { signal, body }),
       );
     },
-    async getPartnerLink(request, signal) {
-      // Exactly the eight fields of the backend's request, whatever else `request` carries.
-      const body: PartnerLinkRequest = {
-        origin: request.origin,
-        destination: request.destination,
-        depart_date: request.depart_date,
-        return_date: request.return_date,
-        cabin: request.cabin,
-        adults: request.adults,
-        children: request.children,
-        infants: request.infants,
-      };
-      return partnerLinkFrom(await authorizedRequest("POST", PARTNER_LINK_PATH, { signal, body }), linkOrigin);
-    },
+    getPartnerLink: (request, signal) => requestLink(PARTNER_LINK_PATH, request, signal),
+    getSearchLink: (request, signal) => requestLink(SEARCH_LINK_PATH, request, signal),
     async getFlightObservations(request, signal) {
       // Exactly the four fields of the backend's request, whatever else `request` carries.
       const body: FlightObservationsRequest = {

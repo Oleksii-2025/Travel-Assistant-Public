@@ -31,6 +31,7 @@ SECRET_VARIABLES = {
 
 OFF_SWITCHES = {
     "FLIGHTS_ENABLED": "false",
+    "AVIASALES_SEARCH_LINKS_ENABLED": "false",
     "TRAINS_ENABLED": "false",
     "WEB_GUEST_ENABLED": "false",
     "VITE_FLIGHTS_ENABLED": "false",
@@ -362,6 +363,7 @@ VARIABLES: dict[str, tuple[str, str, bool]] = {
     "SESSION_SIGNING_KEY": (SECRET, "", False),
     "OUTBOUND_SIGNING_KEY": (SECRET, "", False),
     "WEB_GUEST_ENABLED": (DEMO, "false", True),
+    "AVIASALES_SEARCH_LINKS_ENABLED": (DEMO, "false", True),
     "SESSION_TTL": (DEMO, "43200", False),
     "INITDATA_MAX_AGE": (DEMO, "3600", False),
     # Database. The local database and role name are not secret (same in docker-compose.yml).

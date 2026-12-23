@@ -213,6 +213,10 @@
           "title": "Partner Links Available",
           "type": "boolean"
         },
+        "search_links_available": {
+          "title": "Search Links Available",
+          "type": "boolean"
+        },
         "flights_available": {
           "title": "Flights Available",
           "type": "boolean"
@@ -228,6 +232,7 @@
         "home_airport",
         "home_airport_place",
         "partner_links_available",
+        "search_links_available",
         "flights_available",
         "trains_available"
       ],
@@ -1477,6 +1482,7 @@
         "home_airport": null,
         "home_airport_place": null,
         "partner_links_available": false,
+        "search_links_available": false,
         "flights_available": false,
         "trains_available": true
       }
@@ -1702,6 +1708,7 @@
         "home_airport": null,
         "home_airport_place": null,
         "partner_links_available": false,
+        "search_links_available": false,
         "flights_available": false,
         "trains_available": true
       }
@@ -1734,6 +1741,7 @@
           "airports": []
         },
         "partner_links_available": false,
+        "search_links_available": false,
         "flights_available": false,
         "trains_available": true
       }
@@ -2996,6 +3004,54 @@
           "message_key": "errors.service_unavailable",
           "retryable": false
         }
+      }
+    },
+    {
+      "name": "search_link.link",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/search-link",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "depart_date": "2027-02-14",
+        "return_date": "2027-02-20",
+        "cabin": "economy",
+        "adults": 1,
+        "children": 0,
+        "infants": 0
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "PartnerLinkResponse",
+      "body": {
+        "url": "https://app.example.test/out?u=https%3A%2F%2Fwww.aviasales.com%2Fsearch%2FZRH1402PAR20021&exp=1800086400&sig=AKRz2-gv2BmSXm0AfP-pL5eMYnTXbrHm0OEW_b5zDsQ"
+      }
+    },
+    {
+      "name": "search_link.none",
+      "origin": "api",
+      "method": "POST",
+      "route": "/api/v1/flights/search-link",
+      "request": {
+        "origin": "ZRH",
+        "destination": "PAR",
+        "depart_date": "2027-02-14",
+        "return_date": "2028-02-20",
+        "cabin": "economy",
+        "adults": 1,
+        "children": 0,
+        "infants": 0
+      },
+      "status": 200,
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "schema": "PartnerLinkResponse",
+      "body": {
+        "url": null
       }
     },
     {

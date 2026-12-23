@@ -106,6 +106,7 @@ def test_get_returns_language_and_no_airport(client: TestClient, db: FakeDatabas
         "home_airport": None,
         "home_airport_place": None,
         "partner_links_available": False,
+        "search_links_available": False,
         "flights_available": False,
         "trains_available": False,
     }
@@ -144,6 +145,7 @@ def test_get_exposes_nothing_else(
         "home_airport",
         "home_airport_place",
         "partner_links_available",
+        "search_links_available",
         "flights_available",
         "trains_available",
     }

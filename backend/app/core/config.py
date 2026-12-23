@@ -250,6 +250,11 @@ class Settings(BaseSettings):
     # (migration 0006 applied to the database in use): without them the same 503.
     # FLIGHT_AMOUNTS_POLICY applies to its amounts as well. Not an approval to show prices to users.
     flight_observations_enabled: bool = False
+    # Plain Aviasales search link of the website (not a secret): POST
+    # /api/v1/flights/search-link gives a guest a signed /out link to the documented search
+    # page of www.aviasales.com. Off by default; also needs FLIGHTS_ENABLED,
+    # OUTBOUND_SIGNING_KEY and MINIAPP_URL (else 503).
+    aviasales_search_links_enabled: bool = False
     # Kept only to refuse it: a true value stops the start (ConfigurationError) — never mapped
     # onto a project and never a silent switch-off.
     partner_links_enabled: bool = False

@@ -76,6 +76,7 @@ interface FlightSearchScreenProps {
   /** The Aviasales partner link: the build switch VITE_PARTNER_LINKS_ENABLED.
    * Off (the default): no request, no button. Needs `flightsEnabled` (the search button). */
   partnerLinksEnabled?: boolean;
+  directLink?: boolean;
   /** The link of the last search, kept by the app like the estimates. */
   partnerLink?: PartnerLinkState;
   onPartnerLink?: (link: PartnerLinkState) => void;
@@ -189,6 +190,7 @@ export function FlightSearchScreen({
   results = IDLE,
   onResults = ignore,
   partnerLinksEnabled = false,
+  directLink = false,
   partnerLink = NO_PARTNER_LINK,
   onPartnerLink = ignore,
   onOpenLink = ignore,
@@ -359,8 +361,7 @@ export function FlightSearchScreen({
     linkController.current = current;
     const query = linkQuery;
     onPartnerLink({ status: "loading", query });
-    client
-      .getPartnerLink(query, current.signal)
+    (directLink ? client.getSearchLink(query, current.signal) : client.getPartnerLink(query, current.signal))
       .then((url) => {
         if (current.signal.aborted) return;
         linkController.current = null;
@@ -507,6 +508,44 @@ export function FlightSearchScreen({
     );
   }
 
+  // After an estimates error too (a timeout, a busy or failing provider) the
+  // search can go on at Aviasales: the link is its own request, checked by the backend for
+  // exactly this search. Not while the estimates still load.
+  const linkArea =
+    partnerLinksEnabled &&
+    (results.status === "done" ||
+      results.status === "error" ||
+      observations.status === "done" ||
+      observations.status === "error" ||
+      unsupported !== null) &&
+    linkStateFor !== null &&
+    samePartnerRequest(linkStateFor, linkQuery) ? (
+      <div className="flight-partner">
+        {partnerLink.status === "loading" ? (
+          <p className="picker__hint" role="status">
+            {t("flights.partner.loading")}
+          </p>
+        ) : null}
+        {partnerLink.status === "ready" && isOutLink(partnerLink.url) ? (
+          <>
+            <button
+              type="button"
+              className="button button--ghost flight-partner__open"
+              onClick={() => {
+                if (isOutLink(partnerLink.url)) onOpenLink(partnerLink.url);
+              }}
+            >
+              {t("flights.partner.open")}
+            </button>
+            <p className="field-note">{t(directLink ? "flights.direct.note" : "flights.partner.note")}</p>
+          </>
+        ) : null}
+        {partnerLink.status === "unavailable" ? (
+          <p className="field-note">{t("flights.partner.unavailable")}</p>
+        ) : null}
+      </div>
+    ) : null;
+
   const datePanel = panel === "departure_date" || panel === "return_date";
   return (
     <>
@@ -555,6 +594,7 @@ export function FlightSearchScreen({
       </RouteCard>
       {flightsEnabled ? (
         <div ref={resultsArea} className="flight-results__area" aria-live="polite">
+          {directLink ? linkArea : null}
           {results.status === "loading" ? (
             <p className="picker__hint" role="status">
               {t("flights.searching")}
@@ -591,42 +631,7 @@ export function FlightSearchScreen({
             </div>
           ) : null}
           {observations.status === "done" ? <FlightObservationList result={observations.result} /> : null}
-          {/* After an estimates error too (a timeout, a busy or failing provider)
-              the search can go on at Aviasales: the link is its own request, checked by the
-              backend for exactly this search. Not while the estimates still load. */}
-          {partnerLinksEnabled &&
-          (results.status === "done" ||
-            results.status === "error" ||
-            observations.status === "done" ||
-            observations.status === "error" ||
-            unsupported !== null) &&
-          linkStateFor !== null &&
-          samePartnerRequest(linkStateFor, linkQuery) ? (
-            <div className="flight-partner">
-              {partnerLink.status === "loading" ? (
-                <p className="picker__hint" role="status">
-                  {t("flights.partner.loading")}
-                </p>
-              ) : null}
-              {partnerLink.status === "ready" && isOutLink(partnerLink.url) ? (
-                <>
-                  <button
-                    type="button"
-                    className="button button--ghost flight-partner__open"
-                    onClick={() => {
-                      if (isOutLink(partnerLink.url)) onOpenLink(partnerLink.url);
-                    }}
-                  >
-                    {t("flights.partner.open")}
-                  </button>
-                  <p className="field-note">{t("flights.partner.note")}</p>
-                </>
-              ) : null}
-              {partnerLink.status === "unavailable" ? (
-                <p className="field-note">{t("flights.partner.unavailable")}</p>
-              ) : null}
-            </div>
-          ) : null}
+          {directLink ? null : linkArea}
         </div>
       ) : null}
       {datePanel ? (

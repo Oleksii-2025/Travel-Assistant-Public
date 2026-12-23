@@ -72,9 +72,11 @@
 # changing one, build the image again ("build"), then "up -d" the api (and the bot, whose
 # Help and Privacy texts follow the same switches). The api also tells the Mini App what is
 # really available (GET /api/v1/me), so a missing key never leaves a search that can only
-# answer 503. TRAVELPAYOUTS_API_TOKEN, TRAVELPAYOUTS_MARKET (api only): needed by flights.
-# OJP_API_KEY, OJP_REQUESTOR_REF (api only): needed by trains. The two keys are secrets:
-# they reach only the api container at run time, never the image build.
+# answer 503. AVIASALES_SEARCH_LINKS_ENABLED (api only): exactly true or false, off when
+# unset. No build switch: "up -d api". TRAVELPAYOUTS_API_TOKEN, TRAVELPAYOUTS_MARKET (api
+# only): needed by flights. OJP_API_KEY, OJP_REQUESTOR_REF (api only): needed by trains. The
+# two keys are secrets: they reach only the api container at run time, never the image
+# build.
 #
 # Fixed here on purpose: * FLIGHT_AMOUNTS_POLICY "hidden": no flight amount leaves the
 # backend. * FLIGHT_OBSERVATIONS_ENABLED "false": Travelpayouts GraphQL is off.
@@ -188,6 +190,7 @@ services:
       SESSION_SIGNING_KEY: ${SESSION_SIGNING_KEY:-}
       WEB_GUEST_ENABLED: ${WEB_GUEST_ENABLED:-false}
       OUTBOUND_SIGNING_KEY: ${OUTBOUND_SIGNING_KEY:-}
+      AVIASALES_SEARCH_LINKS_ENABLED: ${AVIASALES_SEARCH_LINKS_ENABLED:-false}
       TRAVELPAYOUTS_API_TOKEN: ${TRAVELPAYOUTS_API_TOKEN:-}
       TRAVELPAYOUTS_MARKET: ${TRAVELPAYOUTS_MARKET:-}
       FLIGHT_AMOUNTS_POLICY: "hidden"

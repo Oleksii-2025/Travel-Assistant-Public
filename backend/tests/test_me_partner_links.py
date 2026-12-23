@@ -61,6 +61,7 @@ ME_FIELDS = {
     "home_airport",
     "home_airport_place",
     "partner_links_available",
+    "search_links_available",
     "flights_available",
     "trains_available",
 }
@@ -302,6 +303,7 @@ def test_me_tells_a_bool_only_never_a_configuration_value(
         "home_airport": None,
         "home_airport_place": None,
         "partner_links_available": True,
+        "search_links_available": False,
         "flights_available": True,
         "trains_available": False,
     }

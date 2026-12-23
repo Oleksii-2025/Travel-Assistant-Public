@@ -142,6 +142,8 @@ const CALLS: Record<string, (api: ApiClient, example: Example) => Promise<unknow
   "POST /api/v1/flights/estimates": (api, { request }) =>
     api.getFlightEstimates(request as unknown as FlightEstimatesRequest),
   // The JSON body exactly as the backend was asked (eight fields).
+  "POST /api/v1/flights/search-link": (api, { request }) =>
+    api.getSearchLink(request as unknown as PartnerLinkRequest),
   "POST /api/v1/flights/partner-link": (api, { request }) =>
     api.getPartnerLink(request as unknown as PartnerLinkRequest),
   // The JSON body exactly as the backend was asked (four fields).
@@ -162,6 +164,7 @@ function returned(example: Example): unknown {
     case "/api/v1/trains/stations":
       return body.stations;
     case "/api/v1/flights/partner-link":
+    case "/api/v1/flights/search-link":
       return body.url;
     default:
       return body;
@@ -247,7 +250,7 @@ const OPTIONAL_FOR_THE_APP = /^\$\.connections\[\]\.sbb_url /;
 /** `partner_links_available`, `flights_available` and
  * `trains_available` of GET/PATCH /me — missing or not a boolean is read as false (not
  * offered); the language and the airport are still shown. */
-const READ_AS_FALSE = /^\$\.(guest|(?:partner_links|flights|trains)_available) /;
+const READ_AS_FALSE = /^\$\.(guest|(?:partner_links|search_links|flights|trains)_available) /;
 
 function connectionsBody(): Record<string, unknown> {
   const example = SUCCESS.find((item) => item.name === "connections.search");
@@ -314,6 +317,7 @@ describe("the API client asks the way the backend was asked", () => {
       if (
         example.route === "/api/v1/flights/estimates" ||
         example.route === "/api/v1/flights/partner-link" ||
+        example.route === "/api/v1/flights/search-link" ||
         example.route === "/api/v1/flights/observations"
       ) {
         // Not a signed value like initData: the very same body.
