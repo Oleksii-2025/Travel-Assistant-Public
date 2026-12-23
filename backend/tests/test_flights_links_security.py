@@ -79,7 +79,9 @@ def src(n: int) -> str:
 def test_production_state_is_unchanged() -> None:
     assert SOURCE_HOSTS == frozenset() and PARTNER_URL_HOSTS == frozenset()
     assert ALLOWED_HOSTS == frozenset({"www.sbb.ch", "www.aviasales.com"})  # /out
-    assert SUB_IDS == frozenset({"telegram_bot", "telegram_miniapp"})
+    assert SUB_IDS == frozenset(
+        {"telegram_bot", "telegram_miniapp", "travel_assistant_web"}
+    )
     settings = load_settings(_env_file=None)
     assert settings.partner_links_enabled is False
     assert settings.partner_links_bot_enabled is False

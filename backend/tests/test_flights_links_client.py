@@ -52,7 +52,7 @@ from app.modules.flights.links_client import (
     PartnerUrlRejected,
     parse_retry_after,
 )
-from app.modules.flights.partner_links import PartnerLinkError, TrafficSource
+from app.modules.flights.partner_links import CONFIG_PROJECT, PartnerLinkError, TrafficSource
 from tests.fakes import FAKE_SECRETS
 
 TOKEN = FAKE_SECRETS["travelpayouts_api_token"]
@@ -431,6 +431,29 @@ def test_parse_retry_after_never_raises_on_odd_input(value: str | None) -> None:
     assert parse_retry_after(value) is None
 
 
+def test_the_plain_url_sent_back_is_not_a_partner_link() -> None:
+    """A "success" with the source URL itself has no attribution, even if its
+    host were an approved partner host."""
+    entry = {"url": src(1), "code": "success", "partner_url": src(1)}
+
+    async def main() -> object:
+        hosts = frozenset({SOURCE_HOST})
+        async with PartnerLinksClient(
+            SecretStr(TOKEN),
+            trs=TRS,
+            marker=MARKER,
+            source_hosts=hosts,
+            partner_hosts=hosts,
+            transport=httpx.MockTransport(
+                lambda _: httpx.Response(200, json=ok_answer([src(1)], links=[entry]))
+            ),
+        ) as links:
+            (outcome,) = await links.create_links([src(1)], sub_id=SUB_ID)
+            return outcome
+
+    assert asyncio.run(main()) == FailedLink(src(1), "not_converted")
+
+
 def test_the_hint_is_read_only_from_a_429() -> None:
     recorder = Recorder(lambda _: httpx.Response(503, json={}, headers={"Retry-After": "120"}))
     caught = fails(recorder, [src(1)])
@@ -496,7 +519,7 @@ def settings(**values: Any) -> Any:
 
 @pytest.mark.parametrize("source", list(TrafficSource))
 def test_from_settings_builds_a_client_from_server_settings(source: TrafficSource) -> None:
-    project = "bot" if source is TrafficSource.TELEGRAM_BOT else "miniapp"
+    project = CONFIG_PROJECT[source]
     values = {f"travelpayouts_{project}_trs": 5151, f"travelpayouts_{project}_marker": "777003"}
 
     async def main() -> None:

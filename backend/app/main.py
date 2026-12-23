@@ -63,39 +63,57 @@ def create_app(
     partner_links: PartnerLinks | None = None,
     flight_observations: FlightObservationsService | None = None,
 ) -> FastAPI:
-    """Build the app. ``database`` lets tests inject a fake. Otherwise an engine is created when
-    ``DATABASE_URL`` is set; creating it opens no connection, so the app also starts while
-    PostgreSQL is down (``/ready`` then answers 503). ``users`` (user lookup for Mini App
-    auth) and ``clock`` (Unix time) let tests inject fakes. By default users come from
-    ``UsersService`` over the real database; without one, and without Mini App auth
-    settings, the app still starts and ``POST /api/v1/auth/telegram`` answers 503.
-    ``places`` lets tests inject a service; by default the local catalog is loaded once here
-    (``PLACES_CATALOG_PATH``). If it is missing or invalid the app still starts and ``GET
-    /api/v1/places`` answers 503. ``trains`` lets tests inject a service (its OJP client on
-    a mock transport). By default it comes from ``TrainsService.from_settings`` — the only
-    factory, with the shared PostgreSQL request budget and this process's cache; without
-    trains settings or a database the app still starts and ``/api/v1/trains/*`` answer 503.
-    With ``TRAINS_ENABLED`` off (the default) no service is built and the endpoints answer
-    503 even if one is injected. A service built here is closed on shutdown; an injected one
-    belongs to the caller. ``flights`` lets tests inject a service (its Travelpayouts client
-    on a mock transport). By default it comes from ``FlightsService.from_settings`` — the
-    only factory of the client — and only while ``FLIGHTS_ENABLED`` is on (off by default:
-    no service, no client, ``POST /api/v1/flights/estimates`` answers 503, even if one is
-    injected). It is built over the database (the shared request budget); without a
-    database, a usable token or market the app still starts and the endpoint answers 503. A
-    service built here is closed on shutdown; an injected one belongs to the caller.
-    ``partner_links`` lets tests inject a registry (its client on a mock transport). ``POST
-    /api/v1/flights/partner-link`` answers 503, even if one is injected). A registry built
-    here is closed on shutdown; an injected one belongs to the caller.
+    """Build the app.
+
+    ``database`` lets tests inject a fake. Otherwise an engine is created when
+    ``DATABASE_URL`` is set; creating it opens no connection, so the app also
+    starts while PostgreSQL is down (``/ready`` then answers 503).
+
+    ``users`` (user lookup for Mini App auth) and ``clock`` (Unix time) let tests inject
+    fakes. By default users come from ``UsersService`` over the real database; without
+    one, and without Mini App auth settings, the app still starts and
+    ``POST /api/v1/auth/telegram`` answers 503.
+
+    ``places`` lets tests inject a service; by default the local catalog is loaded once
+    here (``PLACES_CATALOG_PATH``). If it is missing or invalid the app still starts and
+    ``GET /api/v1/places`` answers 503.
+
+    ``trains`` lets tests inject a service (its OJP client on a mock transport). By
+    default it comes from ``TrainsService.from_settings`` — the only factory, with the
+    shared PostgreSQL request budget and this process's cache; without trains settings or
+    a database the app still starts and ``/api/v1/trains/*`` answer 503. With
+    ``TRAINS_ENABLED`` off (the default) no service is built and the endpoints answer 503
+    even if one is injected. A service built here is closed on shutdown; an injected one
+    belongs to the caller.
+
+    ``flights`` lets tests inject a service (its Travelpayouts client on a mock
+    transport). By default it comes from ``FlightsService.from_settings`` — the only
+    factory of the client — and only while ``FLIGHTS_ENABLED`` is on (off by default: no
+    service, no client, ``POST /api/v1/flights/estimates`` answers 503, even if one is
+    injected). It is built over the database (the shared request budget);
+    without a database, a usable token or market the app still starts and the endpoint
+    answers 503. A service built here is closed on shutdown; an injected one belongs to
+    the caller.
+
+    ``partner_links`` lets tests inject a registry (its client on a mock transport). By
+    default it comes from ``PartnerLinks.from_settings`` for the projects of the
+    Mini App and the website that are on — the bot's project is
+    never built here —, and only while ``PARTNER_LINKS_MINIAPP_ENABLED`` or
+    ``PARTNER_LINKS_WEB_ENABLED`` is on and there is a database (off by default: no
+    service, no client; ``POST /api/v1/flights/partner-link`` answers 503, even if one is
+    injected). A registry built here is closed on shutdown; an injected one belongs to the
+    caller.
+
     ``flight_observations`` lets tests inject a service (its GraphQL client on a mock
     transport and a fake GraphQL budget). By default it comes from
     ``FlightObservationsService.from_settings`` over the database (its own PostgreSQL
     budget, 48 / 60 s, tables of migration 0006), and only while
     ``FLIGHT_OBSERVATIONS_ENABLED`` is on; without a database, a usable token or market the
-    app still starts and the endpoint answers 503. With the switch off (the default) ``POST
-    /api/v1/flights/observations`` answers 503 even if one is injected. If 0006 is not
-    applied, every request fails closed at the budget (503, nothing sent). A service built
-    here is closed on shutdown; an injected one belongs to the caller."""
+    app still starts and the endpoint answers 503. With the switch off (the default)
+    ``POST /api/v1/flights/observations`` answers 503 even if one is injected. If 0006 is
+    not applied, every request fails closed at the budget (503, nothing sent). A service
+    built here is closed on shutdown; an injected one belongs to the caller.
+    """
     if settings is None:
         settings = get_settings()
     configure_logging(settings.log_level, settings.secret_values())
@@ -129,13 +147,16 @@ def create_app(
         owned_observations = FlightObservationsService.from_settings(settings, database)
         flight_observations = owned_observations
     owned_partner_links: PartnerLinks | None = None
+    # Both switches off (the default): nothing built, nothing can be sent.
     if (
         partner_links is None
-        and settings.partner_links_on("miniapp")
+        and (settings.partner_links_on("miniapp") or settings.partner_links_on("web"))
         and isinstance(database, Database)
     ):
         owned_partner_links = PartnerLinks.from_settings(
-            settings, database, sources=(TrafficSource.TELEGRAM_MINIAPP,)
+            settings,
+            database,
+            sources=(TrafficSource.TELEGRAM_MINIAPP, TrafficSource.WEBSITE),
         )
         partner_links = owned_partner_links
 
@@ -213,6 +234,7 @@ def create_app(
     #
     app.include_router(health.router)
     app.include_router(api_v1_router)
+    # Public, outside /api/v1 (no session): opened in the external browser.
     app.include_router(outbound_router)
 
     # The built Mini App (MINIAPP_DIST_PATH), same origin as the API. It is
@@ -223,9 +245,12 @@ def create_app(
         app.router.default = site
     app.state.miniapp = site
 
+    # Cache-Control: no-store on every /api/v1/trains/* response, also the 401/429 of the
+    # session middleware, 422 of the shared handlers and 500.
     install_no_store(app, f"{API_V1_PREFIX}{trains_router.prefix}")
     # The same for /api/v1/flights/*: estimates are per user and short-lived;
     # the partner link shares the prefix.
     install_no_store(app, f"{API_V1_PREFIX}{flights_router.prefix}")
+    # Security headers on every response, 500 answers included.
     install_security_headers(app, settings)
     return app

@@ -319,8 +319,8 @@ INVALID_NUMBERS = [
 PROJECTS = list(PARTNER_LINKS_PROJECTS)
 KINDS = ["trs", "marker"]
 # Test values only; different per project.
-TRS_OF = {"bot": "4242", "miniapp": "4343"}
-MARKER_OF = {"bot": "777001", "miniapp": "777002"}
+TRS_OF = {"bot": "4242", "miniapp": "4343", "web": "4444"}
+MARKER_OF = {"bot": "777001", "miniapp": "777002", "web": "777003"}
 
 
 def field(project: str, kind: str) -> str:
@@ -351,6 +351,11 @@ def partner_links(project: str, **changes: object) -> dict[str, object]:
 def both(**changes: object) -> dict[str, object]:
     values = {**partner_links("bot"), **partner_links("miniapp"), **changes}
     return {name: value for name, value in values.items() if value is not None}
+
+
+def partner_links_only(project: str) -> dict[str, object]:
+    """Only the values of ``project`` (to add to ``both``)."""
+    return {name: value for name, value in partner_links(project).items() if project in name}
 
 
 def listed_names(message: str, project: str) -> list[str]:
@@ -604,8 +609,8 @@ def test_no_fallback_to_the_shared_marker_or_the_other_project(project: str, kin
     assert getattr(unchecked, f"partner_links_{kind}_number")(project) is None
 
 
-def test_both_projects_on_with_their_own_values_load() -> None:
-    settings = load_settings(_env_file=None, **both())
+def test_all_projects_on_with_their_own_values_load() -> None:
+    settings = load_settings(_env_file=None, **both(), **partner_links_only("web"))
     assert settings.partner_links_errors() == []
     for project in PROJECTS:
         assert settings.partner_links_on(project) is True
@@ -635,6 +640,19 @@ def test_both_projects_on_with_a_shared_trs_or_marker_stop_the_start(
     assert listed == [f"TRAVELPAYOUTS_BOT_{n} and TRAVELPAYOUTS_MINIAPP_{n}" for n in names]
     for value in ("4242", "777001"):
         assert value not in message
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("other", ["bot", "miniapp"])
+def test_the_website_never_shares_a_trs_or_marker_with_a_project_that_is_on(
+    other: str, kind: str
+) -> None:
+    shared = {"trs": TRS_OF, "marker": MARKER_OF}[kind][other]
+    values = {**partner_links(other), **partner_links("web", **{field("web", kind): shared})}
+    with pytest.raises(ConfigurationError, match="these must differ") as caught:
+        load_settings(_env_file=None, **values)
+    assert f"{env(other, kind)} and {env('web', kind)}" in str(caught.value)
+    assert shared not in str(caught.value)
 
 
 @pytest.mark.parametrize("project", PROJECTS)
@@ -675,7 +693,9 @@ def test_the_former_trs_stops_the_start_only_while_a_project_is_on(project: str)
     assert "TRAVELPAYOUTS_TRS is no longer read" in message and "4242" not in message
 
 
-@pytest.mark.parametrize("name", ["web", "Bot", "MINIAPP", "bot ", "", None, 1, "telegram_bot"])
+@pytest.mark.parametrize(
+    "name", ["website", "Web", "Bot", "MINIAPP", "bot ", "", None, 1, "telegram_bot"]
+)
 def test_an_unknown_project_is_refused_never_guessed(name: object) -> None:
     settings = load_settings(_env_file=None, **both())
     for method in (
@@ -689,7 +709,12 @@ def test_an_unknown_project_is_refused_never_guessed(name: object) -> None:
 
 
 def test_project_identifiers_are_masked_in_logs() -> None:
-    values = load_settings(_env_file=None, **both(), travelpayouts_marker=FAKE_MARKER)
+    values = load_settings(
+        _env_file=None,
+        **both(),
+        **partner_links_only("web"),
+        travelpayouts_marker=FAKE_MARKER,
+    )
     masked = values.secret_values()
     for project in PROJECTS:
         assert TRS_OF[project] in masked and MARKER_OF[project] in masked

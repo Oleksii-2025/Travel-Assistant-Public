@@ -50,9 +50,10 @@ from tests.test_flights_links_service import Clock, FakeLinksBudget
 TOKEN = FAKE_SECRETS["travelpayouts_api_token"]
 BOT = TrafficSource.TELEGRAM_BOT
 MINIAPP = TrafficSource.TELEGRAM_MINIAPP
+WEBSITE = TrafficSource.WEBSITE
 # Test values only: every project has its own trs and marker.
-TRS = {BOT: 4242, MINIAPP: 4343}
-MARKER = {BOT: "777001", MINIAPP: "777002"}
+TRS = {BOT: 4242, MINIAPP: 4343, WEBSITE: 4444}
+MARKER = {BOT: "777001", MINIAPP: "777002", WEBSITE: "777003"}
 SOURCE_HOST = "www.aviasales.com"  # test value only; not an approved host
 PARTNER_HOST = "partner.example"  # test value only
 SOURCES = frozenset({SOURCE_HOST})
@@ -145,9 +146,13 @@ def approved_source_host(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_each_source_has_its_own_project_and_sub_id() -> None:
-    assert set(TrafficSource) == {BOT, MINIAPP}
-    assert dict(SUB_ID_OF) == {BOT: "telegram_bot", MINIAPP: "telegram_miniapp"}
-    assert dict(CONFIG_PROJECT) == {BOT: "bot", MINIAPP: "miniapp"}
+    assert set(TrafficSource) == {BOT, MINIAPP, WEBSITE}
+    assert dict(SUB_ID_OF) == {
+        BOT: "telegram_bot",
+        MINIAPP: "telegram_miniapp",
+        WEBSITE: "travel_assistant_web",
+    }
+    assert dict(CONFIG_PROJECT) == {BOT: "bot", MINIAPP: "miniapp", WEBSITE: "web"}
     assert sorted(CONFIG_PROJECT.values()) == sorted(PARTNER_LINKS_PROJECTS)
     assert SUB_IDS == frozenset(SUB_ID_OF.values())
     assert len(set(SUB_ID_OF.values())) == len(SUB_ID_OF)
@@ -579,10 +584,32 @@ def test_no_secret_in_errors_reprs_or_headers(database: Database) -> None:
             _settings(), database, transport=httpx.MockTransport(provider)
         )
         async with links:
-            for source in TrafficSource:
+            for source in (BOT, MINIAPP):
                 service = links._services[source]
                 assert TOKEN not in repr(service) and TOKEN not in repr(service._client)
             assert repr(links) == "PartnerLinks()"
+
+    run(main())
+
+
+def test_the_website_project_sends_only_the_approved_search_page(database: Database) -> None:
+    values = {
+        "partner_links_bot_enabled": None,
+        "partner_links_web_enabled": True,
+        "travelpayouts_web_trs": TRS[WEBSITE],
+        "travelpayouts_web_marker": MARKER[WEBSITE],
+    }
+
+    async def main() -> None:
+        async with PartnerLinks.from_settings(_settings(**values), database) as links:
+            assert links.is_on(WEBSITE) and links.is_on(MINIAPP) and not links.is_on(BOT)
+            for source, hosts in ((WEBSITE, SOURCES), (MINIAPP, frozenset())):
+                service = links._services[source]
+                assert service._client._source_hosts == hosts
+                assert service._cache._source_hosts == hosts
+                assert links.partner_hosts(source) == frozenset()  # none approved yet
+            client = links._services[WEBSITE]._client
+            assert (client.trs, client.marker) == (4444, 777003)
 
     run(main())
 
@@ -665,7 +692,10 @@ def test_services_are_built_and_asked_only_through_the_registry() -> None:
     assert [ast.unparse(k.value) for c in inner for k in c.keywords] == ["sub_id_for(source)"]
 
 
-def test_partner_links_stay_off_and_are_wired_for_the_mini_app_only() -> None:
+def test_partner_links_stay_off_and_are_wired_for_the_mini_app_and_the_website() -> None:
+    """Off by default; wired for the Mini App and the website
+    only: outside the flights modules ``app.main`` alone names the registry or the sources,
+    and only these two; the bot never does."""
     settings = load_settings(_env_file=None)
     assert settings.partner_links_errors() == []
     for project in PARTNER_LINKS_PROJECTS:
@@ -689,7 +719,7 @@ def test_partner_links_stay_off_and_are_wired_for_the_mini_app_only() -> None:
         and isinstance(node.value, ast.Name)
         and node.value.id == "TrafficSource"
     }
-    assert members == {"TrafficSource.TELEGRAM_MINIAPP"}
+    assert members == {"TrafficSource.TELEGRAM_MINIAPP", "TrafficSource.WEBSITE"}
     calls = [
         node
         for node in ast.walk(trees["app.main"])
@@ -700,8 +730,9 @@ def test_partner_links_stay_off_and_are_wired_for_the_mini_app_only() -> None:
     ]
     assert len(calls) == 1
     assert [ast.unparse(k.value) for k in calls[0].keywords if k.arg == "sources"] == [
-        "(TrafficSource.TELEGRAM_MINIAPP,)"
+        "(TrafficSource.TELEGRAM_MINIAPP, TrafficSource.WEBSITE)"
     ]
+    # ``links.search_link`` is called in one place with the source it was given.
     router = trees["app.modules.flights.links_router"]
     assert "TELEGRAM_BOT" not in ast.unparse(router)
     searches = [
@@ -711,8 +742,18 @@ def test_partner_links_stay_off_and_are_wired_for_the_mini_app_only() -> None:
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "search_link"
     ]
-    assert [ast.unparse(node.args[0]) for node in searches] == ["SOURCE"]
+    assert [ast.unparse(node.args[0]) for node in searches] == ["source"]
     assert "SOURCE: Final = TrafficSource.TELEGRAM_MINIAPP" in ast.unparse(router)
+    assert "WEBSITE: Final = TrafficSource.WEBSITE" in ast.unparse(router)
+    for module, constant in (("links_router", "SOURCE"), ("search_link_router", "WEBSITE")):
+        named = [
+            ast.unparse(node.args[0])
+            for node in ast.walk(trees[f"app.modules.flights.{module}"])
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "signed_partner_link"
+        ]
+        assert named == [constant], module
     assert not [module for module in users if module.startswith("app.bot")]
 
 

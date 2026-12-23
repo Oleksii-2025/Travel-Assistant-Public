@@ -99,7 +99,8 @@ export function partnerLinkBlock(form: SearchForm, today: IsoDate): LinkBlock | 
 export type PartnerLinkState =
   | { status: "none" }
   | { status: "loading"; query: PartnerLinkRequest }
-  | { status: "ready"; query: PartnerLinkRequest; url: string }
+  /** `partner`: whether the link is a partner link (the website may get a plain one). */
+  | { status: "ready"; query: PartnerLinkRequest; url: string; partner?: boolean }
   | { status: "unavailable"; query: PartnerLinkRequest }
   | { status: "off" };
 

@@ -1,8 +1,15 @@
-"""``POST /api/v1/flights/search-link``. The client can send neither a host nor a URL
+"""``POST /api/v1/flights/search-link``. The step from a flight search to current offers and
+a purchase: a signed ``/out`` link for the route, the dates, one way or return, the cabin
+and the passengers of the form. The server decides which of two kinds it is; the client
+cannot ask for one. No token, marker, ``trs`` or ``sub_id``, no commission and no outgoing
+request: only text built here. Common rules: The client can send neither a host nor a URL
 (unknown fields: 422). **Off by default.** 503 ``service_unavailable`` (``retryable:
 false``) unless ``FLIGHTS_ENABLED`` and ``AVIASALES_SEARCH_LINKS_ENABLED`` are on and signed
 links can be built (``OUTBOUND_SIGNING_KEY`` and ``MINIAPP_URL``). ``GET /api/v1/me``
-reports the same. Nothing about offers, prices or seats is claimed.
+reports the same. **Answer.** ``{"url": <signed /out link> | null, "partner": bool}``;
+``partner`` is true only for a verified partner link, so the website can say so. ``null``
+also for a search the documented format cannot express (a date in the past or more than 364
+days ahead). Nothing about offers, prices or seats is claimed.
 """
 
 from __future__ import annotations
@@ -12,27 +19,33 @@ from typing import Final
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from app.core.errors import ApiError
 from app.modules.auth.dependencies import Caller, GuestUser
 from app.modules.flights.links_router import (
     NO_STORE,
+    WEBSITE,
     ZURICH,
     PartnerLinkRequest,
-    PartnerLinkResponse,
     invalid_search,
+    partner_links_ready,
+    search_request,
+    signed_partner_link,
 )
-from app.modules.flights.search_url import (
-    DIRECT_SEARCH_HOST,
-    SearchCabin,
-    SearchRequest,
-    SearchUrlError,
-    search_url,
-)
+from app.modules.flights.search_url import DIRECT_SEARCH_HOST, SearchUrlError, search_url
 from app.modules.outbound.links import OutboundLinkBuilder
 from app.modules.outbound.targets import is_allowed_target
 
 router = APIRouter(prefix="/flights", tags=["flights"])
+
+
+class SearchLinkResponse(BaseModel):
+    # A signed /out link, or null: show no button.
+    url: str | None
+    # Whether ``url`` leads to a verified partner link (false for the plain page and null).
+    partner: bool
+
 
 _ERRORS_DOC: Final = {
     401: {"description": "No valid session"},
@@ -49,43 +62,59 @@ def _builder(state: object) -> OutboundLinkBuilder | None:
     if getattr(settings, "aviasales_search_links_enabled", False) is not True:
         return None
     outbound: OutboundLinkBuilder | None = getattr(state, "outbound_links", None)
-    if not isinstance(outbound, OutboundLinkBuilder):
-        return None
-    return outbound if is_allowed_target(f"https://{DIRECT_SEARCH_HOST}/") else None
+    return outbound if isinstance(outbound, OutboundLinkBuilder) else None
+
+
+def _partner_mode(state: object) -> bool:
+    return getattr(getattr(state, "settings", None), "partner_links_web_enabled", False) is True
 
 
 def search_links_available(state: object) -> bool:
-    return _builder(state) is not None
+    if _builder(state) is None:
+        return False
+    if _partner_mode(state):
+        return partner_links_ready(state, WEBSITE) is not None
+    return is_allowed_target(f"https://{DIRECT_SEARCH_HOST}/")
 
 
-@router.post("/search-link", response_model=PartnerLinkResponse, responses=_ERRORS_DOC)
-def search_link(request: Request, user: Caller, body: PartnerLinkRequest) -> JSONResponse:
-    outbound = _builder(request.app.state)
-    if outbound is None or not isinstance(user, GuestUser):
-        raise ApiError(503, "service_unavailable", retryable=False, headers=NO_STORE)
+@router.post("/search-link", response_model=SearchLinkResponse, responses=_ERRORS_DOC)
+async def search_link(request: Request, user: Caller, body: PartnerLinkRequest) -> JSONResponse:
+    """The signed link of one search, or ``null`` (see the module notes)."""
+    state = request.app.state
+    outbound = _builder(state)
+    if outbound is None or not isinstance(user, GuestUser) or not search_links_available(state):
+        raise _unavailable()
     refused = invalid_search(body)
     if refused is not None:
         return refused
-    now = float(request.app.state.clock())
-    search = SearchRequest(
-        origin=body.origin,
-        destination=body.destination,
-        depart=body.depart_date,
-        return_date=body.return_date,
-        cabin=SearchCabin(body.cabin),
-        adults=body.adults,
-        children=body.children,
-        infants=body.infants,
-    )
+    now = float(state.clock())
+    if not _partner_mode(state):
+        return _answer(_plain(outbound, body, now), partner=False)
+    ready = partner_links_ready(state, WEBSITE)
+    if ready is None:
+        raise _unavailable()
+    links, outbound = ready
+    url = await signed_partner_link(WEBSITE, links, outbound, body, now)
+    return _answer(url, partner=url is not None)
+
+
+def _plain(outbound: OutboundLinkBuilder, body: PartnerLinkRequest, now: float) -> str | None:
     try:
         target = search_url(
-            search,
+            search_request(body),
             today=datetime.fromtimestamp(now, ZURICH).date(),
             host=DIRECT_SEARCH_HOST,
             allowed_hosts=frozenset({DIRECT_SEARCH_HOST}),
         )
     except SearchUrlError:
-        url = None
-    else:
-        url = outbound.link(target, now=now)
-    return JSONResponse(content=PartnerLinkResponse(url=url).model_dump(), headers=NO_STORE)
+        return None
+    return outbound.link(target, now=now)
+
+
+def _unavailable() -> ApiError:
+    return ApiError(503, "service_unavailable", retryable=False, headers=NO_STORE)
+
+
+def _answer(url: str | None, *, partner: bool) -> JSONResponse:
+    content = SearchLinkResponse(url=url, partner=partner).model_dump()
+    return JSONResponse(content=content, headers=NO_STORE)

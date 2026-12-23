@@ -69,6 +69,7 @@ from app.core.errors import (
 from app.modules.flights.partner_links import (
     CONFIG_PROJECT,
     PARTNER_URL_HOSTS,
+    WEBSITE_SOURCE_HOSTS,
     TrafficSource,
     acceptable_partner_url,
     check_link_batch,
@@ -178,6 +179,7 @@ class PartnerUrlRejected(ProviderBadResponse):
 LINK_FAILED: Final = "link_failed"
 EMPTY_PARTNER_URL: Final = "empty_partner_url"
 PARTNER_URL_REJECTED: Final = "partner_url_rejected"
+NOT_CONVERTED: Final = "not_converted"  # the plain source URL came back
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,7 +191,7 @@ class CreatedLink:
 @dataclass(frozen=True, slots=True)
 class FailedLink:
     source_url: str
-    reason: str
+    reason: str  # LINK_FAILED, EMPTY_PARTNER_URL, NOT_CONVERTED or PARTNER_URL_REJECTED
 
 
 type LinkOutcome = CreatedLink | FailedLink
@@ -268,7 +270,8 @@ class PartnerLinksClient:
             raise ConfigurationError(f"TRAVELPAYOUTS_{upper}_TRS is missing or invalid")
         if settings.partner_links_marker_number(project) is None:
             raise ConfigurationError(f"TRAVELPAYOUTS_{upper}_MARKER is missing or invalid")
-        return cls(token, trs=trs, marker=marker, transport=transport)
+        hosts = WEBSITE_SOURCE_HOSTS if source is TrafficSource.WEBSITE else SOURCE_HOSTS
+        return cls(token, trs=trs, marker=marker, source_hosts=hosts, transport=transport)
 
     def __repr__(self) -> str:
         return "PartnerLinksClient()"
@@ -389,6 +392,8 @@ class PartnerLinksClient:
         partner_url = entry.get("partner_url")
         if not isinstance(partner_url, str) or not partner_url.strip():
             return FailedLink(url, EMPTY_PARTNER_URL)
+        if partner_url == url:
+            return FailedLink(url, NOT_CONVERTED)
         if not acceptable_partner_url(partner_url, self._partner_hosts):
             return FailedLink(url, PARTNER_URL_REJECTED)
         return CreatedLink(url, partner_url)

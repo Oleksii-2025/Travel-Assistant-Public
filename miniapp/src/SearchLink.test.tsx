@@ -18,8 +18,8 @@ import {
   guestMe,
   hiddenDay,
   me,
-  partnerLink,
   places,
+  searchLink,
   session,
 } from "./test/fakeBackend";
 
@@ -41,7 +41,7 @@ interface Setup {
 function open({
   language = "en",
   available = true,
-  onLink = () => partnerLink(LINK),
+  onLink = () => searchLink(LINK),
   onEstimates = (day) => flightEstimates({ selected_date: day, amounts_shown: false, selected: hiddenDay(day, 1), other_dates: [] }),
   telegram = false,
 }: Setup = {}) {
@@ -123,13 +123,13 @@ describe("the Aviasales search link of a website guest", () => {
     expect(sent()).toEqual([]);
 
     await user.click(button("Search flights"));
-    const go = await screen.findByRole("button", { name: "Open on Aviasales" });
+    const go = await screen.findByRole("button", { name: "Continue to purchase on Aviasales" });
     const list = await screen.findByRole("heading", { name: text("en", "flights.results_title") });
     expect(go.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(estimates()).toHaveLength(1);
     expect(sent()).toEqual([ONE_WAY]);
     expect(screen.getByText(text("en", "flights.direct.note"))).toBeInTheDocument();
-    expect(screen.queryByText(text("en", "flights.partner.note"))).toBeNull();
+    expect(screen.queryByText(text("en", "flights.direct.partner"))).toBeNull();
 
     expect(opened).not.toHaveBeenCalled();
     await user.click(go);
@@ -150,7 +150,7 @@ describe("the Aviasales search link of a website guest", () => {
     if (premium) await business(user);
 
     await user.click(button("Search flights"));
-    expect(await screen.findByRole("button", { name: "Open on Aviasales" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Continue to purchase on Aviasales" })).toBeEnabled();
     expect(sent()).toEqual([{ ...ONE_WAY, return_date: "2026-12-15", cabin }]);
     expect(estimates()).toHaveLength(0);
   });
@@ -164,7 +164,7 @@ describe("the Aviasales search link of a website guest", () => {
     expect(screen.getByText(text("en", "flights.unsupported.cabin.link"))).toBeInTheDocument();
 
     await user.click(button("Search flights"));
-    expect(await screen.findByRole("button", { name: "Open on Aviasales" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Continue to purchase on Aviasales" })).toBeEnabled();
     expect(sent()).toEqual([{ ...ONE_WAY, cabin: "business" }]);
     expect(estimates()).toHaveLength(0);
   });
@@ -175,17 +175,41 @@ describe("the Aviasales search link of a website guest", () => {
     await failing.user.click(screen.getByRole("radio", { name: "One way" }));
     await day(failing.user, /^Departure date/, "Thursday, 10 December 2026");
     await failing.user.click(button("Search flights"));
-    expect(await screen.findByRole("button", { name: "Open on Aviasales" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Continue to purchase on Aviasales" })).toBeEnabled();
   });
 
-  it("an answer on another origin: no button, one neutral line", async () => {
-    const { user, opened } = open({ onLink: () => partnerLink("https://evil.example/out?u=x&exp=1&sig=y") });
+  it("a partner link says so, in addition to the note, and opens the signed link", async () => {
+    const { user, opened, sent } = open({ onLink: () => searchLink(LINK, true) });
+    await route(user);
+    await user.click(screen.getByRole("radio", { name: "One way" }));
+    await day(user, /^Departure date/, "Thursday, 10 December 2026");
+    await user.click(button("Search flights"));
+    const go = await screen.findByRole("button", { name: "Continue to purchase on Aviasales" });
+    expect(screen.getByText(text("en", "flights.direct.partner"))).toBeInTheDocument();
+    expect(screen.getByText(text("en", "flights.direct.note"))).toBeInTheDocument();
+    expect(sent()).toEqual([ONE_WAY]); // the page neither asks for a kind nor sends a marker
+    await user.click(go);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(LINK, "_blank", "noopener,noreferrer");
+  });
+
+  it("no partner link could be made: no button, one neutral line", async () => {
+    const { user } = open({ onLink: () => searchLink(null) });
     await route(user);
     await user.click(screen.getByRole("radio", { name: "One way" }));
     await day(user, /^Departure date/, "Thursday, 10 December 2026");
     await user.click(button("Search flights"));
     expect(await screen.findByText(text("en", "flights.partner.unavailable"))).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Open on Aviasales" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Continue to purchase on Aviasales" })).toBeNull();
+  });
+
+  it("an answer on another origin: no button, one neutral line", async () => {
+    const { user, opened } = open({ onLink: () => searchLink("https://evil.example/out?u=x&exp=1&sig=y") });
+    await route(user);
+    await user.click(screen.getByRole("radio", { name: "One way" }));
+    await day(user, /^Departure date/, "Thursday, 10 December 2026");
+    await user.click(button("Search flights"));
+    expect(await screen.findByText(text("en", "flights.partner.unavailable"))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue to purchase on Aviasales" })).toBeNull();
     expect(opened).not.toHaveBeenCalled();
   });
 
@@ -202,14 +226,14 @@ describe("the Aviasales search link of a website guest", () => {
     expect(links()).toHaveLength(0);
   });
 
-  it.each(LANGUAGES)("%s: the way on is explained, without calling it a partner link", async (language) => {
+  it.each(LANGUAGES)("%s: a plain link is explained, without calling it a partner link", async (language) => {
     const { user } = open({ language });
     await route(user);
     await user.click(screen.getByRole("radio", { name: text(language, "trip.one_way") }));
     await user.click(document.querySelector<HTMLButtonElement>(".date-fields button")!);
     await user.click(document.querySelector<HTMLButtonElement>(".sheet button[aria-label*='10'][aria-label*='2026']:not(:disabled)")!);
     await user.click(button(text(language, "route.search")));
-    expect(await screen.findByRole("button", { name: text(language, "flights.partner.open") })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: text(language, "flights.direct.open") })).toBeEnabled();
     const note = text(language, "flights.direct.note");
     expect(screen.getByText(note)).toBeInTheDocument();
     expect(note).not.toMatch(/partner|partenaire|партн|CHF/i);

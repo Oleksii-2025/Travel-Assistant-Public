@@ -29,6 +29,7 @@ SECRET_VARIABLES = {
     "TUNNEL_TOKEN",
 }
 
+# Switches that stay off by default: each only as a commented example.
 OFF_SWITCHES = {
     "FLIGHTS_ENABLED": "false",
     "AVIASALES_SEARCH_LINKS_ENABLED": "false",
@@ -39,6 +40,7 @@ OFF_SWITCHES = {
     "FLIGHT_AMOUNTS_POLICY": "hidden",
     "PARTNER_LINKS_BOT_ENABLED": "false",
     "PARTNER_LINKS_MINIAPP_ENABLED": "false",
+    "PARTNER_LINKS_WEB_ENABLED": "false",
     "VITE_PARTNER_LINKS_ENABLED": "false",
     "FLIGHT_OBSERVATIONS_ENABLED": "false",
     "VITE_FLIGHT_OBSERVATIONS_ENABLED": "false",
@@ -317,6 +319,7 @@ def test_template_values_load_with_the_integrations_off() -> None:
 
 
 def test_production_mode_needs_no_integration_secrets() -> None:
+    # As on the server: production, integrations off, no Travelpayouts or OJP value.
     loaded = _template_settings(app_env="production")
     assert loaded["production"] is True
     assert loaded["flights_enabled"] is False
@@ -338,22 +341,31 @@ VARIABLES: dict[str, tuple[str, str, bool]] = {
     "TELEGRAM_WEBHOOK_SECRET": (SECRET, "", False),
     # Public https address, not secret, but each deployment has its own.
     "MINIAPP_URL": (EMPTY, "", False),
+    # Travelpayouts (flights, off)
     "TRAVELPAYOUTS_API_TOKEN": (SECRET, "", False),
+    # Not secret (it is part of every partner link), but it identifies
+    # the operator's partner account: no example value, and none until flights are enabled.
     "TRAVELPAYOUTS_MARKER": (EMPTY, "", False),
+    # Not secret; there is no default.
     "TRAVELPAYOUTS_MARKET": (EMPTY, "", False),
     "FLIGHTS_ENABLED": (DEMO, "false", True),
     "FLIGHT_AMOUNTS_POLICY": (DEMO, "hidden", True),
     "VITE_FLIGHTS_ENABLED": (DEMO, "false", True),
     "FLIGHT_OBSERVATIONS_ENABLED": (DEMO, "false", True),
     "VITE_FLIGHT_OBSERVATIONS_ENABLED": (DEMO, "false", True),
-    # Partner Links, one project per traffic source.
+    # Partner Links, one project per traffic source. Not secret, but each
+    # identifies one of the operator's Travelpayouts projects: no example value.
     "PARTNER_LINKS_BOT_ENABLED": (DEMO, "false", True),
     "TRAVELPAYOUTS_BOT_TRS": (EMPTY, "", False),
     "TRAVELPAYOUTS_BOT_MARKER": (EMPTY, "", False),
     "PARTNER_LINKS_MINIAPP_ENABLED": (DEMO, "false", True),
     "TRAVELPAYOUTS_MINIAPP_TRS": (EMPTY, "", False),
     "TRAVELPAYOUTS_MINIAPP_MARKER": (EMPTY, "", False),
-    "VITE_PARTNER_LINKS_ENABLED": (DEMO, "false", True),
+    "PARTNER_LINKS_WEB_ENABLED": (DEMO, "false", True),
+    "TRAVELPAYOUTS_WEB_TRS": (EMPTY, "", False),
+    "TRAVELPAYOUTS_WEB_MARKER": (EMPTY, "", False),
+    "VITE_PARTNER_LINKS_ENABLED": (DEMO, "false", True),  # build time only
+    # OJP 2.0 (trains, off)
     "OJP_API_KEY": (SECRET, "", False),
     # Not secret, but registered for one key (suffix _test, _int or _prod): no example.
     "OJP_REQUESTOR_REF": (EMPTY, "", False),
@@ -404,6 +416,7 @@ VARIABLES: dict[str, tuple[str, str, bool]] = {
     "TUNNEL_TOKEN": (SECRET, "", False),
 }
 
+# Variables of the integrations that are off: no value may be filled in for them.
 DISABLED_INTEGRATIONS = {
     "TRAVELPAYOUTS_API_TOKEN",
     "TRAVELPAYOUTS_MARKER",
@@ -471,6 +484,7 @@ def test_inventory_is_consistent() -> None:
             assert value, name
     for name in DISABLED_INTEGRATIONS:
         assert VARIABLES[name][0] in {SECRET, EMPTY}, name
+    # The integration switches: off, and only as commented examples.
     for name, value in OFF_SWITCHES.items():
         assert VARIABLES[name] == (DEMO, value, True), name
     # Secret-looking names are either secrets or explained exceptions. Whole parts of the

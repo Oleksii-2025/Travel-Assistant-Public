@@ -1033,6 +1033,31 @@
       "title": "PartnerLinkResponse",
       "type": "object"
     },
+    "SearchLinkResponse": {
+      "properties": {
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Url"
+        },
+        "partner": {
+          "title": "Partner",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "url",
+        "partner"
+      ],
+      "title": "SearchLinkResponse",
+      "type": "object"
+    },
     "ObservationsResponse": {
       "$defs": {
         "ObservationConnectionItem": {
@@ -3025,9 +3050,10 @@
       "headers": {
         "cache-control": "no-store"
       },
-      "schema": "PartnerLinkResponse",
+      "schema": "SearchLinkResponse",
       "body": {
-        "url": "https://app.example.test/out?u=https%3A%2F%2Fwww.aviasales.com%2Fsearch%2FZRH1402PAR20021&exp=1800086400&sig=AKRz2-gv2BmSXm0AfP-pL5eMYnTXbrHm0OEW_b5zDsQ"
+        "url": "https://app.example.test/out?u=https%3A%2F%2Fwww.aviasales.com%2Fsearch%2FZRH1402PAR20021&exp=1800086400&sig=AKRz2-gv2BmSXm0AfP-pL5eMYnTXbrHm0OEW_b5zDsQ",
+        "partner": false
       }
     },
     {
@@ -3049,9 +3075,10 @@
       "headers": {
         "cache-control": "no-store"
       },
-      "schema": "PartnerLinkResponse",
+      "schema": "SearchLinkResponse",
       "body": {
-        "url": null
+        "url": null,
+        "partner": false
       }
     },
     {

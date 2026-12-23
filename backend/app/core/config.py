@@ -20,6 +20,7 @@ import ipaddress
 import re
 from enum import StrEnum
 from functools import lru_cache
+from itertools import combinations
 from pathlib import Path
 from typing import Final, Literal
 from urllib.parse import urlsplit
@@ -96,7 +97,8 @@ FLIGHT_AMOUNTS_T1T2_V1: Final = "t1t2-v1"
 # TRAVELPAYOUTS_<P>_TRS, TRAVELPAYOUTS_<P>_MARKER. No project falls back on another's
 # values or on TRAVELPAYOUTS_MARKER (the Data API / ``/out`` marker). The flights module
 # maps its ``TrafficSource`` onto these names.
-PARTNER_LINKS_PROJECTS: Final[tuple[str, ...]] = ("bot", "miniapp")
+# "web" is the public website.
+PARTNER_LINKS_PROJECTS: Final[tuple[str, ...]] = ("bot", "miniapp", "web")
 
 
 class Environment(StrEnum):
@@ -253,7 +255,9 @@ class Settings(BaseSettings):
     # Plain Aviasales search link of the website (not a secret): POST
     # /api/v1/flights/search-link gives a guest a signed /out link to the documented search
     # page of www.aviasales.com. Off by default; also needs FLIGHTS_ENABLED,
-    # OUTBOUND_SIGNING_KEY and MINIAPP_URL (else 503).
+    # OUTBOUND_SIGNING_KEY and MINIAPP_URL (else 503). While PARTNER_LINKS_WEB_ENABLED
+    # (below) is off it is the plain search page: no Links API, no marker, no commission.
+    # With it on only a verified partner link is given, never the plain one.
     aviasales_search_links_enabled: bool = False
     # Kept only to refuse it: a true value stops the start (ConfigurationError) — never mapped
     # onto a project and never a silent switch-off.
@@ -263,13 +267,17 @@ class Settings(BaseSettings):
     # project that is on needs TRAVELPAYOUTS_API_TOKEN, its own TRS and marker (plain
     # positive decimal numbers, at most a bigint, kept exactly as written: "0123" is
     # refused, never 123) and DATABASE_URL; anything missing or invalid stops the start,
-    # naming variables only.
+    # naming variables only. A switch alone sends no request and shows no link: the hosts of
+    # partner links must also be approved in the code.
     partner_links_bot_enabled: bool = False
     partner_links_miniapp_enabled: bool = False
+    partner_links_web_enabled: bool = False
     travelpayouts_bot_trs: str | None = None
     travelpayouts_bot_marker: str | None = None
     travelpayouts_miniapp_trs: str | None = None
     travelpayouts_miniapp_marker: str | None = None
+    travelpayouts_web_trs: str | None = None
+    travelpayouts_web_marker: str | None = None
 
     # --- Train search ---
     # Off by default: a missing or empty TRAINS_ENABLED means false. While off, no
@@ -358,6 +366,8 @@ class Settings(BaseSettings):
         "travelpayouts_bot_marker",
         "travelpayouts_miniapp_trs",
         "travelpayouts_miniapp_marker",
+        "travelpayouts_web_trs",
+        "travelpayouts_web_marker",
         mode="before",
     )
     @classmethod
@@ -468,6 +478,7 @@ class Settings(BaseSettings):
         return self
 
     def partner_links_on(self, project: str) -> bool:
+        """Whether the Partner Links switch of ``project`` ("bot", "miniapp" or "web") is on."""
         return getattr(self, f"partner_links_{_partner_project(project)}_enabled") is True
 
     def partner_links_trs_number(self, project: str) -> int | None:
@@ -504,7 +515,8 @@ class Settings(BaseSettings):
         if self.partner_links_enabled:
             errors.append(
                 "PARTNER_LINKS_ENABLED is no longer read: set "
-                "PARTNER_LINKS_BOT_ENABLED and/or PARTNER_LINKS_MINIAPP_ENABLED instead"
+                "PARTNER_LINKS_BOT_ENABLED, PARTNER_LINKS_MINIAPP_ENABLED and/or "
+                "PARTNER_LINKS_WEB_ENABLED instead"
             )
         on = [project for project in PARTNER_LINKS_PROJECTS if self.partner_links_on(project)]
         for project in on:
@@ -522,18 +534,19 @@ class Settings(BaseSettings):
                 "TRAVELPAYOUTS_TRS is no longer read: each Partner Links project "
                 "has its own TRAVELPAYOUTS_<P>_TRS; remove TRAVELPAYOUTS_TRS"
             )
-        if len(on) == len(PARTNER_LINKS_PROJECTS) and not errors:
+        for first, second in combinations(on, 2) if not errors else ():
+            one, two = first.upper(), second.upper()
             same = [
-                f"TRAVELPAYOUTS_BOT_{kind} and TRAVELPAYOUTS_MINIAPP_{kind}"
+                f"TRAVELPAYOUTS_{one}_{kind} and TRAVELPAYOUTS_{two}_{kind}"
                 for kind, number in (
                     ("TRS", self.partner_links_trs_number),
                     ("MARKER", self.partner_links_marker_number),
                 )
-                if number("bot") == number("miniapp")
+                if number(first) == number(second)
             ]
             if same:
                 errors.append(
-                    "PARTNER_LINKS_BOT_ENABLED and PARTNER_LINKS_MINIAPP_ENABLED are on, but "
+                    f"PARTNER_LINKS_{one}_ENABLED and PARTNER_LINKS_{two}_ENABLED are on, but "
                     "these must differ: "
                     + ", ".join(same)
                     + " (each project needs its own trs; the request budget is counted per "
@@ -606,6 +619,8 @@ _MASKED_IDENTIFIERS: Final = frozenset(
         "travelpayouts_bot_marker",
         "travelpayouts_miniapp_trs",
         "travelpayouts_miniapp_marker",
+        "travelpayouts_web_trs",
+        "travelpayouts_web_marker",
     }
 )
 

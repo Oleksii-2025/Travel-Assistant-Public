@@ -196,12 +196,12 @@ def test_the_guest_routes_are_exactly_the_agreed_ones() -> None:
         ("GET", "/api/v1/trains/connections"),
         ("POST", "/api/v1/flights/estimates"),
         ("POST", "/api/v1/flights/observations"),
+        ("POST", "/api/v1/flights/search-link"),  # may reach the Links API
     }
     assert GUEST_API_V1_ROUTES - GUEST_SEARCH_ROUTES == {
         ("GET", "/api/v1/me"),
         ("GET", "/api/v1/places"),
         ("GET", "/api/v1/places/swiss-departures"),
-        ("POST", "/api/v1/flights/search-link"),
     }
 
 

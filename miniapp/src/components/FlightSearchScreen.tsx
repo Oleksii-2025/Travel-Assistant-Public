@@ -361,11 +361,14 @@ export function FlightSearchScreen({
     linkController.current = current;
     const query = linkQuery;
     onPartnerLink({ status: "loading", query });
-    (directLink ? client.getSearchLink(query, current.signal) : client.getPartnerLink(query, current.signal))
-      .then((url) => {
+    (directLink
+      ? client.getSearchLink(query, current.signal)
+      : client.getPartnerLink(query, current.signal).then((url) => (url === null ? null : { url, partner: true }))
+    )
+      .then((link) => {
         if (current.signal.aborted) return;
         linkController.current = null;
-        onPartnerLink(url === null ? { status: "unavailable", query } : { status: "ready", query, url });
+        onPartnerLink(link === null ? { status: "unavailable", query } : { status: "ready", query, ...link });
       })
       .catch((error: unknown) => {
         if (current.signal.aborted || isAbortError(error)) return;
@@ -535,9 +538,12 @@ export function FlightSearchScreen({
                 if (isOutLink(partnerLink.url)) onOpenLink(partnerLink.url);
               }}
             >
-              {t("flights.partner.open")}
+              {t(directLink ? "flights.direct.open" : "flights.partner.open")}
             </button>
             <p className="field-note">{t(directLink ? "flights.direct.note" : "flights.partner.note")}</p>
+            {directLink && partnerLink.partner === true ? (
+              <p className="field-note">{t("flights.direct.partner")}</p>
+            ) : null}
           </>
         ) : null}
         {partnerLink.status === "unavailable" ? (

@@ -116,7 +116,8 @@ def test_a_host_merely_ending_in_tp_st_letters_is_not_a_short_link() -> None:
 
 
 def test_the_allowlist_is_the_minimal_fixed_set() -> None:
-    assert SUB_IDS == frozenset({"telegram_bot", "telegram_miniapp"})
+    """One internal label per traffic source (bot, Mini App, website)."""
+    assert SUB_IDS == frozenset({"telegram_bot", "telegram_miniapp", "travel_assistant_web"})
     assert all(is_safe_label(label) for label in SUB_IDS)
 
 
@@ -474,7 +475,10 @@ WIRED_IMPORTS = {
     "links_router.py": [
         ("app.modules.flights", ["links_service"]),
         ("app.modules.flights.links_service", ["PartnerLinks"]),
-        ("app.modules.flights.partner_links", ["TrafficSource", "acceptable_partner_url"]),
+        (
+            "app.modules.flights.partner_links",
+            ["CONFIG_PROJECT", "TrafficSource", "acceptable_partner_url"],
+        ),
         ("app.modules.flights.search_url", ["SearchCabin", "SearchRequest"]),
     ],
 }
@@ -538,6 +542,8 @@ def test_partner_links_are_wired_only_for_the_mini_app() -> None:
                 for node in ast.walk(tree)
             ), path
             continue
+        # The website's endpoint builds the plain documented URL itself; its partner links
+        # come through ``links_router`` only.
         plain_link = path.parts[-2:] == ("flights", "search_link_router.py")
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module:

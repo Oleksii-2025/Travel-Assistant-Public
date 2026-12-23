@@ -1,6 +1,7 @@
 """The website's plain Aviasales search link: ``POST /api/v1/flights/search-link``.
 
-No Links API, no provider, no database: the URL is only built and signed. Fakes only."""
+No Links API, no provider, no database: the URL is only built and signed. Fakes only. The
+same endpoint with the website's partner links on: ``test_flights_website_partner_links``."""
 
 from __future__ import annotations
 
@@ -63,7 +64,8 @@ def test_the_link_keeps_the_whole_search(changes: dict[str, Any], params: str) -
         response = client.post(LINK, json=SEARCH | changes, headers=guest(client))
         assert response.status_code == 200
         assert response.headers["cache-control"] == "no-store"
-        assert set(response.json()) == {"url"}
+        assert set(response.json()) == {"url", "partner"}
+        assert response.json()["partner"] is False
         redirect = follow(client, response.json()["url"])
     # The real /out: signature, expiry and allowlist; the target is only the documented URL.
     assert redirect.status_code in (302, 303, 307)

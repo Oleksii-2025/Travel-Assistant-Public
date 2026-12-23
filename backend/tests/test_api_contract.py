@@ -64,6 +64,7 @@ from app.modules.flights.graphql_router import ObservationsResponse
 from app.modules.flights.graphql_service import FlightObservationsService
 from app.modules.flights.links_router import PartnerLinkResponse
 from app.modules.flights.router import EstimateResponse
+from app.modules.flights.search_link_router import SearchLinkResponse
 from app.modules.flights.service import FlightsService
 from app.modules.outbound import signing, targets
 from app.modules.places.router import PlacesResponse
@@ -112,6 +113,7 @@ RESPONSE_MODELS: Final[dict[str, type[BaseModel]]] = {
     "ConnectionsResponse": ConnectionsResponse,
     "EstimateResponse": EstimateResponse,
     "PartnerLinkResponse": PartnerLinkResponse,
+    "SearchLinkResponse": SearchLinkResponse,
     "ObservationsResponse": ObservationsResponse,
 }
 
@@ -673,8 +675,8 @@ def generate_contract() -> dict[str, Any]:
             response = client.post(search_link_route, json=request, headers=visitor)
             add(name, schema, response, method="POST", route=search_link_route, request=request)
 
-        search_link("search_link.link", "PartnerLinkResponse")
-        search_link("search_link.none", "PartnerLinkResponse", return_date="2028-02-20")
+        search_link("search_link.link", "SearchLinkResponse")
+        search_link("search_link.none", "SearchLinkResponse", return_date="2028-02-20")
 
     _record_observations(add, db)
 

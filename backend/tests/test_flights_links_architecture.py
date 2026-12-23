@@ -509,11 +509,14 @@ def test_the_switch_is_off_by_default() -> None:
     assert defaults.partner_links_enabled is False
     assert defaults.partner_links_bot_enabled is False
     assert defaults.partner_links_miniapp_enabled is False
+    assert defaults.partner_links_web_enabled is False
     assert _settings(partner_links_miniapp_enabled=None).partner_links_miniapp_enabled is False
 
 
 @pytest.mark.parametrize("value", ["", "false", "0", "no", "off"])
-@pytest.mark.parametrize("switch", ["PARTNER_LINKS_BOT_ENABLED", "PARTNER_LINKS_MINIAPP_ENABLED"])
+@pytest.mark.parametrize(
+    "switch", [f"PARTNER_LINKS_{p}_ENABLED" for p in ("BOT", "MINIAPP", "WEB")]
+)
 def test_the_switch_stays_off_unless_set_explicitly(
     monkeypatch: pytest.MonkeyPatch, value: str, switch: str
 ) -> None:

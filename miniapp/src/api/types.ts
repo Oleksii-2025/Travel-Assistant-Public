@@ -292,6 +292,13 @@ export interface PartnerLinkRequest {
   children: number;
   infants: number;
 }
+
+/** The website's link (POST /api/v1/flights/search-link): a signed /out link to a partner
+ * link (`partner`) or to the plain Aviasales search page. */
+export interface SearchLink {
+  url: string;
+  partner: boolean;
+}
 // --- Flight observations: POST /api/v1/flights/observations, Travelpayouts
 // GraphQL. Cached observations of past searches, never live offers or seats.
 

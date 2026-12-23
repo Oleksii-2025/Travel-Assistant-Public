@@ -1,6 +1,11 @@
-"""Partner links: cache + request budget + Links API client together. The bot does not use
-it; there is no global instance. There is ONE implementation — this service, its client and
-its budget — and one INSTANCE of it per project that is switched on, each with that
+"""Partner links: cache + request budget + Links API client together. Wired for the Mini App
+and the website: ``create_app`` builds ``PartnerLinks`` for ``TELEGRAM_MINIAPP`` and
+``WEBSITE`` (``sources=``); the callers are ``POST /api/v1/flights/partner-link`` and, for
+website guests, ``/flights/search-link``, both through ``links_router``. The bot does not
+use it; there is no global instance. **Separate projects.** The bot, the Mini App and the
+website are separate traffic sources and separate Travelpayouts projects
+(``partner_links.TrafficSource``). There is ONE implementation — this service, its client
+and its budget — and one INSTANCE of it per project that is switched on, each with that
 project's own ``trs`` and marker, its own cache (and its keys hold ``trs``, marker and
 ``sub_id`` too) and the shared PostgreSQL budget, counted per marker. ``PartnerLinks``
 (below) is the one entry point for the application: ``PartnerLinks.from_settings`` builds
@@ -72,6 +77,7 @@ from app.modules.flights.links_client import (
 from app.modules.flights.partner_links import (
     CONFIG_PROJECT,
     MAX_LINKS_PER_REQUEST,
+    WEBSITE_SOURCE_HOSTS,
     LinkRefusal,
     LinkResult,
     PartnerLinkCache,
@@ -96,6 +102,11 @@ if TYPE_CHECKING:
     from app.core.config import Settings
 
 logger = logging.getLogger(__name__)
+
+
+def source_hosts(source: TrafficSource) -> frozenset[str]:
+    """The approved hosts of the search URLs ``source``'s project may send."""
+    return WEBSITE_SOURCE_HOSTS if checked_source(source) is TrafficSource.WEBSITE else SOURCE_HOSTS
 
 
 class PartnerLinksService:
@@ -149,7 +160,8 @@ class PartnerLinksService:
         if not isinstance(database, Database):
             raise ConfigurationError(f"{switch} is on, but there is no database")
         client = PartnerLinksClient.from_settings(settings, source=source, transport=transport)
-        return cls(client, PostgresLinksBudget(database))
+        cache = PartnerLinkCache(source_hosts=source_hosts(source))
+        return cls(client, PostgresLinksBudget(database), cache)
 
     def __repr__(self) -> str:
         return "PartnerLinksService()"
@@ -347,12 +359,13 @@ class PartnerLinks:
         if not self.is_on(source):
             logger.info("Partner Links search link: none (project_off)")
             return None
-        if len(SOURCE_HOSTS) != 1:
+        approved = source_hosts(source)
+        if len(approved) != 1:
             logger.info("Partner Links search link: none (no_approved_source_host)")
             return None
-        (host,) = SOURCE_HOSTS
+        (host,) = approved
         try:
-            url = search_url(request, today=today, host=host, allowed_hosts=SOURCE_HOSTS)
+            url = search_url(request, today=today, host=host, allowed_hosts=approved)
             (outcome,) = await self.get_links(source, [url])
         except (SearchUrlError, PartnerLinkError) as refused:
             logger.info("Partner Links search link: none (%s)", refused)

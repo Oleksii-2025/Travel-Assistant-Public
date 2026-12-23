@@ -18,10 +18,13 @@ further request is sent); nothing of a failure is stored. Every registration is 
 the task ends, also on an error or cancellation, so no waiter hangs: a waiter's own
 cancellation does not cancel the shared work (shield), and a cancelled task cancels the
 waiters of its unsettled keys. ``is_valid_sub_id`` — a ``sub_id`` is accepted only if it is
-one of ``SUB_IDS``, a fixed set of internal labels. Each has exactly one ``sub_id`` (its own
+one of ``SUB_IDS``, a fixed set of internal labels. ``telegram_bot``, ``telegram_miniapp``
+and, the public website ``travel_assistant_web``. Each has exactly one ``sub_id`` (its own
 value, ``SUB_ID_OF``) and one settings prefix (``CONFIG_PROJECT``). A source is accepted
 only as a member of the enum (``checked_source``): text — such as a value a client sent — is
-refused, never converted, so a client can never choose a project, a marker or a ``trs``.
+refused, never converted, so a client can never choose a project, a marker or a ``trs``. The
+server code that serves a request names its source itself (the Mini App's authenticated API,
+the website's guest endpoint, or the bot's handler).
 """
 
 from __future__ import annotations
@@ -39,7 +42,7 @@ from urllib.parse import urlsplit
 
 from app.core.request_budget import Window
 from app.core.ttl_cache import TtlCache
-from app.modules.flights.search_url import SOURCE_HOSTS
+from app.modules.flights.search_url import DIRECT_SEARCH_HOST, SOURCE_HOSTS
 from app.modules.outbound.targets import is_allowed_target
 
 MAX_LINKS_PER_REQUEST: Final = 10
@@ -47,6 +50,7 @@ REQUESTS_PER_MINUTE_PER_MARKER: Final = 100
 
 # Kept apart from ``SOURCE_HOSTS`` (what is sent) and from ``/out``'s ``ALLOWED_HOSTS``.
 PARTNER_URL_HOSTS: Final[frozenset[str]] = frozenset()
+WEBSITE_SOURCE_HOSTS: Final[frozenset[str]] = frozenset({DIRECT_SEARCH_HOST})
 SHORT_LINK_DOMAIN: Final = "tp.st"
 
 
@@ -55,18 +59,21 @@ class TrafficSource(StrEnum):
 
     TELEGRAM_BOT = "telegram_bot"
     TELEGRAM_MINIAPP = "telegram_miniapp"
+    WEBSITE = "travel_assistant_web"
 
 
 # The one ``sub_id`` of each source: a fixed label, never user data.
 SUB_ID_OF: Final[Mapping[TrafficSource, str]] = {
     TrafficSource.TELEGRAM_BOT: "telegram_bot",
     TrafficSource.TELEGRAM_MINIAPP: "telegram_miniapp",
+    TrafficSource.WEBSITE: "travel_assistant_web",
 }
 # The settings of each source's project: PARTNER_LINKS_<P>_ENABLED, TRAVELPAYOUTS_<P>_TRS
 # and TRAVELPAYOUTS_<P>_MARKER (``app.core.config.PARTNER_LINKS_PROJECTS``).
 CONFIG_PROJECT: Final[Mapping[TrafficSource, str]] = {
     TrafficSource.TELEGRAM_BOT: "bot",
     TrafficSource.TELEGRAM_MINIAPP: "miniapp",
+    TrafficSource.WEBSITE: "web",
 }
 # ``sub_id``: only these fixed internal labels are ever sent (see the module notes).
 SUB_IDS: Final[frozenset[str]] = frozenset(SUB_ID_OF.values())

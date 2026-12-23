@@ -43,6 +43,7 @@ import {
   flightObservations,
   json,
   partnerLink,
+  searchLink,
   me,
   places,
   session,
@@ -164,8 +165,9 @@ function returned(example: Example): unknown {
     case "/api/v1/trains/stations":
       return body.stations;
     case "/api/v1/flights/partner-link":
-    case "/api/v1/flights/search-link":
       return body.url;
+    case "/api/v1/flights/search-link":
+      return body.url === null ? null : { url: body.url, partner: body.partner };
     default:
       return body;
   }
@@ -430,6 +432,8 @@ describe("the test backend of the app answers like the backend", () => {
     ],
     ["partner link", "PartnerLinkResponse", () => partnerLink()],
     ["no partner link", "PartnerLinkResponse", () => partnerLink(null)],
+    ["search link", "SearchLinkResponse", () => searchLink(undefined, true)],
+    ["no search link", "SearchLinkResponse", () => searchLink(null)],
     ["flight observations", "ObservationsResponse", () => flightObservations()],
     [
       "no flight observations",

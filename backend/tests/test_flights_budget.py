@@ -1,11 +1,14 @@
-"""Shared Travelpayouts request budget without PostgreSQL. The decisions (240 in any 60 s,
-the shared pause after a 429, ``Retry-After``) are pure functions.
-``PostgresTravelpayoutsBudget`` itself is exercised here over ``FakePostgres``: an in-memory
-stand-in that executes exactly the statements the budget sends, with
-``pg_advisory_xact_lock`` as a lock held until the transaction ends, a controllable database
-clock and changes applied only on commit. That proves the transaction logic (lock first,
-refuse without inserting, parallel callers, several users, restarts, the database
-unavailable) without a server.
+"""Shared Travelpayouts request budget without PostgreSQL.
+
+The decisions (240 in any 60 s, the shared pause after a 429, ``Retry-After``) are pure
+functions. ``PostgresTravelpayoutsBudget`` itself is exercised here over ``FakePostgres``:
+an in-memory stand-in that executes exactly the statements the budget sends, with
+``pg_advisory_xact_lock`` as a lock held until the transaction ends, a controllable
+database clock and changes applied only on commit. That proves the transaction logic
+(lock first, refuse without inserting, parallel callers, several users, restarts, the
+database unavailable) without a server. What needs real PostgreSQL (the advisory lock
+across connections and processes, the real clock, migration 0003) is in
+``tests/integration/test_travelpayouts_budget_postgres.py`` (needs a disposable PostgreSQL).
 """
 
 from __future__ import annotations
@@ -216,6 +219,10 @@ class FakeSession:
         if sql == "SELECT pg_advisory_xact_lock(:key)":
             self.db.advisory.acquire()
             self.locked = True
+            # READ COMMITTED: later statements see what was committed before the lock was
+            # granted, not a snapshot from begin() (a stale journal made a flaky overshoot).
+            self.journal = list(self.db.journal)
+            self.paused_until = self.db.paused_until
             self.db.locks_taken.append(params["key"])
             with self.db._count:
                 self.db.inside_lock += 1
@@ -308,6 +315,23 @@ def test_lock_is_taken_first_and_time_comes_from_the_database() -> None:
         "SELECT clock_timestamp()",
     ]
     assert db.journal == [NOW]  # the database clock, not the process clock
+
+
+def test_the_fake_reads_the_journal_after_the_lock_like_postgresql() -> None:
+    """Both transactions begin before either commits; the second to get the lock must see
+    the row (and the pause) of the first. Fixed order, no threads."""
+    db = FakePostgres()
+    lock = "SELECT pg_advisory_xact_lock(:key)"
+    until = NOW + timedelta(seconds=20)
+    with db.sessionmaker() as first, db.sessionmaker() as second, second.begin():
+        with first.begin():
+            first.execute(lock, {"key": TRAVELPAYOUTS_BUDGET_LOCK_ID})
+            first.execute("INSERT INTO travelpayouts_request_log", {"now": NOW})
+            first.paused_until = until
+        second.execute(lock, {"key": TRAVELPAYOUTS_BUDGET_LOCK_ID})
+        assert second.journal == [NOW] and second.paused_until == until
+        second.execute("INSERT INTO travelpayouts_request_log", {"now": NOW})
+    assert db.journal == [NOW, NOW] and db.paused_until == until
 
 
 def test_parallel_requests_never_overshoot_the_limit() -> None:

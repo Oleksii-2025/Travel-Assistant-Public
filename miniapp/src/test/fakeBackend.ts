@@ -417,3 +417,8 @@ export function partnerLink(url: string | null = PARTNER_OUT_LINK) {
 export function flightObservations(changes: Partial<FlightObservations> = {}) {
   return json(200, { ...ROUND_TRIP, ...changes }, { "Cache-Control": "no-store" });
 }
+
+/** A POST /api/v1/flights/search-link answer (website guests): a plain or a partner link. */
+export function searchLink(url: string | null = PARTNER_OUT_LINK, partner = false) {
+  return json(200, { url, partner }, { "Cache-Control": "no-store" });
+}

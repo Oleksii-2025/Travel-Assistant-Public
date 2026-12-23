@@ -1,14 +1,18 @@
-"""``PostgresLinksBudget`` without PostgreSQL. ``FakeLinksPostgres`` is an in-memory
-stand-in that executes exactly the statements the budget sends:
-``pg_advisory_xact_lock(int4, int4)`` is a lock per key held until the transaction ends, the
-pause table is one ``paused_until`` per marker with the ``GREATEST`` upsert, ``SET
-TRANSACTION ISOLATION LEVEL`` is accepted only as the first statement of a transaction (as
-PostgreSQL does) and the lock refuses to run without READ COMMITTED, the clock is
-controllable, changes apply only on commit, and a failure can be injected at any statement
-or at the commit. That proves the transaction logic (lock first, database clock, refuse
-without inserting, one marker's window, parallel callers, rollback, fail closed, the pause
-and its extension) without a server. Migrations 0004 and 0005 are checked offline in
-``tests/test_migrations.py``.
+"""``PostgresLinksBudget`` without PostgreSQL.
+
+``FakeLinksPostgres`` is an in-memory stand-in that executes exactly the statements the
+budget sends: ``pg_advisory_xact_lock(int4, int4)`` is a lock per key held until the
+transaction ends, the pause table is one ``paused_until`` per marker with the
+``GREATEST`` upsert, ``SET TRANSACTION ISOLATION LEVEL`` is accepted only as the first
+statement of a transaction (as PostgreSQL does) and the lock refuses to run without READ
+COMMITTED, the clock is controllable, changes apply only on commit, and a failure can be
+injected at any statement or at the commit. That proves the transaction logic (lock
+first, database clock, refuse without inserting, one marker's window, parallel callers,
+rollback, fail closed, the pause and its extension) without a server. **It does not prove
+the limit or the pause across real connections or processes, nor the SQL against
+PostgreSQL**: that is ``tests/integration/test_links_budget_postgres.py`` (needs a
+disposable database). Migrations 0004 and 0005
+are checked offline in ``tests/test_migrations.py``.
 """
 
 from __future__ import annotations
@@ -146,9 +150,23 @@ class FakeSession:
         except BaseException:
             self._release()  # rollback: nothing is applied
             raise
-        self.db.journal = self.journal  # commit
-        self.db.pauses = self.pauses
+        self._commit()
         self._release()
+
+    def _commit(self) -> None:
+        """Only the rows of the locked marker: another marker's transaction may have
+        committed meanwhile under its own lock, and PostgreSQL never undoes its rows."""
+        if self.held is None:  # nothing is written without the lock (see execute)
+            return
+        key = self.held[1]
+        with self.db._guard:
+            others = [row for row in self.db.journal if marker_lock_key(row[0]) != key]
+            own = [row for row in self.journal if marker_lock_key(row[0]) == key]
+            self.db.journal = others + own
+            self.db.pauses = {
+                **{m: t for m, t in self.db.pauses.items() if marker_lock_key(m) != key},
+                **{m: t for m, t in self.pauses.items() if marker_lock_key(m) == key},
+            }
 
     def _release(self) -> None:
         if self.held is not None:
@@ -504,6 +522,32 @@ def test_parallel_attempts_never_overshoot_the_limit() -> None:
         thread.join()
     assert results.count(None) == 40 and results.count(EXHAUSTED) == 80
     assert db.rows() == 40 and db.max_inside_lock == 1
+
+
+def test_the_fake_keeps_rows_another_marker_committed_meanwhile() -> None:
+    """Two markers inside their own locks at once: the later commit must not undo the
+    earlier one, as in PostgreSQL. Fixed order, no threads."""
+    db = FakeLinksPostgres()
+    insert = (
+        "INSERT INTO travelpayouts_links_request_log (marker, requested_at) VALUES (:marker, :now)"
+    )
+    until = NOW + timedelta(seconds=60)
+
+    def write(session: FakeSession, marker: int) -> None:
+        session.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        session.execute(
+            "SELECT pg_advisory_xact_lock(CAST(:space AS integer), CAST(:key AS integer))",
+            {"space": LINKS_LOCK_SPACE, "key": marker_lock_key(marker)},
+        )
+        session.execute(insert, {"marker": marker, "now": NOW})
+        session.execute(UPSERT_PAUSE, {"marker": marker, "until": until})
+
+    with db.sessionmaker() as first, db.sessionmaker() as second, second.begin():
+        with first.begin():
+            write(first, MARKER)
+            write(second, OTHER)
+    assert sorted(db.journal) == [(MARKER, NOW), (OTHER, NOW)]
+    assert db.pauses == {MARKER: until, OTHER: until}
 
 
 def test_parallel_markers_do_not_block_each_others_count() -> None:

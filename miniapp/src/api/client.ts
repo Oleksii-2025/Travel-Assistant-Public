@@ -43,6 +43,7 @@ import {
   type ObservationDirection,
   type ObservationLeg,
   type PartnerLinkRequest,
+  type SearchLink,
   type Place,
   type PlacesQuery,
   type RequestedDeparture,
@@ -95,7 +96,8 @@ export interface ApiClient {
    * search, or null (no link: show no button). Asked only on an explicit action of the
    * user. The body has exactly the eight fields of the request. */
   getPartnerLink(request: PartnerLinkRequest, signal?: AbortSignal): Promise<string | null>;
-  getSearchLink(request: PartnerLinkRequest, signal?: AbortSignal): Promise<string | null>;
+  /** The backend says whether it is a partner link; an answer without that is unusable. */
+  getSearchLink(request: PartnerLinkRequest, signal?: AbortSignal): Promise<SearchLink | null>;
   /** POST /api/v1/flights/observations: cached observations of Travelpayouts
    * GraphQL for one route and day(s), economy (not live offers). Exactly four fields. */
   getFlightObservations(request: FlightObservationsRequest, signal?: AbortSignal): Promise<FlightObservations>;
@@ -700,6 +702,14 @@ function partnerLinkFrom(body: unknown, linkOrigin: string | null): string | nul
   return body.url;
 }
 
+/** The website's `{"url": …, "partner": boolean}`: the same checks, and the kind is stated. */
+function searchLinkFrom(body: unknown, linkOrigin: string | null): SearchLink | null {
+  const url = partnerLinkFrom(body, linkOrigin);
+  const partner = (body as { partner?: unknown }).partner;
+  if (typeof partner !== "boolean") throw malformed(200);
+  return url === null ? null : { url, partner };
+}
+
 function malformed(status: number): ApiError {
   return new ApiError("server", status, "unexpected_response", false);
 }
@@ -806,7 +816,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     throw new ApiError("unauthorized", 401, "unauthorized", false);
   }
 
-  async function requestLink(path: string, request: PartnerLinkRequest, signal?: AbortSignal) {
+  function requestLink(path: string, request: PartnerLinkRequest, signal?: AbortSignal): Promise<unknown> {
     // Exactly the eight fields of the backend's request, whatever else `request` carries.
     const body: PartnerLinkRequest = {
       origin: request.origin,
@@ -818,7 +828,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       children: request.children,
       infants: request.infants,
     };
-    return partnerLinkFrom(await authorizedRequest("POST", path, { signal, body }), linkOrigin);
+    return authorizedRequest("POST", path, { signal, body });
   }
 
   return {
@@ -896,8 +906,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await authorizedRequest("POST", FLIGHT_ESTIMATES_PATH, { signal, body }),
       );
     },
-    getPartnerLink: (request, signal) => requestLink(PARTNER_LINK_PATH, request, signal),
-    getSearchLink: (request, signal) => requestLink(SEARCH_LINK_PATH, request, signal),
+    getPartnerLink: async (request, signal) =>
+      partnerLinkFrom(await requestLink(PARTNER_LINK_PATH, request, signal), linkOrigin),
+    getSearchLink: async (request, signal) =>
+      searchLinkFrom(await requestLink(SEARCH_LINK_PATH, request, signal), linkOrigin),
     async getFlightObservations(request, signal) {
       // Exactly the four fields of the backend's request, whatever else `request` carries.
       const body: FlightObservationsRequest = {

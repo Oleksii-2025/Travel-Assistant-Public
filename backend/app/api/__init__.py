@@ -36,18 +36,19 @@ GUEST_SEARCH_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", f"{API_V1_PREFIX}/trains/connections"),
         ("POST", f"{API_V1_PREFIX}/flights/estimates"),
         ("POST", f"{API_V1_PREFIX}/flights/observations"),
+        # With the website's partner links on it may reach the Links API.
+        ("POST", f"{API_V1_PREFIX}/flights/search-link"),
     }
 )
 GUEST_API_V1_ROUTES: frozenset[tuple[str, str]] = GUEST_SEARCH_ROUTES | {
     ("GET", f"{API_V1_PREFIX}/me"),
     ("GET", f"{API_V1_PREFIX}/places"),
     ("GET", f"{API_V1_PREFIX}/places/swiss-departures"),
-    ("POST", f"{API_V1_PREFIX}/flights/search-link"),
 }
 
 api_v1_router = APIRouter(prefix=API_V1_PREFIX)
 api_v1_router.include_router(health.router)
-# Public: exchanges initData for a session.
+# Public: exchanges initData for a session. Route protection: ``SessionAuthMiddleware``.
 api_v1_router.include_router(auth_router)
 # Private (not in PUBLIC_API_V1_ROUTES): place autocomplete and the Swiss
 # departure airports (GET /places/swiss-departures).
@@ -64,6 +65,9 @@ api_v1_router.include_router(flights_router)
 # /flights/partner-link); off unless FLIGHTS_ENABLED, PARTNER_LINKS_MINIAPP_ENABLED and
 # the approved host lists allow it.
 api_v1_router.include_router(partner_link_router)
+# Private, website guests only: the way on to Aviasales (POST /flights/search-link), a partner
+# link with PARTNER_LINKS_WEB_ENABLED, else the plain search page; off unless FLIGHTS_ENABLED
+# and AVIASALES_SEARCH_LINKS_ENABLED are on.
 api_v1_router.include_router(search_link_router)
 # Private: cached flight observations from Travelpayouts GraphQL (POST
 # /flights/observations); off unless FLIGHT_OBSERVATIONS_ENABLED is on and its service exists.

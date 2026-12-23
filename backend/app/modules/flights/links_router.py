@@ -39,7 +39,11 @@ from app.core.errors import ApiError, error_body
 from app.modules.auth.dependencies import SessionUser
 from app.modules.flights import links_service
 from app.modules.flights.links_service import PartnerLinks
-from app.modules.flights.partner_links import TrafficSource, acceptable_partner_url
+from app.modules.flights.partner_links import (
+    CONFIG_PROJECT,
+    TrafficSource,
+    acceptable_partner_url,
+)
 from app.modules.flights.router import IATA_PATTERN, _iso_date_text
 from app.modules.flights.search_url import SearchCabin, SearchRequest
 from app.modules.outbound.links import OutboundLinkBuilder
@@ -50,6 +54,8 @@ ZURICH: Final = ZoneInfo("Europe/Zurich")
 NO_STORE: Final = {"Cache-Control": "no-store"}
 # Fixed by the server: this endpoint serves the Mini App and nothing else.
 SOURCE: Final = TrafficSource.TELEGRAM_MINIAPP
+# The website's project, used by ``search_link_router`` for guests only.
+WEBSITE: Final = TrafficSource.WEBSITE
 
 router = APIRouter(prefix="/flights", tags=["flights"])
 
@@ -94,7 +100,15 @@ async def partner_link(
     if refused is not None:
         return refused
     now = float(request.app.state.clock())
-    search = SearchRequest(
+    return _answer(await signed_partner_link(SOURCE, links, outbound, body, now))
+
+
+# --- helpers ------------------------------------------------------------------------------
+
+
+def search_request(body: PartnerLinkRequest) -> SearchRequest:
+    """The search of a validated body (``search_url`` checks it again)."""
+    return SearchRequest(
         origin=body.origin,
         destination=body.destination,
         depart=body.depart_date,
@@ -104,37 +118,48 @@ async def partner_link(
         children=body.children,
         infants=body.infants,
     )
+
+
+async def signed_partner_link(
+    source: TrafficSource,
+    links: PartnerLinks,
+    outbound: OutboundLinkBuilder,
+    body: PartnerLinkRequest,
+    now: float,
+) -> str | None:
     today = datetime.fromtimestamp(now, ZURICH).date()
-    partner = await links.search_link(SOURCE, search, today=today)
-    return _answer(_signed(partner, links, outbound, now))
-
-
-# --- helpers ------------------------------------------------------------------------------
+    partner = await links.search_link(source, search_request(body), today=today)
+    return _signed(partner, links, outbound, now, source)
 
 
 def _unavailable() -> ApiError:
     return ApiError(503, "service_unavailable", retryable=False, headers=NO_STORE)
 
 
-def partner_links_ready(state: object) -> tuple[PartnerLinks, OutboundLinkBuilder] | None:
-    """Nothing is sent and nothing is logged. The one check of readiness: the endpoint
-    (``_ready``) and ``GET /api/v1/me`` (``partner_links_available``) both use it."""
+def partner_links_ready(
+    state: object, source: TrafficSource = SOURCE
+) -> tuple[PartnerLinks, OutboundLinkBuilder] | None:
+    """The partner links of ``source`` (the Mini App's by default; the website's for
+    ``search_link_router``) and the ``/out`` builder of an app's ``state`` when the
+    endpoint would accept a request (see the module notes), else ``None``. Nothing is sent
+    and nothing is logged. The one check of readiness: the endpoint (``_ready``) and
+    ``GET /api/v1/me`` (``partner_links_available``) both use it."""
     settings = getattr(state, "settings", None)
     if getattr(settings, "flights_enabled", False) is not True:
         return None
     partner_links_on = getattr(settings, "partner_links_on", None)
-    if not callable(partner_links_on) or partner_links_on("miniapp") is not True:
+    if not callable(partner_links_on) or partner_links_on(CONFIG_PROJECT[source]) is not True:
         return None
     links: PartnerLinks | None = getattr(state, "partner_links", None)
     outbound: OutboundLinkBuilder | None = getattr(state, "outbound_links", None)
-    if not isinstance(links, PartnerLinks) or not links.is_on(SOURCE):
+    if not isinstance(links, PartnerLinks) or not links.is_on(source):
         return None
     if not isinstance(outbound, OutboundLinkBuilder):
         return None
     # Read at call time: the approved lists are module constants.
-    if len(links_service.SOURCE_HOSTS) != 1:
+    if len(links_service.source_hosts(source)) != 1:
         return None
-    partner_hosts = links.partner_hosts(SOURCE)
+    partner_hosts = links.partner_hosts(source)
     if not partner_hosts or not all(is_allowed_target(f"https://{h}/") for h in partner_hosts):
         return None
     return links, outbound
@@ -156,12 +181,16 @@ def _ready(request: Request) -> tuple[PartnerLinks, OutboundLinkBuilder]:
 
 
 def _signed(
-    partner: str | None, links: PartnerLinks, outbound: OutboundLinkBuilder, now: float
+    partner: str | None,
+    links: PartnerLinks,
+    outbound: OutboundLinkBuilder,
+    now: float,
+    source: TrafficSource,
 ) -> str | None:
     """The ``/out`` link of a partner link checked once more, or ``None``."""
     if partner is None:
         return None
-    if not acceptable_partner_url(partner, links.partner_hosts(SOURCE)):
+    if not acceptable_partner_url(partner, links.partner_hosts(source)):
         return None
     if not is_allowed_target(partner):
         return None
