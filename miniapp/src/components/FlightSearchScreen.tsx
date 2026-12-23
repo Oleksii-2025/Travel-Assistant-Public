@@ -30,9 +30,10 @@ import {
   type ObservationResults,
 } from "../features/flights/observations";
 import { swissCodes } from "../features/flights/places";
-import type { Panel, SearchAction, SearchState } from "../features/flights/searchForm";
+import { routeEndpoints, totalPassengers, type Panel, type SearchAction, type SearchState } from "../features/flights/searchForm";
 import { validateSearchForm, type FieldError } from "../features/flights/validation";
 import { useScrollToResults } from "../hooks/useScrollToResults";
+import { formatDate } from "../i18n/format";
 import { useI18n } from "../i18n/i18n";
 import type { MessageKey } from "../i18n/messages";
 import { CalendarSheet } from "./CalendarSheet";
@@ -198,7 +199,7 @@ export function FlightSearchScreen({
   observations = NO_OBSERVATIONS,
   onObservations = ignore,
 }: FlightSearchScreenProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { form, panel } = search;
   const closePanel = () => dispatch({ type: "close_panel" });
   const swissAirports = swissList.status === "ready" ? swissList.airports : null;
@@ -260,6 +261,7 @@ export function FlightSearchScreen({
   // No partner link, no round trip (the estimates are one way only).
   const roundTripUnavailable = flightsEnabled && !linkOn && !observationsOn;
   const tripNoteId = useId();
+  const linkTitleId = useId();
   const linkLoading = partnerLink.status === "loading";
   // A mode the estimates do not cover: the search asks for the Aviasales link only.
   const linkOnly = linkOn && unsupported !== null && linkQuery !== null;
@@ -456,6 +458,7 @@ export function FlightSearchScreen({
       });
   };
 
+  const linkAhead = directLink && linkOn && linkBlock === null;
   const searchAction = flightsEnabled
     ? {
         disabled: !canSearch,
@@ -469,7 +472,10 @@ export function FlightSearchScreen({
         note:
           unsupported !== null ? (
             <>
-              <p className="route-card__warning" role="status">
+              <p
+                className={linkOnly && directLink ? "route-card__note route-card__info" : "route-card__warning"}
+                role="status"
+              >
                 {t(linkOnly ? UNSUPPORTED_LINK_TEXT[unsupported] : UNSUPPORTED_TEXT[unsupported])}
               </p>
               {linkOn && linkBlock !== null ? (
@@ -478,7 +484,7 @@ export function FlightSearchScreen({
             </>
           ) : (
             <>
-              <p className="route-card__note">{t("flights.search_note")}</p>
+              <p className="route-card__note">{t(linkAhead ? "flights.search_note.link" : "flights.search_note")}</p>
               {linkOn && linkBlock !== null ? (
                 <p className="route-card__note">{t(LINK_BLOCK_TEXT[linkBlock])}</p>
               ) : null}
@@ -514,7 +520,7 @@ export function FlightSearchScreen({
   // After an estimates error too (a timeout, a busy or failing provider) the
   // search can go on at Aviasales: the link is its own request, checked by the backend for
   // exactly this search. Not while the estimates still load.
-  const linkArea =
+  const linkShown =
     partnerLinksEnabled &&
     (results.status === "done" ||
       results.status === "error" ||
@@ -522,7 +528,15 @@ export function FlightSearchScreen({
       observations.status === "error" ||
       unsupported !== null) &&
     linkStateFor !== null &&
-    samePartnerRequest(linkStateFor, linkQuery) ? (
+    samePartnerRequest(linkStateFor, linkQuery);
+  // The results and the link are dropped as soon as the form asks for another search, so the
+  // form's route is always theirs.
+  const { origin, destination } = routeEndpoints(form);
+  const route =
+    guest && origin !== null && destination !== null ? `${origin.display_name} → ${destination.display_name}` : null;
+  const linkReady = linkShown && partnerLink.status === "ready" && isOutLink(partnerLink.url);
+  const linkAbove = directLink && linkReady;
+  const linkArea = linkShown ? (
       <div className="flight-partner">
         {partnerLink.status === "loading" ? (
           <p className="picker__hint" role="status">
@@ -538,18 +552,66 @@ export function FlightSearchScreen({
                 if (isOutLink(partnerLink.url)) onOpenLink(partnerLink.url);
               }}
             >
-              {t(directLink ? "flights.direct.open" : "flights.partner.open")}
+              {t("flights.partner.open")}
             </button>
-            <p className="field-note">{t(directLink ? "flights.direct.note" : "flights.partner.note")}</p>
-            {directLink && partnerLink.partner === true ? (
-              <p className="field-note">{t("flights.direct.partner")}</p>
-            ) : null}
+            <p className="field-note">{t("flights.partner.note")}</p>
           </>
         ) : null}
         {partnerLink.status === "unavailable" ? (
           <p className="field-note">{t("flights.partner.unavailable")}</p>
         ) : null}
       </div>
+    ) : null;
+
+  const searchLinkCard =
+    directLink && linkShown ? (
+      <section className="card flight-search-link" aria-labelledby={linkTitleId}>
+        <div className="flight-search-link__trip">
+          <h2 id={linkTitleId} className="card__title">
+            {t("flights.direct.title")}
+          </h2>
+          {route !== null ? <p className="flight-search-link__route">{route}</p> : null}
+          <p className="flight-search-link__details">
+            {linkStateFor.return_date !== null
+              ? t("flights.observations.for_round_trip", {
+                  depart: formatDate(linkStateFor.depart_date, language),
+                  return: formatDate(linkStateFor.return_date, language),
+                })
+              : t("flights.observations.for_one_way", { date: formatDate(linkStateFor.depart_date, language) })}
+          </p>
+          <p className="flight-search-link__details">
+            {t("passengers.summary", {
+              count: String(totalPassengers(form.passengers)),
+              cabin: t(form.cabin === "business" ? "cabin.business" : "cabin.economy"),
+            })}
+          </p>
+        </div>
+        {partnerLink.status === "loading" ? (
+          <p className="picker__hint" role="status">
+            {t("flights.partner.loading")}
+          </p>
+        ) : null}
+        {partnerLink.status === "ready" && isOutLink(partnerLink.url) ? (
+          <>
+            <button
+              type="button"
+              className="button button--primary flight-search-link__open"
+              onClick={() => {
+                if (isOutLink(partnerLink.url)) onOpenLink(partnerLink.url);
+              }}
+            >
+              {t("flights.direct.open")}
+            </button>
+            <div className="flight-search-link__notes">
+              <p className="field-note">{t("flights.direct.note")}</p>
+              {partnerLink.partner === true ? <p className="field-note">{t("flights.direct.partner")}</p> : null}
+            </div>
+          </>
+        ) : null}
+        {partnerLink.status === "unavailable" ? (
+          <p className="field-note">{t("flights.partner.unavailable")}</p>
+        ) : null}
+      </section>
     ) : null;
 
   const datePanel = panel === "departure_date" || panel === "return_date";
@@ -580,27 +642,29 @@ export function FlightSearchScreen({
             {t("trip.round_trip_unavailable")}
           </p>
         ) : null}
-        <DateFields
-          tripType={form.tripType}
-          departureDate={form.departureDate}
-          returnDate={form.returnDate}
-          departureNote={noteFor(errors.departureDate, "form.required.departure", t)}
-          returnNote={noteFor(errors.returnDate, "form.required.return", t)}
-          departureRef={departureField}
-          returnRef={returnField}
-          onPickDeparture={() => dispatch({ type: "open_panel", panel: "departure_date" })}
-          onPickReturn={() => dispatch({ type: "open_panel", panel: "return_date" })}
-        />
-        <PassengersField
-          ref={passengersField}
-          passengers={form.passengers}
-          cabin={form.cabin}
-          onPick={() => dispatch({ type: "open_panel", panel: "passengers" })}
-        />
+        <div className="trip-fields" data-trip={form.tripType}>
+          <DateFields
+            tripType={form.tripType}
+            departureDate={form.departureDate}
+            returnDate={form.returnDate}
+            departureNote={noteFor(errors.departureDate, "form.required.departure", t)}
+            returnNote={noteFor(errors.returnDate, "form.required.return", t)}
+            departureRef={departureField}
+            returnRef={returnField}
+            onPickDeparture={() => dispatch({ type: "open_panel", panel: "departure_date" })}
+            onPickReturn={() => dispatch({ type: "open_panel", panel: "return_date" })}
+          />
+          <PassengersField
+            ref={passengersField}
+            passengers={form.passengers}
+            cabin={form.cabin}
+            onPick={() => dispatch({ type: "open_panel", panel: "passengers" })}
+          />
+        </div>
       </RouteCard>
       {flightsEnabled ? (
         <div ref={resultsArea} className="flight-results__area" aria-live="polite">
-          {directLink ? linkArea : null}
+          {searchLinkCard}
           {results.status === "loading" ? (
             <p className="picker__hint" role="status">
               {t("flights.searching")}
@@ -616,7 +680,9 @@ export function FlightSearchScreen({
               ) : null}
             </div>
           ) : null}
-          {results.status === "done" ? <FlightEstimateList result={visibleEstimates(results.result, today)} /> : null}
+          {results.status === "done" ? (
+            <FlightEstimateList result={visibleEstimates(results.result, today)} route={route} linkAbove={linkAbove} />
+          ) : null}
           {observations.status === "loading" ? (
             <p className="picker__hint" role="status">
               {t("flights.searching")}
@@ -636,7 +702,9 @@ export function FlightSearchScreen({
               ) : null}
             </div>
           ) : null}
-          {observations.status === "done" ? <FlightObservationList result={observations.result} /> : null}
+          {observations.status === "done" ? (
+            <FlightObservationList result={observations.result} route={route} linkAbove={linkAbove} />
+          ) : null}
           {directLink ? null : linkArea}
         </div>
       ) : null}

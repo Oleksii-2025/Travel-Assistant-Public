@@ -31,6 +31,23 @@ function show(result: FlightObservations, language: Language = "en") {
 }
 
 describe("FlightObservationList", () => {
+  it.each(["no_data", "stale"] as const)("%s: points to the Aviasales button only when it is there", (status) => {
+    const list = (linkAbove: boolean) => (
+      <I18nProvider initialLanguage="en">
+        <FlightObservationList
+          result={{ ...ONE_WAY, status, observations: [] }}
+          route="Zurich Airport (ZRH) → Paris (PAR)"
+          linkAbove={linkAbove}
+        />
+      </I18nProvider>
+    );
+    const { rerender } = render(list(false));
+    expect(screen.getByText("Zurich Airport (ZRH) → Paris (PAR)")).toBeInTheDocument();
+    expect(screen.queryByText(MESSAGES.en["flights.direct.hint"])).toBeNull();
+    rerender(list(true));
+    expect(screen.getByText(MESSAGES.en["flights.direct.hint"])).toBeInTheDocument();
+  });
+
   it("a round trip: one total for the whole trip, both directions", () => {
     show(ROUND_TRIP);
     expect(screen.getByText("≈ CHF 431.50 for the whole round trip")).toBeInTheDocument();

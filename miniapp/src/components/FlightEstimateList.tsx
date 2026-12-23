@@ -82,14 +82,28 @@ function byDate(days: readonly DayEstimate[]): DayEstimate[] {
 }
 
 /**
- * The cached estimates of one search, as the backend returned them: the chosen day on its own,
- * the other days of the month in a separate block, each amount with its own date. When the
- * backend hides the amounts (`amount: null`), dates and connections stay and one neutral note
- * says amounts are not shown yet; when the policy shows amounts but no observation is recent
- * enough, the note says so instead. An empty answer says that no suitable cached figures were
- * found — never that there are no flights. No booking, purchase or link to a seller.
+ * The cached estimates of one search, as the backend returned them: the
+ * chosen day on its own, the other days of the month in a separate block, each amount
+ * with its own date. Whenever an amount is shown, the notes say what it is: a cached
+ * observation that may be out of date, not a confirmed current offer, no seats guaranteed,
+ * and its basis (one adult, economy, one way, usually with
+ * taxes and mandatory fees). When the backend hides the amounts (`amount: null`),
+ * dates and connections stay and one neutral note says amounts are not shown
+ * yet; when the policy shows amounts but no observation is recent enough,
+ * the note says so instead. An empty answer says that no suitable cached figures were found — never that
+ * there are no flights. No booking, purchase or link to a seller.
  */
-export function FlightEstimateList({ result }: { result: FlightEstimates }) {
+export function FlightEstimateList({
+  result,
+  route = null,
+  linkAbove = false,
+}: {
+  result: FlightEstimates;
+  /** The website: the searched route in words. */
+  route?: string | null;
+  /** The website: an Aviasales button for this search stands above the list. */
+  linkAbove?: boolean;
+}) {
   const { t, language } = useI18n();
   const titleId = useId();
   const selectedId = useId();
@@ -110,11 +124,15 @@ export function FlightEstimateList({ result }: { result: FlightEstimates }) {
       <h2 id={titleId} className="card__title">
         {t("flights.results_title")}
       </h2>
+      {route !== null ? <p className="flight-estimates__route">{route}</p> : null}
       <p className="flight-estimates__requested">
         {t("flights.results_for", { date: formatDate(result.selected_date, language) })}
       </p>
       {empty ? (
-        <p className="picker__hint">{t("flights.empty")}</p>
+        <>
+          <p className="picker__hint">{t("flights.empty")}</p>
+          {linkAbove ? <p className="flight-estimates__next">{t("flights.direct.hint")}</p> : null}
+        </>
       ) : (
         <>
           <div className="flight-estimates__notice" role="note">
@@ -137,7 +155,10 @@ export function FlightEstimateList({ result }: { result: FlightEstimates }) {
                 <Day day={result.selected} language={language} />
               </ul>
             ) : (
-              <p className="field-note">{t("flights.selected.none")}</p>
+              <>
+                <p className="field-note">{t("flights.selected.none")}</p>
+                {linkAbove ? <p className="flight-estimates__next">{t("flights.direct.hint")}</p> : null}
+              </>
             )}
           </section>
           {others.length > 0 ? (

@@ -161,7 +161,17 @@ function Observation({
  * flights operate; "stale" shows nothing older than 72 h. No booking, no seller link
  * here: purchase goes only through the existing partner link.
  */
-export function FlightObservationList({ result }: { result: FlightObservations }) {
+export function FlightObservationList({
+  result,
+  route = null,
+  linkAbove = false,
+}: {
+  result: FlightObservations;
+  /** The website: the searched route in words. */
+  route?: string | null;
+  /** The website: an Aviasales button for this search stands above the list. */
+  linkAbove?: boolean;
+}) {
   const { t, language } = useI18n();
   const titleId = useId();
   const roundTrip = result.trip_type === "round_trip";
@@ -171,6 +181,7 @@ export function FlightObservationList({ result }: { result: FlightObservations }
       <h2 id={titleId} className="card__title">
         {t("flights.observations.title")}
       </h2>
+      {route !== null ? <p className="flight-estimates__route">{route}</p> : null}
       <p className="flight-estimates__requested">
         {roundTrip && result.return_date !== null
           ? t("flights.observations.for_round_trip", {
@@ -181,6 +192,9 @@ export function FlightObservationList({ result }: { result: FlightObservations }
       </p>
       {result.status === "no_data" ? <p className="picker__hint">{t("flights.observations.empty")}</p> : null}
       {result.status === "stale" ? <p className="picker__hint">{t("flights.observations.stale")}</p> : null}
+      {result.status !== "found" && linkAbove ? (
+        <p className="flight-estimates__next">{t("flights.direct.hint")}</p>
+      ) : null}
       {result.status === "found" ? (
         <>
           <div className="flight-estimates__notice" role="note">

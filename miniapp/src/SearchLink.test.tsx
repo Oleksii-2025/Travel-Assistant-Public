@@ -1,5 +1,5 @@
 /** Over a fake backend (no network, no Aviasales). */
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -113,6 +113,89 @@ const ONE_WAY = {
 };
 
 afterEach(() => vi.restoreAllMocks());
+
+/** The website's card of the link. */
+const linkCard = (language: Language = "en") =>
+  screen.findByRole("region", { name: text(language, "flights.direct.title") });
+
+describe("the Aviasales card and the cached observations are two different things", () => {
+  async function oneWay(user: User) {
+    await route(user);
+    await user.click(screen.getByRole("radio", { name: "One way" }));
+    await day(user, /^Departure date/, "Thursday, 10 December 2026");
+  }
+
+  it("the card names the search it opens; the observations name the route and hold no button", async () => {
+    const { user } = open();
+    await oneWay(user);
+    expect(screen.getByText(text("en", "flights.search_note.link"))).toBeInTheDocument();
+    await user.click(button("Search flights"));
+    const card = await linkCard();
+    expect(card).toHaveTextContent("Zurich Airport (ZRH) → Paris (PAR)");
+    expect(card).toHaveTextContent("One way, Thu, 10 Dec 2026");
+    expect(card).toHaveTextContent("Passengers: 1 · Economy");
+    await within(card).findByRole("button", { name: "Continue to purchase on Aviasales" });
+    const list = screen.getByRole("region", { name: text("en", "flights.results_title") });
+    expect(list).toHaveTextContent("Zurich Airport (ZRH) → Paris (PAR)");
+    expect(within(list).queryByRole("button")).toBeNull();
+    expect(within(list).queryByText(text("en", "flights.direct.hint"))).toBeNull(); // the day was found
+  });
+
+  it("a round trip in Business for several passengers: the card and the request agree", async () => {
+    const { user, sent } = open();
+    await route(user);
+    await user.click(screen.getByRole("radio", { name: "Round trip" }));
+    await day(user, /^Departure date/, "Thursday, 10 December 2026");
+    await day(user, /^Return date/, "Tuesday, 15 December 2026");
+    await user.click(screen.getByRole("button", { name: /^Passengers/ }));
+    await user.click(button("Add: Adults"));
+    await user.click(button("Add: Children"));
+    await user.click(screen.getByRole("radio", { name: "Business" }));
+    await user.click(button("Done"));
+    const info = screen.getByText(text("en", "flights.unsupported.both.link"));
+    expect(info).toHaveClass("route-card__info");
+    expect(info).not.toHaveClass("route-card__warning");
+    await user.click(button("Search flights"));
+    const card = await linkCard();
+    expect(card).toHaveTextContent("Round trip, Thu, 10 Dec 2026 – Tue, 15 Dec 2026");
+    expect(card).toHaveTextContent("Passengers: 3 · Business");
+    expect(sent()).toEqual([{ ...ONE_WAY, return_date: "2026-12-15", cabin: "business", adults: 2, children: 1 }]);
+  });
+
+  it.each([
+    ["nothing at all", []],
+    ["other dates only", [hiddenDay("2026-12-20", 0)]],
+  ])("no observation for the date (%s): points to Aviasales, only while its button is there", async (_name, others) => {
+    const onEstimates = (selected_date: string) =>
+      flightEstimates({ selected_date, amounts_shown: false, selected: null, other_dates: others });
+    const { user } = open({ onEstimates });
+    await oneWay(user);
+    await user.click(button("Search flights"));
+    expect(await screen.findByText(text("en", "flights.direct.hint"))).toBeInTheDocument();
+    expect(button("Continue to purchase on Aviasales")).toBeEnabled();
+  });
+
+  it("no observation and no link: no pointer to a button that is not there", async () => {
+    const onEstimates = (selected_date: string) =>
+      flightEstimates({ selected_date, amounts_shown: false, selected: null, other_dates: [] });
+    const { user } = open({ onEstimates, onLink: () => searchLink(null) });
+    await oneWay(user);
+    await user.click(button("Search flights"));
+    expect(await screen.findByText(text("en", "flights.empty"))).toBeInTheDocument();
+    expect(await screen.findByText(text("en", "flights.partner.unavailable"))).toBeInTheDocument();
+    expect(screen.queryByText(text("en", "flights.direct.hint"))).toBeNull();
+  });
+
+  it("another date in the form: the card and the observations go away at once", async () => {
+    const { user } = open();
+    await oneWay(user);
+    await user.click(button("Search flights"));
+    await linkCard();
+    await day(user, /^Departure date/, "Friday, 11 December 2026");
+    expect(screen.queryByRole("region", { name: text("en", "flights.direct.title") })).toBeNull();
+    expect(screen.queryByRole("region", { name: text("en", "flights.results_title") })).toBeNull();
+  });
+});
 
 describe("the Aviasales search link of a website guest", () => {
   it("one way, Economy: the cached observations and, above them, the button for the same search", async () => {
@@ -237,5 +320,6 @@ describe("the Aviasales search link of a website guest", () => {
     const note = text(language, "flights.direct.note");
     expect(screen.getByText(note)).toBeInTheDocument();
     expect(note).not.toMatch(/partner|partenaire|партн|CHF/i);
+    expect(await linkCard(language)).toHaveTextContent("Zurich Airport (ZRH) → Paris (PAR)");
   });
 });

@@ -744,7 +744,8 @@ svg {
 }
 
 /* The note under One way / Round trip must not touch the date card below it. */
-.route-card__note + .date-fields {
+.route-card__note + .date-fields,
+.route-card__note + .trip-fields {
   margin-top: 12px;
 }
 
@@ -2172,10 +2173,53 @@ svg {
   margin-top: 12px;
 }
 
-.flight-partner + .flight-estimates,
-.flight-partner + .inline-error,
-.flight-partner + .picker__hint {
+/* The website's link: a card of its own above the past observations. */
+.flight-search-link + .flight-estimates,
+.flight-search-link + .inline-error,
+.flight-search-link + .picker__hint {
   margin-top: 16px;
+}
+
+.flight-search-link__route,
+.flight-estimates__route {
+  margin: -6px 0 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.flight-search-link__details {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.flight-search-link__open {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 14px;
+}
+
+.flight-search-link__notes {
+  margin-top: 8px;
+}
+
+.flight-estimates__route + .flight-estimates__requested {
+  margin-top: 0;
+}
+
+.flight-estimates__next {
+  margin: 8px 2px 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.route-card__info {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text);
+  text-align: left;
 }
 
 .flight-partner__open {
@@ -2252,6 +2296,24 @@ svg {
   .flight-partner__open {
     max-width: 440px;
   }
+
+  .flight-search-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 24px;
+  }
+
+  .flight-search-link > :not(.flight-search-link__trip):not(.flight-search-link__open) {
+    grid-column: 1 / -1;
+  }
+
+  .flight-search-link__open {
+    width: auto;
+    margin-top: 0;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
 }
 
 /*
@@ -2283,6 +2345,14 @@ svg {
     grid-area: results;
     max-width: none;
     margin: 32px 0 0;
+  }
+
+  /* One way: the date and the passengers share a row, as the two dates of a round trip do. */
+  .trip-fields[data-trip="one_way"] {
+    display: grid;
+    grid-template-columns: fit-content(50%) minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: start;
   }
 
   .app--photo[data-mode="flights"] .app-main > .sheet-backdrop {
