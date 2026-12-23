@@ -1,7 +1,10 @@
-"""The search dialog (ConversationHandler with a JobQueue time-out). Updates go through the
-real ``Application.process_update``; the Application is started, so its JobQueue
-(APScheduler) runs and conversation time-outs are real jobs. Bot API calls are AsyncMocks
-(no network). Users: real ``UsersService`` over the in-memory repository of the user tests.
+"""The search dialog (ConversationHandler with a JobQueue time-out).
+
+Updates go through the real ``Application.process_update``; the Application is started,
+so its JobQueue (APScheduler) runs and conversation time-outs are real jobs. Bot API
+calls are AsyncMocks (no network). Places come from ``FakePlaces`` — the bot has no list
+of its own; the real ``places`` service has its own tests. Users: real ``UsersService`` over the
+in-memory repository of the user tests.
 """
 
 from __future__ import annotations
@@ -235,6 +238,8 @@ def zurich_clock(monkeypatch: pytest.MonkeyPatch) -> dict[str, datetime]:
 def make_search_bot(
     places: FakePlaces | None, miniapp_url: str | None = None, *, miniapp_ready: bool = False
 ) -> Iterator[SearchBot]:
+    """``miniapp_ready`` is off unless a test asks for it: the dialog exists only without the
+    Mini App button, as in the project without ``MINIAPP_URL``."""
     clock = Clock()
     db = FakeDatabase(clock)
     users = UsersService(db.unit_of_work, clock=clock)
@@ -338,6 +343,7 @@ def test_search_button_only_when_places_is_configured(places: FakePlaces) -> Non
 
 
 def test_without_places_service_search_is_honestly_unavailable() -> None:
+    # Not declared ready, even with MINIAPP_URL set: no hint to continue in the app.
     with make_search_bot(None, miniapp_url=MINIAPP_URL) as bot:
         bot.run_steps(*_start(bot), bot.message("Paris"))
 

@@ -89,8 +89,25 @@ def test_a_changed_link_is_refused() -> None:
         assert follow(client, changed).status_code == 400
 
 
-def test_me_offers_it_to_a_guest_only() -> None:
-    with site() as client:
+@pytest.mark.parametrize("website_partner", [False, True])
+def test_a_telegram_user_gets_the_same_plain_link(website_partner: bool) -> None:
+    """Whatever the website's own partner links are, never one of them."""
+    project = {"travelpayouts_web_trs": "777003", "travelpayouts_web_marker": "888004"}
+    partner = {"partner_links_web_enabled": True} | project if website_partner else {}
+    with site(**partner) as client:
+        login = client.post(TELEGRAM, json={"init_data": init_data(auth_date=NOW)})
+        telegram = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        assert client.get(ME, headers=telegram).json()["search_links_available"] is True
+        search = SEARCH | {"return_date": "2027-02-20", "cabin": "business"}
+        response = client.post(LINK, json=search, headers=telegram)
+        assert response.json()["partner"] is False
+        redirect = follow(client, response.json()["url"])
+    assert redirect.headers["location"] == "https://www.aviasales.com/search/ZRH1402LON2002c1"
+
+
+def test_not_in_telegram_once_its_own_partner_links_are_switched_on() -> None:
+    project = {"travelpayouts_miniapp_trs": "777001", "travelpayouts_miniapp_marker": "888002"}
+    with site(partner_links_miniapp_enabled=True, **project) as client:
         body = client.get(ME, headers=guest(client)).json()
         assert (body["search_links_available"], body["partner_links_available"]) == (True, False)
         login = client.post(TELEGRAM, json={"init_data": init_data(auth_date=NOW)})

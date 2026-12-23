@@ -77,6 +77,8 @@ interface FlightSearchScreenProps {
   /** The Aviasales partner link: the build switch VITE_PARTNER_LINKS_ENABLED.
    * Off (the default): no request, no button. Needs `flightsEnabled` (the search button). */
   partnerLinksEnabled?: boolean;
+  /** The search link: it has its own request, label and note (a partner link or the
+   * plain search page, as the backend says) and stands above the cached observations. */
   directLink?: boolean;
   /** The link of the last search, kept by the app like the estimates. */
   partnerLink?: PartnerLinkState;
@@ -529,11 +531,11 @@ export function FlightSearchScreen({
       unsupported !== null) &&
     linkStateFor !== null &&
     samePartnerRequest(linkStateFor, linkQuery);
-  // The results and the link are dropped as soon as the form asks for another search, so the
-  // form's route is always theirs.
+  // The website, and wherever the search link is shown: the chosen route in words. The results and the link are dropped as soon as
+  // the form asks for another search, so the form's route is always theirs.
   const { origin, destination } = routeEndpoints(form);
   const route =
-    guest && origin !== null && destination !== null ? `${origin.display_name} → ${destination.display_name}` : null;
+    (guest || directLink) && origin !== null && destination !== null ? `${origin.display_name} → ${destination.display_name}` : null;
   const linkReady = linkShown && partnerLink.status === "ready" && isOutLink(partnerLink.url);
   const linkAbove = directLink && linkReady;
   const linkArea = linkShown ? (
@@ -563,6 +565,8 @@ export function FlightSearchScreen({
       </div>
     ) : null;
 
+  // The block of the search link: a card of its own above the past observations, with the
+  // search it opens (route, dates, class, passengers), so the two are not taken for one.
   const searchLinkCard =
     directLink && linkShown ? (
       <section className="card flight-search-link" aria-labelledby={linkTitleId}>

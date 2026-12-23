@@ -1,28 +1,40 @@
-"""The flight search dialog. Direction (from / to Switzerland) → Swiss airport → the other
-place (typed, resolved by ``places``) → one way or return → date(s) → summary → confirm.
-Every step after the first has Back (the previous step); values already entered are kept:
-the current choice is marked on button steps, typed steps offer "Keep: <value>". The summary
-has one "change" button per field; only that step is asked again and the summary returns
-with every other value unchanged (a value made invalid by the change is asked for). How it
-is wired: A ``ConversationHandler`` in its own group (``SEARCH_GROUP``), between the
-private-chat guard and the handlers, which are unchanged. Every dialog step raises
-``ApplicationHandlerStop(<next state>)``: the conversation moves on and the update goes no
-further. Leaving the dialog (another command, a menu button) ends the conversation without*
-stopping, so the same update is then handled as usual by group 0. State lives only in
-memory: the conversation state in the handler and the draft in ``app.bot.search_drafts``
-(one entry per user in ``bot_data``; no persistence is configured, nothing is written to the
-database; not in ``user_data``, whose entries python-telegram-bot keeps until restart). The
-draft is stored once the first question has been shown and removed when the dialog ends in
-any way: confirm, cancel, ``/cancel``, leaving it, starting again, time-out. Time-out:
-``conversation_timeout`` through PTB's ``JobQueue`` (APScheduler, the ``job-queue`` extra).
-The job fires after ``CONVERSATION_TIMEOUT`` without a reply, removes the draft and tells
-the user, even if they never write again. Places: only through ``PlacesPort``. A code is
-accepted only as returned by ``places`` — a code in a button is checked again
-(``PlacesPort.get``) and must be one this dialog offered. Dates: "today" is the date in
-Europe/Zurich (CET/CEST), from ``tzdata``. Dates are checked again on confirmation, in case
-the day changed while the dialog was open. Logs: nothing here logs user input, names, ids or
-tokens. PTB itself logs the conversation key (chat and user id) only at DEBUG, and the
-``telegram`` loggers are kept at INFO or above (``application.quiet_library_loggers``).
+"""The flight search dialog.
+
+Direction (from / to Switzerland) → Swiss airport → the other place (typed, resolved by
+``places``) → one way or return → date(s) → summary → confirm. Every step after the first
+has Back (the previous step); values already entered are kept: the current choice is
+marked on button steps, typed steps offer "Keep: <value>". The summary has one "change"
+button per field; only that step is asked again and the summary returns with every other
+value unchanged (a value made invalid by the change is asked for). After confirming, the bot
+says honestly that search results are not available in the bot itself: no prices, airlines,
+schedules or availability are ever
+made up here.
+
+How it is wired:
+
+* A ``ConversationHandler`` in its own group (``SEARCH_GROUP``), between the private-chat
+  guard and the handlers, which are unchanged. Every dialog step raises
+  ``ApplicationHandlerStop(<next state>)``: the conversation moves on and the update goes
+  no further. Leaving the dialog (another command, a menu button) ends the conversation
+  *without* stopping, so the same update is then handled as usual by group 0.
+* State lives only in memory: the conversation state in the handler and the draft in
+  ``app.bot.search_drafts`` (one entry per user in ``bot_data``; no persistence is
+  configured, nothing is written to the database; not in ``user_data``, whose entries
+  python-telegram-bot keeps until restart). The draft is stored once the first question
+  has been shown and removed when the dialog ends in any way: confirm, cancel,
+  ``/cancel``, leaving it, starting again, time-out.
+* Time-out: ``conversation_timeout`` through PTB's ``JobQueue`` (APScheduler, the
+  ``job-queue`` extra). The job fires after ``CONVERSATION_TIMEOUT`` without a reply,
+  removes the draft and tells the user, even if they never write again.
+* Places: only through ``PlacesPort``. Without the places service the
+  dialog does not start; the user is told search is not available yet. A code is
+  accepted only as returned by ``places`` — a code in a button is checked again
+  (``PlacesPort.get``) and must be one this dialog offered.
+* Dates: "today" is the date in Europe/Zurich (CET/CEST), from ``tzdata``. Dates are
+  checked again on confirmation, in case the day changed while the dialog was open.
+* Logs: nothing here logs user input, names, ids or tokens. PTB itself logs the
+  conversation key (chat and user id) only at DEBUG, and the ``telegram`` loggers are
+  kept at INFO or above (``application.quiet_library_loggers``).
 """
 
 from __future__ import annotations
@@ -374,7 +386,7 @@ async def start_search(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     """``/search`` or the menu button; also restarts a dialog that is already open."""
     query = update.callback_query
     _drop_draft(update, context)  # an open search is replaced, not continued
-    profile = await current_user(update, context)
+    profile = await current_user(update, context)  # never creates a record
     if profile is None:
         if query is not None:
             await no_record_callback(update, context)
@@ -385,6 +397,9 @@ async def start_search(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         await answer_callback(query)
     services = get_services(context)
     lang = profile.language
+    if miniapp_button_shown(services):  # searching takes place in the app
+        text = services.translator.t("search.continue_in_app", lang)
+        await _end_with_menu(update, services, lang, text)
     if services.places is None or not await _swiss_airports(services, lang):
         text = services.translator.t("search.not_available", lang)
         await _end_with_menu(update, services, lang, text)
@@ -616,9 +631,14 @@ async def calendar_label(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 async def confirm(update: Update, context: ContextTypes.DEFAULT_TYPE) -> NoReturn:
-    """Check everything once more, then answer honestly: no results in the bot. An incomplete or
-    no longer valid draft never gets past this: the missing or invalid step is asked again
-    (the other values are kept)."""
+    """Check everything once more, then answer honestly: no results in the bot.
+
+    When the menu under the answer has the Mini App button, the text sends the user there;
+    nothing entered here is passed on (``MINIAPP_URL`` carries no data).
+
+    An incomplete or no longer valid draft never gets past this: the missing or invalid
+    step is asked again (the other values are kept).
+    """
     draft, services, _ = await _callback_step(update, context)
     missing = _state_of(draft)
     if missing != CONFIRM:  # pragma: no cover - the summary is shown only when complete

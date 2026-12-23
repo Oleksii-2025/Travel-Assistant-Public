@@ -1,8 +1,13 @@
-"""Main menu, help, settings, privacy notice and the language picker. Callback data is
-parsed with ``callbacks.decode``; anything unexpected (forged data, buttons of an older bot
-version) gets a short "no longer available" notice and changes nothing. Repeated presses are
-harmless (see ``common.edit_or_reply``). Every main menu is built by ``main_menu_markup``:
-it carries the Mini App button when ``MINIAPP_URL`` is set.
+"""Main menu, help, settings, privacy notice and the language picker.
+
+Callback data is parsed with ``callbacks.decode``; anything unexpected (forged data,
+buttons of an older bot version) gets a short "no longer available" notice and
+changes nothing. Repeated presses are harmless (see ``common.edit_or_reply``).
+
+Every main menu is built by ``main_menu_markup``: it carries the Mini App button when
+``MINIAPP_URL`` is set. Views get ``BotServices`` because the main menu
+needs both the translator and that setting, and the profile because settings show
+the stored values.
 """
 
 from __future__ import annotations
@@ -33,16 +38,25 @@ View = Callable[[BotServices, UserProfile], tuple[str, InlineKeyboardMarkup]]
 
 
 def miniapp_button_shown(services: BotServices) -> bool:
-    """Whether the main menu carries the Mini App button."""
+    """Whether the main menu carries the Mini App button.
+
+    The one condition for the button and for every text that mentions it (Help):
+    the app is declared ready in code and ``MINIAPP_URL`` is set
+    (``BotServices.miniapp_url``).
+    """
     return bool(services.miniapp_url)
 
 
 def main_menu_markup(services: BotServices, lang: str) -> InlineKeyboardMarkup:
+    """The single place that builds the main menu (Mini App button only when
+    ``miniapp_button_shown``; the step-by-step search button only without that button —
+    searching takes place in the app — and with the places service)."""
+    app = miniapp_button_shown(services)
     return keyboards.main_menu_keyboard(
         services.translator,
         lang,
-        services.miniapp_url if miniapp_button_shown(services) else None,
-        search=services.places is not None,
+        services.miniapp_url if app else None,
+        search=services.places is not None and not app,
     )
 
 
@@ -52,13 +66,17 @@ def main_menu_view(services: BotServices, profile: UserProfile) -> tuple[str, In
 
 
 def help_text(services: BotServices, lang: str) -> str:
-    """What the bot can do now, described through its buttons (no slash commands). With that
-    button the text says that searching takes place in the app, and names flights and trains
-    only while their search is on (``FLIGHTS_ENABLED``, ``TRAINS_ENABLED``)."""
+    """What the bot can do now, described through its buttons (no slash commands).
+
+    The search button is described only when it is in the menu (places configured, no Mini
+    App button), the Mini App button only when the menu shows it (``miniapp_button_shown``).
+    With that button the text says that searching takes place in the app, and names flights
+    and trains only while their search is on (``FLIGHTS_ENABLED``, ``TRAINS_ENABLED``).
+    """
     t = services.translator
     app = miniapp_button_shown(services)
     lines = [t.t("help.text_app" if app else "help.text", lang)]
-    if services.places is not None:
+    if services.places is not None and not app:
         lines.append(t.t("help.search", lang))
     if app:
         lines.append(t.t("help.miniapp", lang))
@@ -76,8 +94,11 @@ def help_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineK
 
 
 def settings_view(services: BotServices, profile: UserProfile) -> tuple[str, InlineKeyboardMarkup]:
-    """Current settings. The home airport is shown as stored (an IATA code); choosing it needs
-    the ``places`` service."""
+    """Current settings. Only the language is editable here.
+
+    The home airport is shown as stored (an IATA code); choosing it needs the
+    ``places`` service. Notification consent is shown only.
+    """
     t, lang, stored = services.translator, profile.language, profile.settings
     language_name = t.t(f"language.name.{lang}", lang)
     airport = (
@@ -106,11 +127,20 @@ def language_view(services: BotServices, profile: UserProfile) -> tuple[str, Inl
 
 
 def privacy_texts(services: BotServices, lang: str) -> tuple[str, ...]:
-    """With the switch off nothing is sent to OJP, so the text does not mention it; 3. only
-    while ``FLIGHTS_ENABLED`` is on, the flight search (``privacy.flights``): Travelpayouts,
-    cached data, hidden prices, the Aviasales link. It describes the estimates search;
-    Travelpayouts GraphQL (``FLIGHT_OBSERVATIONS_ENABLED``, off) also gets the exact days,
-    so the text must be updated before that is turned on."""
+    """The privacy notice as two or three messages (one would exceed Telegram's
+    4096 characters in some languages):
+
+    1. the bot (``privacy.text``);
+    2. the Mini App (``privacy.miniapp``: sign-in with ``initData``, the session, settings,
+       logs and rate limits) — always, because the app can be opened without the menu
+       button too (e.g. from the bot's profile) — and, only while ``TRAINS_ENABLED`` is
+       on, what the train search sends to OJP 2.0 (``privacy.trains``). With the switch
+       off nothing is sent to OJP, so the text does not mention it;
+    3. only while ``FLIGHTS_ENABLED`` is on, the flight search (``privacy.flights``):
+       Travelpayouts, cached data, hidden prices, the Aviasales link. It describes
+       the estimates search; Travelpayouts GraphQL (``FLIGHT_OBSERVATIONS_ENABLED``, off)
+       also gets the exact days, so the text must be updated before that is turned on.
+    """
     t = services.translator
     session_hours = max(1, math.ceil(services.settings.session_ttl / 3600))
     app = [t.t("privacy.miniapp", lang, session_hours=session_hours)]
@@ -232,7 +262,7 @@ async def language_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     if data is None or data.namespace != callbacks.LANGUAGE or not is_supported(data.value):
         await unknown_callback(update, context)
         return
-    if await current_user(update, context) is None:
+    if await current_user(update, context) is None:  # never creates a record
         await no_record_callback(update, context)
         return
     services = get_services(context)

@@ -1,6 +1,8 @@
-"""``/start``: registers the user (``UsersService``) and greets them. First contact:
-greeting, short introduction and the language picker (the language was guessed from
-Telegram's ``language_code``; the user confirms or changes it).
+"""``/start``: registers the user (``UsersService``) and greets them. With the Mini App
+button everybody gets the same: a short greeting and one button that opens the app. Without
+it (the app is not declared ready or has no URL): First contact: greeting, short
+introduction and the language picker (the language was guessed from Telegram's
+``language_code``; the user confirms or changes it).
 """
 
 from __future__ import annotations
@@ -24,12 +26,17 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     t = services.translator
     lang = profile.language
 
+    url = services.miniapp_url
+    if url is not None and miniapp_button_shown(services):
+        text = "\n\n".join([t.t("welcome.greeting", lang), t.t("welcome.intro_app", lang)])
+        await reply(message, text, keyboards.open_app_keyboard(t, lang, url))
+        return
+
     if created:
-        intro = "welcome.intro_app" if miniapp_button_shown(services) else "welcome.intro"
         text = "\n\n".join(
             [
                 t.t("welcome.greeting", lang),
-                t.t(intro, lang),
+                t.t("welcome.intro", lang),
                 t.t("welcome.choose_language", lang),
             ]
         )

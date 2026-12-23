@@ -1,8 +1,13 @@
-"""The switches of the first release agree and the texts follow them. ``GET /api/v1/me``
-says that flights / trains are available exactly when their endpoints would not refuse every
-search with 503 ``service_unavailable``; the bot's welcome, Help, Privacy and end of the
-search mention the app and its searches only while they are really there; Fakes only: no
-network, no PostgreSQL.
+"""The switches of the first release agree and the texts follow them.
+
+* ``GET /api/v1/me`` says that flights / trains are available exactly when their endpoints
+  would not refuse every search with 503 ``service_unavailable``;
+* the bot's welcome, Help, Privacy and end of the search mention the app and its searches
+  only while they are really there;
+* ``MINIAPP_READY`` is on, but gives no app without ``MINIAPP_URL``; the GraphQL
+  observations and the links to Aviasales stay off and amounts stay hidden.
+
+Fakes only: no network, no PostgreSQL.
 """
 
 from __future__ import annotations
@@ -175,7 +180,9 @@ def test_the_new_texts_exist_in_all_five_languages_and_differ() -> None:
 
 def test_the_defaults_of_the_release_stay_off() -> None:
     settings = load_settings(_env_file=None, app_env="test", **FAKE_SECRETS)
-    assert services_module.MINIAPP_READY is False
+    assert services_module.MINIAPP_READY is True
+    assert settings.miniapp_url is None  # and so no button and no menu button
+    assert settings.aviasales_search_links_enabled is False
     assert settings.flight_observations_enabled is False
     assert settings.flight_amounts_policy == "hidden"
     assert settings.partner_links_miniapp_enabled is False

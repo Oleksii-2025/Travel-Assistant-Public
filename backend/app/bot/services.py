@@ -1,8 +1,11 @@
-"""What bot handlers may use: shared backend services behind small interfaces. Handlers get
-them with ``get_services(context)``. The bot has no business logic of its own: users,
-translations and — later — places and flights come from the backend modules. The Protocols
-let tests use fakes. ``run_sync`` runs them in a worker thread so the bot's event loop is
-never blocked.
+"""What bot handlers may use: shared backend services behind small interfaces.
+
+Handlers get them with ``get_services(context)``. The bot has no business logic of
+its own: users, translations and — later — places and
+flights come from the backend modules. The Protocols let tests use fakes.
+
+Backend services are synchronous (as the database layer is); ``run_sync`` runs
+them in a worker thread so the bot's event loop is never blocked.
 """
 
 from __future__ import annotations
@@ -19,7 +22,12 @@ from app.modules.users.schemas import UserProfile, UserSettings, UserSettingsUpd
 
 SERVICES_KEY = "travel_assistant.services"
 
-MINIAPP_READY: bool = False
+# Whether this version of the code ships a usable Mini App (a reviewed code
+# change). It is only one of two conditions: without a valid
+# ``MINIAPP_URL`` the bot still shows no Mini App button and leaves the chat's menu button
+# alone (``BotServices.miniapp_url``). Deliberately a code constant, not an environment
+# variable. It says nothing about sign-in: the backend checks ``initData`` regardless.
+MINIAPP_READY: bool = True
 
 
 class UsersPort(Protocol):
@@ -59,9 +67,12 @@ class PlaceOption:
 
 
 class PlacesPort(Protocol):
-    """The bot has no list of airports or cities of its own: which places exist, which of them
-    are Swiss airports and what they are called comes only from here. Synchronous like the
-    other services (call it through ``run_sync``)."""
+    """What the search dialog needs from the ``places`` service.
+
+    The bot has no list of airports or cities of its own: which places exist, which
+    of them are Swiss airports and what they are called comes only from here.
+    Synchronous like the other services (call it through ``run_sync``).
+    """
 
     def swiss_airports(self, language: str) -> Sequence[PlaceOption]:
         """Airports in Switzerland offered as the Swiss end of a trip."""

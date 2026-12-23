@@ -240,14 +240,14 @@ def test_a_changed_or_expired_link_is_refused(monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.mark.usefixtures("approved")
-def test_me_and_the_endpoint_agree_and_telegram_users_are_not_served() -> None:
+def test_me_and_the_endpoint_agree_and_telegram_users_get_no_partner_link() -> None:
     provider = Provider()
     with site(provider) as client:
         assert client.get(ME, headers=guest(client)).json()["search_links_available"] is True
         login = client.post(TELEGRAM, json={"init_data": init_data(auth_date=NOW)})
         telegram = {"Authorization": f"Bearer {login.json()['access_token']}"}
-        assert client.get(ME, headers=telegram).json()["search_links_available"] is False
-        assert client.post(LINK, json=SEARCH, headers=telegram).status_code == 503
+        response = client.post(LINK, json=SEARCH, headers=telegram)
+        assert (response.status_code, response.json()["partner"]) == (200, False)
     assert provider.bodies == []
 
 

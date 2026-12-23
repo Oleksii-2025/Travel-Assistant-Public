@@ -73,10 +73,12 @@
 # Help and Privacy texts follow the same switches). The api also tells the Mini App what is
 # really available (GET /api/v1/me), so a missing key never leaves a search that can only
 # answer 503. AVIASALES_SEARCH_LINKS_ENABLED (api only): exactly true or false, off when
-# unset. No build switch: "up -d api". TRAVELPAYOUTS_API_TOKEN, TRAVELPAYOUTS_MARKET (api
-# only): needed by flights. OJP_API_KEY, OJP_REQUESTOR_REF (api only): needed by trains. The
-# two keys are secrets: they reach only the api container at run time, never the image
-# build.
+# unset. The plain link to the Aviasales search page (no partner attribution), given to
+# website guests and to Telegram users of the Mini App; needs FLIGHTS_ENABLED, MINIAPP_URL
+# and OUTBOUND_SIGNING_KEY. No build switch: "up -d api". TRAVELPAYOUTS_API_TOKEN,
+# TRAVELPAYOUTS_MARKET (api only): needed by flights. OJP_API_KEY, OJP_REQUESTOR_REF (api
+# only): needed by trains. The two keys are secrets: they reach only the api container at
+# run time, never the image build.
 #
 # Fixed here on purpose: * FLIGHT_AMOUNTS_POLICY "hidden": no flight amount leaves the
 # backend. * FLIGHT_OBSERVATIONS_ENABLED "false": Travelpayouts GraphQL is off.

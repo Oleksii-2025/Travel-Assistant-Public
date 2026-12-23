@@ -98,15 +98,17 @@ def test_help_names_the_app_exactly_when_the_menu_shows_the_button(
     assert help_text == expected_help(translator, language, miniapp=button)
 
 
-def test_the_project_shows_no_app_button_so_help_does_not_mention_it(
-    translator: Translator,
+@pytest.mark.parametrize("url", [URL, None])
+def test_in_the_project_help_mentions_the_app_only_with_an_address(
+    translator: Translator, url: str | None
 ) -> None:
-    settings = load_settings(_env_file=None, app_env="test", miniapp_url=URL, **FAKE_SECRETS)
+    """The defaults of ``BotServices`` (``MINIAPP_READY``): ``MINIAPP_URL`` decides."""
+    settings = load_settings(_env_file=None, app_env="test", miniapp_url=url, **FAKE_SECRETS)
     built = BotServices(settings=settings, users=AsyncMock(), translator=translator)
 
-    assert built.miniapp_ready is False
     for language in SUPPORTED_LANGUAGES:
-        assert translator.t("help.miniapp", language) not in menu.help_text(built, language)
+        line = translator.t("help.miniapp", language)
+        assert (line in menu.help_text(built, language)) is (url is not None)
 
 
 def test_help_button_and_text_through_the_bot() -> None:
@@ -114,7 +116,7 @@ def test_help_button_and_text_through_the_bot() -> None:
     with make_bot(miniapp_url=URL, miniapp_ready=True) as bot:
         bot.run(bot.message("/start", language_code="de"), bot.press("menu:help"))
         assert bot.telegram.edited_texts()[-1] == expected_help(bot.t, "de", miniapp=True)
-    with make_bot(miniapp_url=URL) as bot:
+    with make_bot(miniapp_url=URL) as bot:  # not declared ready
         bot.run(bot.message("/start", language_code="de"), bot.message("/help"))
         assert bot.telegram.sent_texts()[-1] == expected_help(bot.t, "de")
 

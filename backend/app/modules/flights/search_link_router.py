@@ -1,15 +1,16 @@
-"""``POST /api/v1/flights/search-link``. The step from a flight search to current offers and
-a purchase: a signed ``/out`` link for the route, the dates, one way or return, the cabin
-and the passengers of the form. The server decides which of two kinds it is; the client
-cannot ask for one. No token, marker, ``trs`` or ``sub_id``, no commission and no outgoing
-request: only text built here. Common rules: The client can send neither a host nor a URL
-(unknown fields: 422). **Off by default.** 503 ``service_unavailable`` (``retryable:
-false``) unless ``FLIGHTS_ENABLED`` and ``AVIASALES_SEARCH_LINKS_ENABLED`` are on and signed
-links can be built (``OUTBOUND_SIGNING_KEY`` and ``MINIAPP_URL``). ``GET /api/v1/me``
-reports the same. **Answer.** ``{"url": <signed /out link> | null, "partner": bool}``;
-``partner`` is true only for a verified partner link, so the website can say so. ``null``
-also for a search the documented format cannot express (a date in the past or more than 364
-days ahead). Nothing about offers, prices or seats is claimed.
+"""The way on to Aviasales: ``POST /api/v1/flights/search-link``. The step from a flight
+search to current offers and a purchase: a signed ``/out`` link for the route, the dates,
+one way or return, the cabin and the passengers of the form. The server decides which of two
+kinds it is; the client cannot ask for one. No token, marker, ``trs`` or ``sub_id``, no
+commission and no outgoing request: only text built here. Common rules: The client can send
+neither a host nor a URL (unknown fields: 422). **Off by default.** 503
+``service_unavailable`` (``retryable: false``) unless ``FLIGHTS_ENABLED`` and
+``AVIASALES_SEARCH_LINKS_ENABLED`` are on and signed links can be built
+(``OUTBOUND_SIGNING_KEY`` and ``MINIAPP_URL``). ``GET /api/v1/me`` reports the same.
+**Answer.** ``{"url": <signed /out link> | null, "partner": bool}``; ``partner`` is true
+only for a verified partner link, so the website can say so. ``null`` also for a search the
+documented format cannot express (a date in the past or more than 364 days ahead). Nothing
+about offers, prices or seats is claimed.
 """
 
 from __future__ import annotations
@@ -51,11 +52,12 @@ _ERRORS_DOC: Final = {
     401: {"description": "No valid session"},
     422: {"description": "Invalid request (field names only)"},
     429: {"description": "Limit of the private API reached (Retry-After)"},
-    503: {"description": "Search links switched off, not configured or not for this caller"},
+    503: {"description": "Search links switched off or not configured for this caller"},
 }
 
 
 def _builder(state: object) -> OutboundLinkBuilder | None:
+    """The ``/out`` builder when the search links are switched on, else ``None``."""
     settings = getattr(state, "settings", None)
     if getattr(settings, "flights_enabled", False) is not True:
         return None
@@ -65,14 +67,20 @@ def _builder(state: object) -> OutboundLinkBuilder | None:
     return outbound if isinstance(outbound, OutboundLinkBuilder) else None
 
 
-def _partner_mode(state: object) -> bool:
-    return getattr(getattr(state, "settings", None), "partner_links_web_enabled", False) is True
+def _switched_on(state: object, name: str) -> bool:
+    return getattr(getattr(state, "settings", None), name, False) is True
 
 
-def search_links_available(state: object) -> bool:
+def _partner_mode(state: object, *, guest: bool) -> bool:
+    return guest and _switched_on(state, "partner_links_web_enabled")
+
+
+def search_links_available(state: object, *, guest: bool) -> bool:
     if _builder(state) is None:
         return False
-    if _partner_mode(state):
+    if not guest and _switched_on(state, "partner_links_miniapp_enabled"):
+        return False
+    if _partner_mode(state, guest=guest):
         return partner_links_ready(state, WEBSITE) is not None
     return is_allowed_target(f"https://{DIRECT_SEARCH_HOST}/")
 
@@ -82,13 +90,14 @@ async def search_link(request: Request, user: Caller, body: PartnerLinkRequest) 
     """The signed link of one search, or ``null`` (see the module notes)."""
     state = request.app.state
     outbound = _builder(state)
-    if outbound is None or not isinstance(user, GuestUser) or not search_links_available(state):
+    guest = isinstance(user, GuestUser)
+    if outbound is None or not search_links_available(state, guest=guest):
         raise _unavailable()
     refused = invalid_search(body)
     if refused is not None:
         return refused
     now = float(state.clock())
-    if not _partner_mode(state):
+    if not _partner_mode(state, guest=guest):
         return _answer(_plain(outbound, body, now), partner=False)
     ready = partner_links_ready(state, WEBSITE)
     if ready is None:

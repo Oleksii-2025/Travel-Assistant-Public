@@ -1,4 +1,8 @@
-/** Over a fake backend (no network, no Aviasales). */
+/**
+ * The link to the Aviasales search: after a flight search a visitor gets a button
+ * for exactly the search of the form, one way or return, Economy or Business.
+ * Over a fake backend (no network, no Aviasales).
+ */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +12,7 @@ import type { PartnerLinkRequest } from "./api/types";
 import { App } from "./App";
 import { I18nProvider } from "./i18n/i18n";
 import { LANGUAGES, MESSAGES, type Language } from "./i18n/messages";
+import type { TelegramWebApp } from "./telegram/webapp";
 import {
   INIT_DATA,
   PAR,
@@ -36,6 +41,7 @@ interface Setup {
   onLink?: () => Response;
   onEstimates?: (day: string) => Response;
   telegram?: boolean;
+  webApp?: TelegramWebApp | null;
 }
 
 function open({
@@ -44,10 +50,11 @@ function open({
   onLink = () => searchLink(LINK),
   onEstimates = (day) => flightEstimates({ selected_date: day, amounts_shown: false, selected: hiddenDay(day, 1), other_dates: [] }),
   telegram = false,
+  webApp = null,
 }: Setup = {}) {
   const fake = fakeFetch((url, init) => {
     if (url.startsWith("/api/v1/auth")) return session();
-    if (url === "/api/v1/me") return telegram ? me("en") : guestMe(language, true, true, available);
+    if (url === "/api/v1/me") return telegram ? me(language, null, false, available) : guestMe(language, true, true, available);
     if (url === "/api/v1/places/swiss-departures") return places(...SWISS_DEPARTURES);
     if (url.startsWith("/api/v1/places")) return places(PAR);
     if (url === LINK_URL) return onLink();
@@ -66,7 +73,7 @@ function open({
   const opened = vi.spyOn(window, "open").mockReturnValue(null);
   render(
     <I18nProvider initialLanguage={language}>
-      <App webApp={null} hasInitData={telegram} client={client} now={() => NOW} flightsEnabled trainsEnabled />
+      <App webApp={webApp} hasInitData={telegram} client={client} now={() => NOW} flightsEnabled trainsEnabled />
     </I18nProvider>,
   );
   const links = () => fake.calls.filter((call) => call.url === LINK_URL);
@@ -303,8 +310,36 @@ describe("the Aviasales search link of a website guest", () => {
     expect(links()).toHaveLength(0);
   });
 
-  it("in Telegram nothing changes: no search link, the round trip as before", async () => {
-    const { links } = open({ telegram: true });
+  it("in Telegram the same search opens through Telegram, a return and Business too", async () => {
+    const openLink = vi.fn();
+    const webApp: TelegramWebApp = {
+      initData: INIT_DATA,
+      initDataUnsafe: {},
+      ready: vi.fn(),
+      expand: vi.fn(),
+      openLink,
+    };
+    const { user, opened, sent } = open({ telegram: true, webApp });
+    await route(user);
+    await user.click(screen.getByRole("radio", { name: "Round trip" }));
+    await day(user, /^Departure date/, "Thursday, 10 December 2026");
+    await day(user, /^Return date/, "Thursday, 17 December 2026");
+    await business(user);
+    await user.click(button(text("en", "route.search")));
+
+    const card = await linkCard();
+    expect(card).toHaveTextContent("Zurich Airport (ZRH) → Paris (PAR)");
+    expect(card).toHaveTextContent(text("en", "flights.direct.note"));
+    expect(openLink).not.toHaveBeenCalled(); // only on a tap
+    await user.click(await within(card).findByRole("button", { name: text("en", "flights.direct.open") }));
+
+    expect(sent()).toEqual([{ ...ONE_WAY, return_date: "2026-12-17", cabin: "business" }]);
+    expect(openLink.mock.calls).toEqual([[LINK]]);
+    expect(opened).not.toHaveBeenCalled(); // never a tab of the Mini App's web view
+  });
+
+  it("in Telegram without the link: no request, the round trip is not offered", async () => {
+    const { links } = open({ telegram: true, available: false });
     expect(await screen.findByText(text("en", "trip.round_trip_unavailable"))).toBeInTheDocument();
     expect(links()).toHaveLength(0);
   });

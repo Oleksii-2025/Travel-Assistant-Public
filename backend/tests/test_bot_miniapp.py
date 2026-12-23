@@ -1,21 +1,31 @@
-"""The Mini App button in the main menu. Telegram rejects the message with the button ->
-sent once more without it; only the exception class is logged. Bot API calls are mocked (see
+"""The Mini App button in the main menu. Two conditions: the app is declared ready in code
+(``services.MINIAPP_READY``, on) and ``MINIAPP_URL`` is valid. Either one missing: no button
+anywhere and the chat's menu button is left alone. The tests of the mechanism set readiness
+explicitly. Telegram rejects the message with the button -> sent once more without it; only
+the exception class is logged. Bot API calls are mocked (see
 ``tests.test_bot_menu.make_bot``) — no network.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
 from collections.abc import Iterator
+from contextlib import ExitStack
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.error import BadRequest
+from telegram.error import BadRequest, TimedOut
+from telegram.ext import Application, ExtBot, Updater
 
 from app.bot import __main__ as bot_main
 from app.bot import keyboards
 from app.bot import services as services_module
+from app.bot.application import build_application, run_polling, set_menu_button
+from app.bot.handlers import menu
 from app.bot.services import SERVICES_KEY, BotServices
 from app.core.config import load_settings
 from app.modules.i18n import SUPPORTED_LANGUAGES, Translator, load_catalog
@@ -35,6 +45,7 @@ def bot() -> Iterator[Bot]:
 
 @pytest.fixture
 def bot_not_ready() -> Iterator[Bot]:
+    """URL set, but the app not declared ready."""
     with make_bot(miniapp_url=URL) as built:
         yield built
 
@@ -82,7 +93,7 @@ def test_main_menu_with_url_has_localized_web_app_button(
 ) -> None:
     markup = keyboards.main_menu_keyboard(translator, language, URL)
 
-    settings_row, miniapp_row, help_row = markup.inline_keyboard
+    miniapp_row, settings_row, help_row = markup.inline_keyboard  # the app comes first
     [button] = miniapp_row
     assert button.text == translator.t("menu.open_miniapp", language)
     assert button.web_app is not None
@@ -101,7 +112,7 @@ def test_miniapp_labels_differ_per_language(translator: Translator) -> None:
 
 def test_miniapp_button_serializes_as_web_app(translator: Translator) -> None:
     markup = keyboards.main_menu_keyboard(translator, "fr", URL).to_dict()
-    assert markup["inline_keyboard"][1] == [
+    assert markup["inline_keyboard"][0] == [
         {"text": translator.t("menu.open_miniapp", "fr"), "web_app": {"url": URL}}
     ]
 
@@ -131,18 +142,71 @@ def test_without_web_app_is_none_for_keyboards_without_it(
 # --- handlers ----------------------------------------------------------------------------
 
 
-def test_new_user_gets_language_picker_without_miniapp(bot: Bot) -> None:
-    bot.run(bot.message("/start", language_code="de"))
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_start_is_one_greeting_with_one_button_for_everybody(bot: Bot, language: str) -> None:
+    """A new user, the same user again and once more — no question, no second
+    message, one button that opens the app."""
+    for _ in range(3):
+        bot.run(bot.message("/start", language_code=language))
 
-    [markup] = _markups(bot.telegram.send_message)
-    assert _web_app_urls(markup) == []
+    keys = ("welcome.greeting", "welcome.intro_app")
+    greeting = "\n\n".join(bot.t.t(key, language) for key in keys)
+    assert bot.telegram.sent_texts() == [greeting] * 3
+    label = bot.t.t("menu.open_miniapp", language)
+    assert "Travel Assistant" in label
+    for markup in _markups(bot.telegram.send_message):
+        [button] = _all_buttons(markup)
+        assert button.text == label
+        assert button.web_app is not None and button.web_app.url == URL
+
+
+# --- the chat's menu button --------------------------------------------------
+
+
+def _set_menu_button(bot: Bot, monkeypatch: pytest.MonkeyPatch, **result: object) -> AsyncMock:
+    call = AsyncMock(**result)
+    monkeypatch.setattr(type(bot.application.bot), "set_chat_menu_button", call)
+    asyncio.run(set_menu_button(bot.application))
+    return call
+
+
+def test_the_menu_button_gets_the_address_of_the_settings(
+    bot: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    call = _set_menu_button(bot, monkeypatch)
+
+    call.assert_awaited_once()
+    assert call.await_args is not None
+    assert set(call.await_args.kwargs) == {"menu_button"}  # all chats, no user named
+    assert call.await_args.kwargs["menu_button"].to_dict() == {
+        "type": "web_app",
+        "text": "Travel Assistant",
+        "web_app": {"url": URL},
+    }
+
+
+def test_the_menu_button_is_left_alone_until_the_app_is_ready(
+    bot_not_ready: Bot, bot_without_url: Bot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for bot in (bot_not_ready, bot_without_url):
+        _set_menu_button(bot, monkeypatch).assert_not_awaited()
+
+
+def test_a_refused_menu_button_does_not_stop_the_bot(
+    bot: Bot, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    for error in (BadRequest(f"wrong url {URL}"), TimedOut()):
+        _set_menu_button(bot, monkeypatch, side_effect=error)
+    assert "Menu button not set (BadRequest)" in caplog.text
+    assert "Menu button not set (TimedOut)" in caplog.text
+    assert URL not in caplog.text
 
 
 def test_main_menu_everywhere_has_miniapp_button(bot: Bot) -> None:
     bot.run(
         bot.message("/start", language_code="de"),
         bot.press("lang:it"),  # language changed -> main menu (edited)
-        bot.message("/start"),
+        bot.message("/start"),  # the greeting with the same button
         bot.press("menu:main"),
         bot.message("/doesnotexist"),
         bot.message("free text"),
@@ -185,24 +249,32 @@ def test_without_url_main_menu_has_no_miniapp_button(bot_without_url: Bot) -> No
 # --- readiness: the URL alone is not enough ------------------------------------------------
 
 
-def test_miniapp_is_not_declared_ready_in_the_current_project() -> None:
-    assert services_module.MINIAPP_READY is False
+def test_the_flag_belongs_to_the_bot_alone() -> None:
+    """The API (sign-in, sessions, guests, CSP) never reads it, so it can relax nothing."""
+    root = Path(services_module.__file__).parents[1]
+    users = {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*.py")
+        if re.search(r"MINIAPP_READY|miniapp_ready", path.read_text(encoding="utf-8"))
+    }
+    assert users == {"bot/services.py"}
 
 
 def test_services_give_no_url_until_the_app_is_ready(translator: Translator) -> None:
     settings = load_settings(_env_file=None, app_env="test", miniapp_url=URL, **FAKE_SECRETS)
     users = AsyncMock()
 
-    not_ready = BotServices(settings=settings, users=users, translator=translator)
-    ready = BotServices(settings=settings, users=users, translator=translator, miniapp_ready=True)
+    not_ready = BotServices(
+        settings=settings, users=users, translator=translator, miniapp_ready=False
+    )
+    ready = BotServices(settings=settings, users=users, translator=translator)
     no_url = BotServices(
         settings=load_settings(_env_file=None, app_env="test", **FAKE_SECRETS),
         users=users,
         translator=translator,
-        miniapp_ready=True,
     )
 
-    assert not_ready.miniapp_ready is False  # the default follows MINIAPP_READY
+    assert ready.miniapp_ready is True  # the default follows MINIAPP_READY
     assert not_ready.miniapp_url is None
     assert ready.miniapp_url == URL
     assert no_url.miniapp_url is None
@@ -243,10 +315,7 @@ def test_rejected_button_is_resent_without_it(bot: Bot, caplog: pytest.LogCaptur
     assert first.kwargs["text"] == second.kwargs["text"]  # same message, no error text
     assert _web_app_urls(first.kwargs["reply_markup"]) == [URL]
     assert _web_app_urls(second.kwargs["reply_markup"]) == []
-    assert [b.callback_data for b in _all_buttons(second.kwargs["reply_markup"])] == [
-        "menu:settings",
-        "menu:help",
-    ]
+    assert _all_buttons(second.kwargs["reply_markup"]) == []  # any message shows the menu
     assert "Mini App button rejected by Telegram (BadRequest)" in caplog.text
     assert URL not in caplog.text
     assert "app.example.test" not in caplog.text
@@ -351,8 +420,46 @@ def test_bot_starts_with_unset_empty_or_valid_url(
     assert code == bot_main.EXIT_OK
     assert services is not None
     assert services.settings.miniapp_url == expected
-    assert services.miniapp_ready is False
-    assert services.miniapp_url is None
+    # The real start-up: the app is declared ready, so the address alone decides.
+    assert services.miniapp_ready is True
+    assert services.miniapp_url == expected
+    assert menu.miniapp_button_shown(services) is (expected is not None)
+
+
+@pytest.mark.usefixtures("configured_env")
+@pytest.mark.parametrize("url", [None, "", URL])
+def test_the_real_start_up_sets_the_menu_button_only_with_an_address(
+    monkeypatch: pytest.MonkeyPatch, url: str | None
+) -> None:
+    """The order of ``run_polling``: the menu button first, then the updates."""
+    if url is not None:
+        monkeypatch.setenv("MINIAPP_URL", url)
+    _, services = _run_main()
+    assert services is not None
+    application = build_application(services)
+    order: list[str] = []
+    calls = {
+        (Application, "initialize"): None,
+        (Application, "start"): None,
+        (Application, "stop"): None,
+        (Application, "shutdown"): None,
+        (Updater, "start_polling"): "polling",
+        (Updater, "stop"): None,
+        (ExtBot, "set_chat_menu_button"): "menu button",
+    }
+    with ExitStack() as stack:
+        for (owner, name), label in calls.items():
+
+            async def call(*args: object, _label: str | None = label, **kwargs: object) -> None:
+                if _label is not None:
+                    order.append(_label)
+
+            stack.enter_context(patch.object(owner, name, call))
+        stop = asyncio.Event()
+        stop.set()
+        asyncio.run(run_polling(application, stop))
+
+    assert order == (["menu button", "polling"] if url else ["polling"])
 
 
 @pytest.mark.usefixtures("configured_env")

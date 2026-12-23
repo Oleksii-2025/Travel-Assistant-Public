@@ -144,7 +144,9 @@ def make_bot(
     trains_enabled: bool = False,
     flights_enabled: bool = False,
 ) -> Iterator[Bot]:
-    """Application with the real handlers, real UsersService and a mocked Bot API."""
+    """Application with the real handlers, real UsersService and a mocked Bot API.
+    ``miniapp_ready`` is off unless a test asks for it: the menus without the Mini App
+    button, as in the project without ``MINIAPP_URL``."""
     clock = Clock()
     db = FakeDatabase(clock)
     users = UsersService(db.unit_of_work, clock=clock)

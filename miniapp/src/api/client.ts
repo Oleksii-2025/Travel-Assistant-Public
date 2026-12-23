@@ -96,7 +96,8 @@ export interface ApiClient {
    * search, or null (no link: show no button). Asked only on an explicit action of the
    * user. The body has exactly the eight fields of the request. */
   getPartnerLink(request: PartnerLinkRequest, signal?: AbortSignal): Promise<string | null>;
-  /** The backend says whether it is a partner link; an answer without that is unusable. */
+  /** POST /api/v1/flights/search-link: the same link as on the website. The backend says
+   * whether it is a partner link; an answer without that is unusable. */
   getSearchLink(request: PartnerLinkRequest, signal?: AbortSignal): Promise<SearchLink | null>;
   /** POST /api/v1/flights/observations: cached observations of Travelpayouts
    * GraphQL for one route and day(s), economy (not live offers). Exactly four fields. */

@@ -17,7 +17,8 @@ import contextlib
 import logging
 import signal
 
-from telegram import Update
+from telegram import MenuButtonWebApp, Update, WebAppInfo
+from telegram.error import TelegramError
 from telegram.ext import Application, ExtBot
 
 from app.bot.handlers import register_handlers
@@ -27,6 +28,9 @@ from app.core.config import Feature
 logger = logging.getLogger(__name__)
 
 ALLOWED_UPDATES: tuple[str, ...] = (Update.MESSAGE, Update.CALLBACK_QUERY)
+# The label of the menu button (left of the message field): one for all users, so the
+# product's name, which is the same in every language.
+MENU_BUTTON_TEXT = "Travel Assistant"
 _LIBRARY_LOGGERS = ("telegram", "telegram.ext", "telegram.bot", "telegram.ext.Updater")
 
 
@@ -60,6 +64,27 @@ def build_application(services: BotServices) -> Application:  # type: ignore[typ
     return application
 
 
+async def set_menu_button(application: Application) -> None:  # type: ignore[type-arg]
+    """Point the chat's menu button at ``MINIAPP_URL``.
+
+    An address typed into BotFather by hand is not checked by anything and stays when the
+    app moves (a temporary tunnel, a new domain): Telegram then cannot load the page and
+    shows its own "Failed to load <bot>" screen before any code of the app runs. Set at
+    every start, the button always has the same address as the button under ``/start``.
+    While the app is not ready or has no URL, BotFather's setting is left alone. A
+    refusal or a network error is logged (class only) and never stops the bot.
+    """
+    services = application.bot_data.get(SERVICES_KEY)
+    url = services.miniapp_url if isinstance(services, BotServices) else None
+    if url is None:
+        return
+    button = MenuButtonWebApp(text=MENU_BUTTON_TEXT, web_app=WebAppInfo(url))
+    try:
+        await application.bot.set_chat_menu_button(menu_button=button)
+    except TelegramError as exc:
+        logger.warning("Menu button not set (%s)", type(exc).__name__)
+
+
 async def run_polling(
     application: Application,  # type: ignore[type-arg]
     stop_event: asyncio.Event,
@@ -73,6 +98,7 @@ async def run_polling(
     try:
         await application.start()
         started = True
+        await set_menu_button(application)
         await updater.start_polling(allowed_updates=list(ALLOWED_UPDATES))
         polling = True
         logger.info("Bot is polling for updates")

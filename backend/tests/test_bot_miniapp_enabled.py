@@ -1,8 +1,25 @@
-"""The bot with the Mini App switched on, end to end (tests only). Help names the app
-exactly when the menu shows the button (function level, every combination), the Mini App
-part of Privacy does not depend on the button, Help through the bot. Bot API calls are
-mocked (no network); users live in the in-memory database of the user tests; places come
-from ``FakePlaces``.
+"""The bot with the Mini App switched on, end to end (tests only).
+
+A test ``BotServices`` is built with ``miniapp_ready=True`` and a valid ``MINIAPP_URL`` through
+``make_search_bot`` — the constant is never patched. What the earlier tests already cover
+is not repeated:
+
+* 6.4 (``test_bot_miniapp.py``): the button in every main menu and only there, labels in
+  every language, no button without the URL or while not ready, Telegram rejecting it;
+* (``test_bot_privacy_app.py``): Help names the app exactly when the menu shows
+  the button (function level, every combination), the Mini App part of Privacy does not
+  depend on the button, Help through the bot.
+
+New here:
+
+1. with the Mini App button the menu has no step-by-step search (searching
+   takes place in the app), also with places configured; ``/search`` and a search button
+   of an old message lead to the app and start no dialog;
+2. one bot in the enabled state: the menu, Help (button and command) and Privacy (button
+   and command) agree with each other, compared with the same bot not ready.
+
+Bot API calls are mocked (no network); users live in the in-memory database of the user
+tests; places come from ``FakePlaces``.
 """
 
 from __future__ import annotations
@@ -12,7 +29,6 @@ from collections.abc import Iterator
 import pytest
 from telegram import InlineKeyboardMarkup
 
-from app.bot import services as services_module
 from app.bot.handlers import search as search_module
 from app.modules.i18n import SUPPORTED_LANGUAGES
 from tests.test_bot_menu import expected_help, expected_privacy
@@ -20,7 +36,6 @@ from tests.test_bot_search import (
     MINIAPP_URL,
     NOON_DEC_1,
     FakePlaces,
-    S,
     SearchBot,
     _last_call,
     make_search_bot,
@@ -47,16 +62,18 @@ def _web_app_urls(rows: list[Row]) -> list[str]:
 
 
 def _expected_menu(bot: SearchBot, language: str, *, app: bool) -> list[Row]:
-    """The main menu with places configured:"""
+    """The main menu with places configured: the app or else the search, Settings, Help."""
     t = bot.t
-    rows: list[Row] = [
-        [(t.t("menu.search", language), "search:start", None)],
+    first: Row = (
+        [(t.t("menu.open_miniapp", language), None, MINIAPP_URL)]
+        if app
+        else [(t.t("menu.search", language), "search:start", None)]
+    )
+    return [
+        first,
         [(t.t("menu.settings", language), "menu:settings", None)],
+        [(t.t("menu.help", language), "menu:help", None)],
     ]
-    if app:
-        rows.append([(t.t("menu.open_miniapp", language), None, MINIAPP_URL)])
-    rows.append([(t.t("menu.help", language), "menu:help", None)])
-    return rows
 
 
 @pytest.fixture(autouse=True)
@@ -85,76 +102,30 @@ def _open_menu(bot: SearchBot, language: str) -> list[Row]:
     return _last_rows(bot)
 
 
-def test_the_constant_stays_off() -> None:
-    assert services_module.MINIAPP_READY is False
-
-
 # --- 1. search and Mini App in one menu ------------------------------------------------------
 
 
 @pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
-def test_the_menu_offers_search_and_the_app_together(enabled: SearchBot, language: str) -> None:
+def test_the_menu_offers_the_app_instead_of_the_search(enabled: SearchBot, language: str) -> None:
     rows = _open_menu(enabled, language)
 
     assert rows == _expected_menu(enabled, language, app=True)
     assert _web_app_urls(rows) == [MINIAPP_URL]  # exactly one Mini App button
 
 
-def _until_summary_from_the_menu(bot: SearchBot) -> list[dict[str, object]]:
-    return [
-        bot.press(S("start")),
-        bot.press(S("from")),
-        bot.press(S("ap.GVA")),
-        bot.message("London Heathrow"),
-        bot.press(S("oneway")),
-        bot.message("15.01.2027"),
-    ]
-
-
-@pytest.mark.parametrize(
-    ("leave", "notice"),
-    [
-        ("button", "search.continue_in_app"),
-        ("cancel_button", "search.cancelled"),
-        ("cancel_command", "search.cancelled"),
-    ],
-)
-def test_the_menu_after_the_search_keeps_the_app_button(
-    enabled: SearchBot, leave: str, notice: str
-) -> None:
-    menu = _open_menu(enabled, "en")
-    enabled.run_steps(*_until_summary_from_the_menu(enabled))
-    assert _web_app_urls(_last_rows(enabled)) == []
-
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+@pytest.mark.parametrize("way", ["old_button", "command"])
+def test_a_search_in_the_bot_leads_to_the_app(enabled: SearchBot, way: str, language: str) -> None:
+    menu = _open_menu(enabled, language)
     enabled.run_steps(
-        {
-            "button": enabled.press(S("confirm")),
-            "cancel_button": enabled.press(S("cancel")),
-            "cancel_command": enabled.message("/cancel"),
-        }[leave]
+        enabled.press("search:start") if way == "old_button" else enabled.message("/search")
     )
 
-    assert enabled.last_text().startswith(enabled.t.t(notice, "en"))
+    assert enabled.last_text() == enabled.t.t("search.continue_in_app", language)
+    assert enabled.t.t("menu.open_miniapp", language) in enabled.last_text()
     assert _last_rows(enabled) == menu
-    assert enabled.draft() is None
+    assert enabled.draft() is None  # no dialog, no question
     assert not enabled.conversation.timeout_jobs
-
-
-def test_the_buttons_of_the_menu_after_the_search_still_work(enabled: SearchBot) -> None:
-    menu = _open_menu(enabled, "en")
-    enabled.run_steps(*_until_summary_from_the_menu(enabled), enabled.press(S("confirm")))
-
-    enabled.run_steps(enabled.press(S("start")))
-    assert enabled.last_text() == enabled.t.t("search.direction_prompt", "en")
-    assert _web_app_urls(_last_rows(enabled)) == []
-
-    enabled.run_steps(
-        enabled.press(S("cancel")), enabled.press("menu:help"), enabled.press("menu:main")
-    )
-    assert _last_rows(enabled) == menu
-    assert enabled.telegram.edited_texts()[-2] == expected_help(
-        enabled.t, "en", search=True, miniapp=True
-    )
 
 
 # --- 2. menu, Help and Privacy agree in the enabled state -------------------------------------
@@ -185,17 +156,14 @@ def test_menu_help_and_privacy_agree_when_the_app_is_on(places: FakePlaces, lang
         off = _observe(bot, language)
 
     label = t.t("menu.open_miniapp", language)
+    # Menu: the app when ready, else the step-by-step search; the rest is the same.
     assert _web_app_urls(on["menu"]) == [MINIAPP_URL]  # type: ignore[arg-type]
     assert _web_app_urls(off["menu"]) == []  # type: ignore[arg-type]
-    assert [r for r in on["menu"] if not _web_app_urls([r])] == off["menu"]  # type: ignore[attr-defined]
+    assert on["menu"][1:] == off["menu"][1:]  # type: ignore[index]
 
     # Help: the same text through the button and the command; it names the app exactly
     # when the menu shows the button, with that button's label.
-    assert (
-        on["help_button"]
-        == on["help_command"]
-        == expected_help(t, language, search=True, miniapp=True)
-    )
+    assert on["help_button"] == on["help_command"] == expected_help(t, language, miniapp=True)
     assert off["help_button"] == off["help_command"] == expected_help(t, language, search=True)
     assert label in str(on["help_button"]) and label not in str(off["help_button"])
     # Help and Privacy screens never carry the Mini App button themselves.

@@ -107,14 +107,15 @@ export const BSL: Place = {
 export const SWISS_DEPARTURES: readonly Place[] = [ZRH, GVA, BSL];
 
 /** A GET/PATCH /api/v1/me answer. `partnerLinksAvailable`: the backend's readiness of the
- * partner link; `null` leaves the field out (an older answer). */
-export function me(language = "en", airport: Place | null = null, partnerLinksAvailable: boolean | null = true) {
+ * partner link; `null` leaves the field out (an older answer). `searchLinks`:
+ * the plain search link, the same as on the website. */
+export function me(language = "en", airport: Place | null = null, partnerLinksAvailable: boolean | null = true, searchLinks = false) {
   const body: Record<string, unknown> = {
     guest: false,
     language,
     home_airport: airport?.code ?? null,
     home_airport_place: airport,
-    search_links_available: false,
+    search_links_available: searchLinks,
     flights_available: true,
     trains_available: true,
   };

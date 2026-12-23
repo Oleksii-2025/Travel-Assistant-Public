@@ -64,9 +64,13 @@ def main_menu_keyboard(
     *,
     search: bool = False,
 ) -> InlineKeyboardMarkup:
-    """The Mini App button (``web_app``, which passes ``initData`` to the app) is shown only
-    when ``miniapp_url`` is set — ``Settings.miniapp_url``, already validated at start-up
-    (https, host, no credentials, query or fragment)."""
+    """[Open Travel Assistant], [Search], Settings, Help.
+
+    The Mini App button (``web_app``, which passes ``initData`` to the app) is shown
+    only when ``miniapp_url`` is set — ``Settings.miniapp_url``, already validated
+    at start-up (https, host, no credentials, query or fragment). The search button
+    only when the search dialog can work, i.e. the ``places`` service is there.
+    """
     search_, settings, help_ = inline_keyboard(
         [
             [(translator.t("menu.search", language), callbacks.SEARCH, callbacks.SEARCH_START)],
@@ -74,15 +78,24 @@ def main_menu_keyboard(
             [(translator.t("menu.help", language), callbacks.MENU, callbacks.MENU_HELP)],
         ]
     ).inline_keyboard
-    rows = [search_] if search else []
-    rows.append(settings)
-    if miniapp_url:
-        miniapp = InlineKeyboardButton(
-            translator.t("menu.open_miniapp", language), web_app=WebAppInfo(miniapp_url)
-        )
-        rows.append([miniapp])
-    rows.append(help_)
+    rows = [[_open_app_button(translator, language, miniapp_url)]] if miniapp_url else []
+    if search:
+        rows.append(list(search_))
+    rows += [list(settings), list(help_)]
     return InlineKeyboardMarkup(rows)
+
+
+def _open_app_button(translator: TranslatorPort, language: str, url: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        translator.t("menu.open_miniapp", language), web_app=WebAppInfo(url)
+    )
+
+
+def open_app_keyboard(
+    translator: TranslatorPort, language: str, miniapp_url: str
+) -> InlineKeyboardMarkup:
+    """The one button under the greeting of ``/start``."""
+    return InlineKeyboardMarkup([[_open_app_button(translator, language, miniapp_url)]])
 
 
 def without_web_app(markup: InlineKeyboardMarkup) -> InlineKeyboardMarkup | None:
@@ -94,6 +107,11 @@ def without_web_app(markup: InlineKeyboardMarkup) -> InlineKeyboardMarkup | None
 
 
 def settings_keyboard(translator: TranslatorPort, language: str) -> InlineKeyboardMarkup:
+    """Change language, Privacy, Delete my data, Back.
+
+    Home airport and notifications are shown read-only in the settings text: editing
+    the airport needs the ``places`` service; notification consent is shown only.
+    """
     t = translator.t
     return inline_keyboard(
         [
@@ -125,6 +143,7 @@ def back_to_menu_keyboard(translator: TranslatorPort, language: str) -> InlineKe
     )
 
 
+# --- search dialog -----------------------------------------------------------------
 
 
 def with_search_version(markup: InlineKeyboardMarkup, version: str) -> InlineKeyboardMarkup:
