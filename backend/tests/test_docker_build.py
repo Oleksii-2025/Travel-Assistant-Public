@@ -242,6 +242,9 @@ def test_compose_builds_from_the_repository_root() -> None:
 
 
 def test_compose_password_instruction_never_asks_for_url_encoding() -> None:
+    # The same POSTGRES_PASSWORD goes to PostgreSQL and, unchanged, into DATABASE_URL:
+    # an encoded value would differ between the two (as in the production
+    # stack and .env.example).
     lines = COMPOSE.read_text(encoding="utf-8").splitlines()
     comments = " ".join(ln.lstrip().lstrip("#").strip() for ln in lines if "#" in ln)
     assert not re.search(r"(?i)(url|percent|%)[\s-]*(en)?cod", comments)
@@ -372,7 +375,9 @@ def test_final_image_gets_only_the_mini_app_build() -> None:
     assert PurePosixPath(MINIAPP_IN_IMAGE).is_absolute()
 
 
-# They are the only build arguments, off by default, "true" or "false" only; the GraphQL
+# --- build switches (one variable for both sides) ---------------
+# VITE_FLIGHTS_ENABLED and VITE_TRAINS_ENABLED are read by Vite only while it builds. They
+# are the only build arguments, off by default, "true" or "false" only; the GraphQL
 # observations and the partner link cannot be switched on in the image at all.
 
 VITE_CONFIG = REPO / "miniapp" / "vite.config.ts"
@@ -430,11 +435,81 @@ def test_the_mini_app_build_copies_only_its_sources_and_no_env_file() -> None:
             assert ".env" not in source, line
 
 
+# The one VITE_ name the config may mention: the local preview's. It is only
+# read, by a plugin of the dev server; miniapp/preview/isolation.test.ts builds the app with
+# the flag on and finds no preview in it.
+PREVIEW_FLAG = "VITE_LOCAL_PREVIEW"
+PREVIEW_CONDITION = (
+    'on = config.command === "serve" && config.env.DEV === true'
+    f' && config.env.{PREVIEW_FLAG} === "true";'
+)
+PREVIEW_PLUGIN = 'name: "local-preview",\n    apply: "serve",'
+
+
+def _vite_config_problems(text: str) -> list[str]:
+    """What the config must not do: set a VITE_ value, or turn the preview on in a build."""
+    problems = [name for name in re.findall(r"VITE_\w*", text) if name != PREVIEW_FLAG]
+    problems += re.findall(r"\bdefine\s*:", text)
+    problems += [w for w in ("envDir", "envPrefix", "loadEnv", "process.env") if w in text]
+    code = re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", text, flags=re.DOTALL | re.MULTILINE)
+    if PREVIEW_FLAG in code:
+        # Used once, in the whole condition; nothing else switches the preview on.
+        if code.count(PREVIEW_FLAG) != 1 or PREVIEW_CONDITION not in code:
+            problems.append("preview condition")
+        if re.findall(r"\bon\s*=(?!=)[^;]*;", code) != ["on = false;", PREVIEW_CONDITION]:
+            problems.append("preview switch")
+        if code.count(PREVIEW_PLUGIN) != 1:
+            problems.append("preview in builds")
+    return problems
+
+
 def test_vite_config_sets_no_switch_and_no_env_source() -> None:
     # The build gets its VITE_* values only from the environment, never from the config:
     # no fixed value (define), no other env directory or prefix, no loadEnv.
+    assert _vite_config_problems(VITE_CONFIG.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        *(f'const x = "{name}";' for name in BUILD_SWITCHES),
+        'const x = "VITE_PARTNER_LINKS_ENABLED";',
+        f'const x = "{PREVIEW_FLAG}_2";',
+        'const x = "VITE_" + "FLIGHTS_ENABLED";',
+        "// VITE_TRAINS_ENABLED",
+        f'const x = {{ {PREVIEW_FLAG}: "true" }};',
+        "const x = { define: {} };",
+        'const x = { envDir: ".." };',
+        'const x = { envPrefix: "" };',
+        'const x = loadEnv("production", ".");',
+        "const x = process.env.HOME;",
+        "on = true;",
+    ],
+)
+def test_the_vite_config_check_finds_every_other_switch(line: str) -> None:
     text = VITE_CONFIG.read_text(encoding="utf-8")
-    assert "VITE_" not in text
-    assert not re.search(r"\bdefine\s*:", text)
-    for word in ("envDir", "envPrefix", "loadEnv", "process.env"):
-        assert word not in text, word
+    assert _vite_config_problems(f"{text}\n{line}\n") != []
+
+
+@pytest.mark.parametrize(
+    ("condition", "weaker"),
+    [
+        ('config.command === "serve" && ', ""),
+        ("config.env.DEV === true && ", ""),
+        (f'config.env.{PREVIEW_FLAG} === "true"', f"config.env.{PREVIEW_FLAG}"),
+        ('    apply: "serve",\n', ""),
+        ('apply: "serve"', 'apply: "build"'),
+        ("let on = false;", "let on = true;"),
+    ],
+)
+def test_the_local_preview_needs_the_dev_server_and_its_flag(condition: str, weaker: str) -> None:
+    text = VITE_CONFIG.read_text(encoding="utf-8")
+    assert condition in text
+    assert _vite_config_problems(text.replace(condition, weaker)) != []
+
+
+def test_the_preview_page_needs_dev_and_its_flag_too() -> None:
+    allowed = (REPO / "miniapp" / "preview" / "allowed.ts").read_text(encoding="utf-8")
+    assert f'return env.DEV === true && env.{PREVIEW_FLAG} === "true";' in allowed
+    page = (REPO / "miniapp" / "preview" / "main.tsx").read_text(encoding="utf-8")
+    assert "previewAllowed(import.meta.env)" in page
