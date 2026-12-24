@@ -146,6 +146,8 @@ export function StationPicker({ end, client, onSelect, onClose, onSessionError }
         ) : null}
         {state.status === "done" && state.stations.length > 0 ? (
           <>
+            {/* A list of stations is not yet a search: say so. */}
+            <p className="picker__hint">{t("trains.picker_next")}</p>
             <ul className="place-list">
               {state.stations.map((station) => (
                 <li key={station.id}>

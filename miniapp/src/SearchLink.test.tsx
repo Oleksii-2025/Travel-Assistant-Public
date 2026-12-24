@@ -220,6 +220,7 @@ describe("the Aviasales search link of a website guest", () => {
     expect(sent()).toEqual([ONE_WAY]);
     expect(screen.getByText(text("en", "flights.direct.note"))).toBeInTheDocument();
     expect(screen.queryByText(text("en", "flights.direct.partner"))).toBeNull();
+    expect(screen.queryByText(text("en", "flights.direct.no_observations"))).toBeNull();
 
     expect(opened).not.toHaveBeenCalled();
     await user.click(go);
@@ -243,6 +244,7 @@ describe("the Aviasales search link of a website guest", () => {
     expect(await screen.findByRole("button", { name: "Continue to purchase on Aviasales" })).toBeEnabled();
     expect(sent()).toEqual([{ ...ONE_WAY, return_date: "2026-12-15", cabin }]);
     expect(estimates()).toHaveLength(0);
+    expect(await linkCard()).toHaveTextContent(text("en", "flights.direct.no_observations"));
   });
 
   it("one way, Business: says there are no estimates and goes on to Aviasales", async () => {
@@ -257,6 +259,7 @@ describe("the Aviasales search link of a website guest", () => {
     expect(await screen.findByRole("button", { name: "Continue to purchase on Aviasales" })).toBeEnabled();
     expect(sent()).toEqual([{ ...ONE_WAY, cabin: "business" }]);
     expect(estimates()).toHaveLength(0);
+    expect(await linkCard()).toHaveTextContent(text("en", "flights.direct.no_observations"));
   });
 
   it("a failed estimates search still leads on; a link elsewhere is never shown", async () => {

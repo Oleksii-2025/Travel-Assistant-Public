@@ -13,6 +13,16 @@ import { formatDate } from "../i18n/format";
 import { useI18n, type Translate } from "../i18n/i18n";
 import type { Language, MessageKey } from "../i18n/messages";
 
+/** Where a connection starts and ends, as the source names it; null when it sent no name
+ * (nothing is filled in from the search). */
+function endpoints(legs: TrainLeg[]): { from: string; to: string } | null {
+  const first = legs[0];
+  const last = legs[legs.length - 1];
+  const from = first?.kind === "timed" ? first.board.name : first?.kind === "transfer" ? first.start.name : null;
+  const to = last?.kind === "timed" ? last.alight.name : last?.kind === "transfer" ? last.end.name : null;
+  return from && to ? { from, to } : null;
+}
+
 function duration(seconds: number, t: Translate): string {
   const { hours, minutes } = durationParts(seconds);
   return hours > 0
@@ -126,10 +136,13 @@ function Leg({ leg, language }: { leg: TrainLeg; language: Language }) {
 function Connection({
   connection,
   language,
+  openDetails,
   onOpenLink,
 }: {
   connection: TrainConnection;
   language: Language;
+  /** Whether the route is unfolded from the start (the only connection of an answer). */
+  openDetails: boolean;
   onOpenLink: (url: string) => void;
 }) {
   const { t } = useI18n();
@@ -137,6 +150,15 @@ function Connection({
   const services = connection.legs
     .filter((leg): leg is TimedLeg => leg.kind === "timed")
     .map((leg) => leg.service_name);
+  const stations = endpoints(connection.legs);
+  // "Direct" is said of a train only: a route on foot, or one with parts that cannot be
+  // shown, has its own line.
+  const changes =
+    connection.transfers > 0
+      ? t("trains.transfers", { count: String(connection.transfers) })
+      : services.length > 0
+        ? t("trains.direct")
+        : null;
   return (
     <li className={connection.cancelled ? "connection connection--cancelled" : "connection"}>
       <div className="connection__summary">
@@ -153,15 +175,20 @@ function Connection({
         </span>
         <span className="connection__duration">{duration(connection.duration_seconds, t)}</span>
       </div>
-      <p className="connection__meta">
-        {connection.transfers === 0
-          ? t("trains.direct")
-          : t("trains.transfers", { count: String(connection.transfers) })}
-        {services.length > 0 ? ` · ${services.join(" → ")}` : ""}
-      </p>
+      {stations !== null ? (
+        <p className="connection__stations">
+          {stations.from} → {stations.to}
+        </p>
+      ) : null}
+      {changes !== null ? (
+        <p className="connection__meta">
+          {changes}
+          {services.length > 0 ? ` · ${services.join(" → ")}` : ""}
+        </p>
+      ) : null}
       <Badges keys={connectionStatus(connection)} />
       {connection.has_unsupported_legs ? <p className="connection__note">{t("trains.unsupported_note")}</p> : null}
-      <details className="connection__details">
+      <details className="connection__details" open={openDetails}>
         <summary>{t("trains.details")}</summary>
         <ol className="leg-list">
           {connection.legs.map((leg, index) => (
@@ -188,12 +215,18 @@ function Connection({
  * no prices, seats or booking. The source is credited under the list. A connection with
  * an SBB link from the backend gets a button that hands exactly that link to
  * `onOpenLink` (Telegram's `openLink`); the app builds no SBB link of its own.
+ *
+ * `route` is the search in words, as over the flight results. The panel is at
+ * least as tall as the screen (styles.css), so a short answer can still be scrolled to the
+ * top instead of staying a strip under the form.
  */
 export function ConnectionList({
   result,
+  route = null,
   onOpenLink = () => {},
 }: {
   result: ConnectionsResult;
+  route?: string | null;
   onOpenLink?: (url: string) => void;
 }) {
   const { t, language } = useI18n();
@@ -204,6 +237,7 @@ export function ConnectionList({
       <h2 id={titleId} className="card__title">
         {t("trains.results_title")}
       </h2>
+      {route !== null ? <p className="train-results__route">{route}</p> : null}
       <p className="train-results__requested">
         {t("trains.results_for", {
           time: requested.local_time.slice(0, 5),
@@ -223,6 +257,7 @@ export function ConnectionList({
               key={`${index}-${connection.trip_id}`}
               connection={connection}
               language={language}
+              openDetails={connections.length === 1}
               onOpenLink={onOpenLink}
             />
           ))}

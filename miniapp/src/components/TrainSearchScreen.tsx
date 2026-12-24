@@ -400,7 +400,13 @@ export function TrainSearchScreen({
             ) : null}
           </div>
         ) : null}
-        {results.status === "done" ? <ConnectionList result={results.result} onOpenLink={onOpenLink} /> : null}
+        {results.status === "done" ? (
+          <ConnectionList
+            result={results.result}
+            route={`${results.query.from.name} → ${results.query.to.name}`}
+            onOpenLink={onOpenLink}
+          />
+        ) : null}
       </div>
 
       {panel === "date" ? (

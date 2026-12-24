@@ -174,6 +174,7 @@ describe("train search (VITE_TRAINS_ENABLED on)", () => {
       limit: "3",
     });
 
+    expect(within(results).getByText("Zürich HB → Bern", { selector: ".train-results__route" })).toBeInTheDocument();
     expect(within(results).getByText("Departures from 13:00, Mon, 7 Dec 2026")).toBeInTheDocument();
     const [direct, viaOlten] = within(results).getAllByRole("listitem").filter((item) =>
       item.classList.contains("connection"),
@@ -351,6 +352,16 @@ describe("train search (VITE_TRAINS_ENABLED on)", () => {
     expect(screen.getByText("Departure and arrival stations must be different.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search connections" })).toBeDisabled();
     expect(connectionCalls(calls)).toHaveLength(0);
+  });
+
+  it("the station list says that it is not the search result yet", async () => {
+    const { user } = renderApp(backend(), { trainsEnabled: true });
+    await openTrains(user);
+    await user.click(screen.getByRole("button", { name: /^To:/ }));
+    expect(screen.queryByText(/These are stations, not connections/)).not.toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox"), "Bern");
+    await screen.findByRole("button", { name: "Bern" });
+    expect(screen.getByText(/^These are stations, not connections\./)).toBeInTheDocument();
   });
 
   it("swaps the stations", async () => {

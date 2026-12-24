@@ -1,16 +1,41 @@
-import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+/** The local preview opens the real screens on made-up data and sends nothing. */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-it("shows both searches with results, hidden amounts and the made-up data banner", async () => {
-  const network = vi.fn();
+import { previewAllowed } from "./allowed";
+
+const network = vi.fn();
+const xhr = vi.fn();
+
+beforeEach(() => {
+  vi.resetModules();
   vi.stubGlobal("fetch", network);
+  vi.stubGlobal("XMLHttpRequest", xhr);
+  vi.spyOn(window, "open").mockImplementation(() => null);
   document.body.innerHTML = '<div id="root"></div>';
-  await import("./main");
-  const user = userEvent.setup();
+});
 
-  expect(await screen.findByRole("note")).toHaveTextContent("made-up data");
+afterEach(() => {
+  expect(network).not.toHaveBeenCalled();
+  expect(xhr).not.toHaveBeenCalled();
+  expect(window.open).not.toHaveBeenCalled();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+async function open(): Promise<UserEvent> {
+  vi.stubEnv("VITE_LOCAL_PREVIEW", "true");
+  await act(async () => void (await import("./main")));
   await waitFor(() => expect(screen.getByRole("button", { name: /^From:/ })).toBeEnabled());
+  return userEvent.setup();
+}
+
+const badge = () => screen.getByRole("complementary", { name: "Local preview" });
+const choose = (user: UserEvent, state: string) =>
+  user.selectOptions(within(badge()).getByLabelText("Next search:"), state);
+
+async function fillFlight(user: UserEvent) {
   await user.click(screen.getByRole("button", { name: /^To:/ }));
   await user.type(screen.getByRole("searchbox"), "Paris");
   await user.click(await screen.findByRole("button", { name: /^Paris\s*City/ }));
@@ -18,21 +43,87 @@ it("shows both searches with results, hidden amounts and the made-up data banner
   // Tomorrow is always selectable; its label ends with the year.
   const tomorrow = new Date(Date.now() + 86_400_000);
   const label = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Zurich" }).format(tomorrow);
-  const nextMonth = screen.queryByRole("button", { name: new RegExp(label) }) === null;
+  const nextMonth = screen.queryByRole("button", { name: new RegExp(`\\b${label}`) }) === null;
   if (nextMonth) await user.click(screen.getByRole("button", { name: "Next month" }));
   await user.click(screen.getByRole("button", { name: new RegExp(`\\b${label}`) }));
-  await user.click(screen.getByRole("button", { name: "Search flights" }));
-  const result = await screen.findByRole("region", { name: "Cached observations" });
-  expect(result).not.toHaveTextContent(/CHF\s*\d/);
-  expect(screen.queryByRole("button", { name: "Open on Aviasales" })).not.toBeInTheDocument();
+}
 
+async function fillTrain(user: UserEvent, from: string, to: string) {
   await user.click(screen.getByRole("radio", { name: "Trains" }));
-  for (const [field, name] of [["From", "Zürich HB"], ["To", "Bern"]] as const) {
+  for (const [field, name] of [["From", from], ["To", to]] as const) {
     await user.click(screen.getByRole("button", { name: new RegExp(`^${field}:`) }));
     await user.type(screen.getByRole("searchbox"), name);
     await user.click(await screen.findByRole("button", { name }));
   }
+}
+
+it.each([
+  [{ DEV: true, VITE_LOCAL_PREVIEW: "true" }, true],
+  [{ DEV: true }, false],
+  [{ DEV: true, VITE_LOCAL_PREVIEW: "" }, false],
+  [{ DEV: true, VITE_LOCAL_PREVIEW: "1" }, false],
+  [{ DEV: true, VITE_LOCAL_PREVIEW: "TRUE" }, false],
+  [{ DEV: false, VITE_LOCAL_PREVIEW: "true" }, false],
+])("%j: allowed %s", (env, allowed) => {
+  expect(previewAllowed(env)).toBe(allowed);
+});
+
+it.each([
+  [true, undefined],
+  [false, "true"],
+])("shows no screen of the app with DEV=%s and the flag %s", async (dev, flag) => {
+  vi.stubEnv("DEV", dev);
+  vi.stubEnv("VITE_LOCAL_PREVIEW", flag);
+  await import("./main");
+  expect(document.body).toHaveTextContent("The local preview is off.");
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("shows the flight search with its states, without amounts, and the label", async () => {
+  const user = await open();
+  expect(badge()).toHaveTextContent("LOCAL PREVIEW · demo data");
+  await fillFlight(user);
+  await user.click(screen.getByRole("button", { name: "Search flights" }));
+  const result = await screen.findByRole("region", { name: "Cached observations" });
+  expect(result).not.toHaveTextContent(/CHF\s*\d/);
+
+  await user.click(await screen.findByRole("button", { name: "Continue to purchase on Aviasales" }));
+  expect(within(badge()).getByRole("status")).toHaveTextContent("Link not opened: www.aviasales.com");
+
+  await choose(user, "error");
+  await user.click(screen.getByRole("button", { name: "Search flights" }));
+  expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
+}, 30_000);
+
+it.each([3, 5, 10])("shows as many connections as chosen: %i", async (count) => {
+  const user = await open();
+  await fillTrain(user, "Genève", "Paris CDG");
+  await user.click(screen.getByRole("radio", { name: String(count) }));
   await user.click(screen.getByRole("button", { name: "Search connections" }));
-  expect((await screen.findAllByText(/IC 1/)).length).toBeGreaterThan(0);
-  expect(network).not.toHaveBeenCalled();
+  await screen.findAllByText(/DEMO 1/);
+  const times = [...document.querySelectorAll(".connection-list > .connection")].map((card) => card.textContent?.slice(0, 13));
+  expect(times).toHaveLength(count);
+  expect(new Set(times).size).toBe(count);
+}, 30_000);
+
+it("shows a train search between any two stations, and its states", async () => {
+  const user = await open();
+  await fillTrain(user, "Genève", "Paris CDG");
+  const search = () => user.click(screen.getByRole("button", { name: "Search connections" }));
+  await search();
+  const trains = await screen.findAllByText(/DEMO 1/);
+  expect(trains.length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Genève → Paris CDG/).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Zürich HB|\bIC 1\b/)).not.toBeInTheDocument();
+
+  await choose(user, "empty");
+  await search();
+  await waitFor(() => expect(screen.queryByText(/DEMO/)).not.toBeInTheDocument());
+
+  await choose(user, "loading");
+  await search();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(screen.queryByText(/DEMO/)).not.toBeInTheDocument();
+  await choose(user, "results"); // the waiting search is answered now
+  expect((await screen.findAllByText(/DEMO 1/)).length).toBeGreaterThan(0);
 }, 30_000);

@@ -39,6 +39,8 @@
   /* The photo at the top of the search screens. */
   --hero-h: clamp(390px, 112vw, 490px);
   --overlap: 40px;
+  /* Desktop: between the card and the photo, and between both and the results. */
+  --grid-gap: 24px;
   --page-pad: 16px;
   --hero-fallback: #8ea8c3;
   --hero-ink: #fff;
@@ -1264,6 +1266,22 @@ svg {
   margin-top: 16px;
 }
 
+/* The connections fill the visible screen and grow downwards from there. The
+   height left out is the space above them (scroll-margin-top) and the same below. */
+.train-results {
+  min-height: calc(var(--app-height, 100vh) - 24px - env(safe-area-inset-top, 0px));
+}
+
+.train-results__route {
+  margin: -6px 0 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.train-results__route + .train-results__requested {
+  margin-top: 0;
+}
+
 .train-results__requested {
   margin: -8px 0 8px;
   color: var(--text-muted);
@@ -1278,6 +1296,8 @@ svg {
 }
 
 .connection {
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--border);
   background: var(--surface-muted);
   border-radius: var(--radius-md);
@@ -1314,6 +1334,12 @@ svg {
   white-space: nowrap;
 }
 
+.connection__stations {
+  margin: 4px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .connection__meta,
 .connection__note {
   margin: 4px 0 0;
@@ -1323,13 +1349,15 @@ svg {
 }
 
 .connection__details {
-  margin-top: 8px;
+  margin: 8px 0 10px;
 }
 
+/* The link to the SBB timetable at the foot of a connection card, which keeps it
+   level with its neighbours' whatever stands above it. */
 .connection__sbb {
   width: 100%;
   min-height: 44px;
-  margin-top: 10px;
+  margin-top: auto;
   padding: 10px 16px;
   background: var(--surface);
 }
@@ -1527,7 +1555,7 @@ svg {
   position: relative;
   z-index: 2;
   min-height: calc(var(--hero-h) - var(--overlap));
-  padding: calc(14px + env(safe-area-inset-top) + 66px) var(--page-pad) 18px;
+  padding: calc(14px + env(safe-area-inset-top) + 66px) var(--page-pad) 12px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -1537,7 +1565,7 @@ svg {
 .app--photo .app-header__subtitle {
   max-width: 560px;
   font-size: clamp(1.75rem, 7.6vw, 2.5rem);
-  line-height: 1.08;
+  line-height: 1.05;
   font-weight: 760;
   letter-spacing: -0.03em;
   color: var(--hero-ink);
@@ -1589,10 +1617,6 @@ svg {
     padding-top: 108px;
   }
 
-  .app--photo .app-header__subtitle {
-    font-size: 2.875rem;
-  }
-
   .photo-hero__photo--flights img {
     object-position: 50% 25%;
   }
@@ -1606,7 +1630,11 @@ svg {
   }
 }
 
-/* Desktop: headline and card on the left, the photo panel on the right. */
+/* Desktop: headline and card on the left, the photo panel on the right. The card stays in
+   its own column, so the column gap is the space between it and the photo. The photo
+   is as high as the headline and the card together, so both end on one line; the limits keep
+   its height from 0.85 to 1.45 of its width (1.6 on a narrow desktop), or the crop would
+   cut too much of the aircraft and the train. */
 @media (min-width: 1024px) {
   :root {
     --page-pad: 40px;
@@ -1617,13 +1645,13 @@ svg {
     padding-left: var(--page-pad);
     padding-right: var(--page-pad);
     display: grid;
-    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
     grid-template-areas:
       "header header"
       "intro hero"
       "main hero";
     grid-template-rows: auto auto 1fr;
-    column-gap: 56px;
+    column-gap: var(--grid-gap);
     align-items: start;
   }
 
@@ -1659,8 +1687,10 @@ svg {
   .photo-hero {
     grid-area: hero;
     position: relative;
+    align-self: stretch;
     height: auto;
-    aspect-ratio: 12 / 13;
+    min-height: 524px;
+    max-height: 893px;
     margin-top: 28px;
     border-radius: 32px;
     box-shadow: var(--card-shadow);
@@ -1678,12 +1708,12 @@ svg {
   .app--photo .app-intro {
     grid-area: intro;
     min-height: 0;
-    padding: 64px 0 26px;
+    padding: 28px 0 12px;
     color: var(--text);
   }
 
   .app--photo .app-header__subtitle {
-    font-size: 3.25rem;
+    font-size: 2rem;
     color: var(--text);
     text-shadow: none;
   }
@@ -1696,25 +1726,42 @@ svg {
   .app--photo .app-main > * {
     max-width: none;
   }
+}
 
-  .app--photo .app-main > .route-card {
-    margin-right: -96px;
+/* Narrow desktop: slimmer margins leave the photo the width its height needs. */
+@media (min-width: 1024px) and (max-width: 1199.98px) {
+  :root {
+    --page-pad: 28px;
+  }
+
+  .app.app--photo {
+    grid-template-columns: minmax(0, 456px) minmax(0, 1fr);
+  }
+
+  .photo-hero {
+    min-height: calc((100vw - 536px) * 0.85);
+    max-height: calc((100vw - 536px) * 1.6);
+  }
+
+  /* The tall crop keeps the aircraft's nose. */
+  .photo-hero__photo--flights img {
+    object-position: 66% 50%;
   }
 }
 
 @media (min-width: 1440px) {
   .app.app--photo {
     max-width: 1280px;
-    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
-    column-gap: 80px;
+    grid-template-columns: minmax(0, 544px) minmax(0, 1fr);
   }
 
   .app--photo .app-header__subtitle {
-    font-size: 3.75rem;
+    font-size: 2.25rem;
   }
 
-  .app--photo .app-main > .route-card {
-    margin-right: -120px;
+  .photo-hero {
+    min-height: 537px;
+    max-height: 916px;
   }
 }
 
@@ -2278,7 +2325,8 @@ svg {
 
 /* Wider screens: the days side by side instead of one long column. */
 @media (min-width: 600px) {
-  .app--photo[data-mode="flights"] .app-main > .flight-results__area {
+  .app--photo[data-mode="flights"] .app-main > .flight-results__area,
+  .app--photo[data-mode="trains"] .app-main > .train-results__area {
     max-width: 760px;
   }
 
@@ -2290,6 +2338,19 @@ svg {
   }
 
   .flight-estimate-list > .flight-estimate {
+    margin-top: 0;
+  }
+
+  /* Connections side by side, the cards of one row equally high. */
+  .connection-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .connection-list > .connection {
     margin-top: 0;
   }
 
@@ -2316,12 +2377,12 @@ svg {
   }
 }
 
-/*
- * The card's row takes what the photo needs beyond the headline, and none of the empty space
- * of a tall window.
- */
+/* Desktop: the results get a row of their own under the card and the photo, over the whole
+   width of the page (flights, and trains). `display: contents` lets the
+   card and the results be placed in the page's grid. The card's row takes what
+   the photo needs beyond the headline, and none of the empty space of a tall window. */
 @media (min-width: 1024px) {
-  .app.app--photo[data-mode="flights"] {
+  .app.app--photo[data-mode] {
     grid-template-areas:
       "header header"
       "intro hero"
@@ -2331,20 +2392,21 @@ svg {
     align-content: start;
   }
 
-  .app--photo[data-mode="flights"] .app-main {
+  .app--photo[data-mode] .app-main {
     display: contents;
   }
 
-  .app--photo[data-mode="flights"] .app-main > * {
+  .app--photo[data-mode] .app-main > * {
     grid-area: main;
     position: relative;
     z-index: 3;
   }
 
-  .app--photo[data-mode="flights"] .app-main > .flight-results__area {
+  .app--photo[data-mode] .app-main > .flight-results__area,
+  .app--photo[data-mode] .app-main > .train-results__area {
     grid-area: results;
     max-width: none;
-    margin: 32px 0 0;
+    margin: var(--grid-gap) 0 0;
   }
 
   /* One way: the date and the passengers share a row, as the two dates of a round trip do. */
@@ -2355,7 +2417,7 @@ svg {
     align-items: start;
   }
 
-  .app--photo[data-mode="flights"] .app-main > .sheet-backdrop {
+  .app--photo[data-mode] .app-main > .sheet-backdrop {
     position: fixed;
     z-index: 10;
   }

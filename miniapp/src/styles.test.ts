@@ -50,6 +50,12 @@ describe("sheets and Telegram's stable viewport height", () => {
     });
   });
 
+  it("makes the train results as tall as the visible screen, never a strip at its foot", () => {
+    expect(declarations(".train-results")).toMatchObject({
+      "min-height": "calc(var(--app-height, 100vh) - 24px - env(safe-area-inset-top, 0px))",
+    });
+  });
+
   it("uses the same variable and fallback for the page height", () => {
     expect(declarations("body")).toMatchObject({ "min-height": "var(--app-height, 100vh)" });
     expect(declarations(".app")).toMatchObject({ "min-height": "var(--app-height, 100vh)" });
@@ -64,6 +70,52 @@ function tokens(selector: string): Map<string, string> {
   }
   return result;
 }
+
+describe("the desktop search card and the photo panel", () => {
+  const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1] ?? "", body: m[2] ?? "" }));
+
+  it("keeps the card in its own column: no rule widens it over the photo", () => {
+    const card = rules.filter(({ selector }) => /\.route-card(?![\w-])/.test(selector));
+    expect(card.length).toBeGreaterThan(0);
+    for (const { selector, body } of card) expect(body, selector.trim()).not.toMatch(/margin[\w-]*:[^;]*-\d/);
+  });
+
+  it("keeps the same gap beside the photo and above the results, at every desktop width", () => {
+    const gaps = rules
+      .filter(({ selector }) => selector.trim() === ".app.app--photo")
+      .flatMap(({ body }) => [...body.matchAll(/column-gap:\s*([^;]+);/g)].map((m) => m[1]));
+    expect(gaps).toEqual(["var(--grid-gap)"]);
+    const results = rules.filter(({ selector, body }) => /results__area/.test(selector) && /grid-area:\s*results/.test(body));
+    expect(results).toHaveLength(1);
+    expect(results[0]?.body).toMatch(/margin:\s*var\(--grid-gap\) 0 0;/);
+  });
+
+  it("lets the photo end where the card ends, within limits", () => {
+    const photo = rules.filter(({ selector }) => selector.trim() === ".photo-hero").map(({ body }) => body);
+    expect(photo.filter((body) => /align-self:\s*stretch/.test(body))).toHaveLength(1);
+    expect(photo.join()).not.toMatch(/aspect-ratio/);
+    expect(photo.filter((body) => /min-height:/.test(body) && /max-height:/.test(body))).toHaveLength(3);
+  });
+
+  it("keeps 8 to 12px between the headline and the card at every width", () => {
+    const bottoms = rules
+      .filter(({ selector }) => selector.trim() === ".app--photo .app-intro")
+      .flatMap(({ body }) => [...body.matchAll(/padding:[^;]*?(\d+)px;/g)].map((m) => Number(m[1])));
+    expect(bottoms).toHaveLength(2);
+    for (const bottom of bottoms) {
+      expect(bottom).toBeGreaterThanOrEqual(8);
+      expect(bottom).toBeLessThanOrEqual(12);
+    }
+  });
+});
+
+describe("the connection cards of one row", () => {
+  it("are equally high, with the SBB button at the foot", () => {
+    expect(declarations(".connection-list")["align-items"]).toBe("stretch");
+    expect(declarations(".connection")).toMatchObject({ display: "flex", "flex-direction": "column" });
+    expect(declarations(".connection__sbb")["margin-top"]).toBe("auto");
+  });
+});
 
 describe("the V3 design tokens", () => {
   const light = tokens(":root");

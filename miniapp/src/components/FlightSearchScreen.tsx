@@ -615,6 +615,9 @@ export function FlightSearchScreen({
         {partnerLink.status === "unavailable" ? (
           <p className="field-note">{t("flights.partner.unavailable")}</p>
         ) : null}
+        {unsupported !== null && partnerLink.status !== "loading" ? (
+          <p className="field-note">{t("flights.direct.no_observations")}</p>
+        ) : null}
       </section>
     ) : null;
 

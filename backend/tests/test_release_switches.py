@@ -50,6 +50,22 @@ AVIASALES_BUTTON = {
     "it": "«Apri su Aviasales»",
     "ru": "«Открыть на Aviasales»",
 }
+# The button of the search link, as miniapp/src/i18n/messages.ts names it.
+SEARCH_LINK_BUTTON = {
+    "en": "“Continue to purchase on Aviasales”",
+    "fr": "« Continuer vers l'achat sur Aviasales »",
+    "de": "«Weiter zum Kauf auf Aviasales»",
+    "it": "«Continua con l'acquisto su Aviasales»",
+    "ru": "«Перейти к покупке на Aviasales»",
+}
+# Said of a partner link only: Travelpayouts gets the search, a commission is possible.
+PARTNER_ONLY = {
+    "en": ("Partner links: ", "commission"),
+    "fr": ("Liens partenaires : ", "commission"),
+    "de": ("Partnerlinks: ", "Provision"),
+    "it": ("Link partner: ", "commissione"),
+    "ru": ("Партнёрские ссылки: ", "комиссию"),
+}
 # "does not sell tickets" and "takes no payments", as every text with that claim says it.
 NO_SALES = {
     "en": ("does not sell tickets", "not take payments"),
@@ -157,6 +173,12 @@ def test_the_texts_promise_no_sale_and_name_the_real_buttons(t: Translator, lang
     for words in CACHED[language]:
         assert words in flights.lower(), words
     assert AVIASALES_BUTTON[language] in flights
+    assert SEARCH_LINK_BUTTON[language] in flights
+    # The ordinary link and the partner link are described apart.
+    heading, commission = PARTNER_ONLY[language]
+    ordinary, partner = flights.split(heading)
+    assert commission not in ordinary
+    assert commission in partner
     assert t.t("menu.open_miniapp", language) in t.t("search.continue_in_app", language)
 
 
