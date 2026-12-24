@@ -7,6 +7,7 @@ import { previewAllowed } from "./allowed";
 
 const network = vi.fn();
 const xhr = vi.fn();
+let opened: typeof window.open;
 
 beforeEach(() => {
   vi.resetModules();
@@ -14,17 +15,21 @@ beforeEach(() => {
   vi.stubGlobal("XMLHttpRequest", xhr);
   vi.spyOn(window, "open").mockImplementation(() => null);
   document.body.innerHTML = '<div id="root"></div>';
+  opened = window.open;
 });
 
 afterEach(() => {
   expect(network).not.toHaveBeenCalled();
   expect(xhr).not.toHaveBeenCalled();
-  expect(window.open).not.toHaveBeenCalled();
+  expect(opened).not.toHaveBeenCalled();
+  window.open = opened; // the website view puts its own in place
+  window.history.replaceState(null, "", "/");
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
-async function open(): Promise<UserEvent> {
+async function open(query = ""): Promise<UserEvent> {
+  window.history.replaceState(null, "", `/${query}`);
   vi.stubEnv("VITE_LOCAL_PREVIEW", "true");
   await act(async () => void (await import("./main")));
   await waitFor(() => expect(screen.getByRole("button", { name: /^From:/ })).toBeEnabled());
@@ -36,6 +41,11 @@ const choose = (user: UserEvent, state: string) =>
   user.selectOptions(within(badge()).getByLabelText("Next search:"), state);
 
 async function fillFlight(user: UserEvent) {
+  // A visitor of the website has no home airport that fills the Swiss side.
+  if (screen.queryByRole("button", { name: /^From:.*GVA/ }) === null) {
+    await user.click(screen.getByRole("button", { name: /^From:/ }));
+    await user.click(screen.getByRole("button", { name: /GVA/ }));
+  }
   await user.click(screen.getByRole("button", { name: /^To:/ }));
   await user.type(screen.getByRole("searchbox"), "Paris");
   await user.click(await screen.findByRole("button", { name: /^Paris\s*City/ }));
@@ -94,6 +104,44 @@ it("shows the flight search with its states, without amounts, and the label", as
   await user.click(screen.getByRole("button", { name: "Search flights" }));
   expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
 }, 30_000);
+
+it("shows the website with the Aviasales link: button, round trip, Business, no settings", async () => {
+  const user = await open("?view=website");
+  expect(badge()).toHaveTextContent("website, Aviasales link on");
+  expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Round trip" })).toBeEnabled();
+  await fillFlight(user);
+  await user.click(screen.getByRole("button", { name: "Search flights" }));
+  await user.click(await screen.findByRole("button", { name: "Continue to purchase on Aviasales" }));
+  expect(within(badge()).getByRole("status")).toHaveTextContent("Link not opened: www.aviasales.com");
+  await user.click(screen.getByRole("button", { name: /^Passengers/ }));
+  await user.click(screen.getByRole("radio", { name: "Business" }));
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await user.click(screen.getByRole("button", { name: "Search flights" }));
+  await screen.findByRole("button", { name: "Continue to purchase on Aviasales" });
+  expect(screen.queryByRole("region", { name: "Cached observations" })).not.toBeInTheDocument();
+}, 30_000);
+
+it("shows the website without the link: results, no button, one way in Economy only", async () => {
+  const user = await open("?view=website&links=off");
+  expect(screen.getByRole("radio", { name: "Round trip" })).toBeDisabled();
+  await fillFlight(user);
+  await user.click(screen.getByRole("button", { name: "Search flights" }));
+  await screen.findByRole("region", { name: "Cached observations" });
+  expect(screen.queryByRole("button", { name: /Aviasales/ })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /^Passengers/ }));
+  await user.click(screen.getByRole("radio", { name: "Business" }));
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  expect(screen.getByText(/Choose Economy to search/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Search flights" })).toBeDisabled();
+}, 30_000);
+
+it("shows the settings button to a Telegram user in both modes", async () => {
+  const user = await open();
+  expect(screen.getByRole("button", { name: "Settings" })).toBeVisible();
+  await user.click(screen.getByRole("radio", { name: "Trains" }));
+  expect(screen.getByRole("button", { name: "Settings" })).toBeVisible();
+});
 
 it.each([3, 5, 10])("shows as many connections as chosen: %i", async (count) => {
   const user = await open();

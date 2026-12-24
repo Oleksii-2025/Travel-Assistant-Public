@@ -1,10 +1,18 @@
 """The way on to Aviasales: ``POST /api/v1/flights/search-link``. The step from a flight
 search to current offers and a purchase: a signed ``/out`` link for the route, the dates,
 one way or return, the cabin and the passengers of the form. The server decides which of two
-kinds it is; the client cannot ask for one. No token, marker, ``trs`` or ``sub_id``, no
-commission and no outgoing request: only text built here. Common rules: The client can send
-neither a host nor a URL (unknown fields: 422). **Off by default.** 503
-``service_unavailable`` (``retryable: false``) unless ``FLIGHTS_ENABLED`` and
+kinds it is; the client cannot ask for one. **Partner link**, while the caller's own project
+is on: ``PARTNER_LINKS_WEB_ENABLED`` for a website guest, ``PARTNER_LINKS_MINIAPP_ENABLED``
+for a Telegram user. The search page is converted by the Travelpayouts Links API for that
+project only (its own ``trs``, marker and ``sub_id``), through ``links_router`` and so with
+the same cache, shared request budget, pause and checks as ``/flights/partner-link``. No
+token, marker, ``trs`` or ``sub_id``, no commission and no outgoing request: only text built
+here. Common rules: The client can send neither a host nor a URL (unknown fields: 422).
+**Who gets which link.** The server knows the caller from the session: a guest is the
+website, a Telegram user the Mini App. Neither ever gets a link of the other's project, and
+the other project's switch changes nothing. The Mini App so needs no build switch of its
+own; ``/flights/partner-link`` stays for ``VITE_PARTNER_LINKS_ENABLED``. **Off by default.**
+503 ``service_unavailable`` (``retryable: false``) unless ``FLIGHTS_ENABLED`` and
 ``AVIASALES_SEARCH_LINKS_ENABLED`` are on and signed links can be built
 (``OUTBOUND_SIGNING_KEY`` and ``MINIAPP_URL``). ``GET /api/v1/me`` reports the same.
 **Answer.** ``{"url": <signed /out link> | null, "partner": bool}``; ``partner`` is true
@@ -26,11 +34,13 @@ from app.core.errors import ApiError
 from app.modules.auth.dependencies import Caller, GuestUser
 from app.modules.flights.links_router import (
     NO_STORE,
+    SOURCE,
     WEBSITE,
     ZURICH,
     PartnerLinkRequest,
     invalid_search,
     partner_links_ready,
+    partner_links_switched_on,
     search_request,
     signed_partner_link,
 )
@@ -67,21 +77,12 @@ def _builder(state: object) -> OutboundLinkBuilder | None:
     return outbound if isinstance(outbound, OutboundLinkBuilder) else None
 
 
-def _switched_on(state: object, name: str) -> bool:
-    return getattr(getattr(state, "settings", None), name, False) is True
-
-
-def _partner_mode(state: object, *, guest: bool) -> bool:
-    return guest and _switched_on(state, "partner_links_web_enabled")
-
-
 def search_links_available(state: object, *, guest: bool) -> bool:
     if _builder(state) is None:
         return False
-    if not guest and _switched_on(state, "partner_links_miniapp_enabled"):
-        return False
-    if _partner_mode(state, guest=guest):
-        return partner_links_ready(state, WEBSITE) is not None
+    source = WEBSITE if guest else SOURCE  # the caller's own project, never another
+    if partner_links_switched_on(state, source):
+        return partner_links_ready(state, source) is not None
     return is_allowed_target(f"https://{DIRECT_SEARCH_HOST}/")
 
 
@@ -97,13 +98,14 @@ async def search_link(request: Request, user: Caller, body: PartnerLinkRequest) 
     if refused is not None:
         return refused
     now = float(state.clock())
-    if not _partner_mode(state, guest=guest):
+    source = WEBSITE if guest else SOURCE  # the caller's own project, never another
+    if not partner_links_switched_on(state, source):
         return _answer(_plain(outbound, body, now), partner=False)
-    ready = partner_links_ready(state, WEBSITE)
+    ready = partner_links_ready(state, source)
     if ready is None:
         raise _unavailable()
     links, outbound = ready
-    url = await signed_partner_link(WEBSITE, links, outbound, body, now)
+    url = await signed_partner_link(source, links, outbound, body, now)
     return _answer(url, partner=url is not None)
 
 

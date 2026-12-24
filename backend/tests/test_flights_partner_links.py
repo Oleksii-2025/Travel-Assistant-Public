@@ -25,6 +25,7 @@ from app.modules.flights.partner_links import (
     REQUESTS_PER_MINUTE_PER_MARKER,
     SUB_ID_MAX_LENGTH,
     SUB_IDS,
+    WEBSITE_PARTNER_URL_HOSTS,
     PartnerLinkCache,
     PartnerLinkError,
     acceptable_partner_url,
@@ -51,9 +52,10 @@ PARTNER = (
 # --- lists and the /out allowlist ------------------------------------------------------
 
 
-def test_no_host_is_approved_yet_and_sbb_is_unchanged() -> None:
-    assert frozenset() == PARTNER_URL_HOSTS == SOURCE_HOSTS
-    assert frozenset({"www.sbb.ch", "www.aviasales.com"}) == ALLOWED_HOSTS
+def test_only_the_website_has_an_approved_partner_host() -> None:
+    assert frozenset() == PARTNER_URL_HOSTS == SOURCE_HOSTS  # the Telegram projects
+    assert frozenset({"tp.media"}) == WEBSITE_PARTNER_URL_HOSTS
+    assert frozenset({"www.sbb.ch", "www.aviasales.com", "tp.media"}) == ALLOWED_HOSTS
     assert is_allowed_target("https://www.sbb.ch/en")
     # /out knows the host of the website's plain search link;
     # that approves nothing here: a partner_url on it is still refused.

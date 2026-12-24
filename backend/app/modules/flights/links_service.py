@@ -77,6 +77,8 @@ from app.modules.flights.links_client import (
 from app.modules.flights.partner_links import (
     CONFIG_PROJECT,
     MAX_LINKS_PER_REQUEST,
+    PARTNER_URL_HOSTS,
+    WEBSITE_PARTNER_URL_HOSTS,
     WEBSITE_SOURCE_HOSTS,
     LinkRefusal,
     LinkResult,
@@ -107,6 +109,12 @@ logger = logging.getLogger(__name__)
 def source_hosts(source: TrafficSource) -> frozenset[str]:
     """The approved hosts of the search URLs ``source``'s project may send."""
     return WEBSITE_SOURCE_HOSTS if checked_source(source) is TrafficSource.WEBSITE else SOURCE_HOSTS
+
+
+def accepted_partner_hosts(source: TrafficSource) -> frozenset[str]:
+    """The approved hosts of the partner links ``source``'s project may get back."""
+    website = checked_source(source) is TrafficSource.WEBSITE
+    return WEBSITE_PARTNER_URL_HOSTS if website else PARTNER_URL_HOSTS
 
 
 class PartnerLinksService:
@@ -160,7 +168,9 @@ class PartnerLinksService:
         if not isinstance(database, Database):
             raise ConfigurationError(f"{switch} is on, but there is no database")
         client = PartnerLinksClient.from_settings(settings, source=source, transport=transport)
-        cache = PartnerLinkCache(source_hosts=source_hosts(source))
+        cache = PartnerLinkCache(
+            source_hosts=source_hosts(source), partner_hosts=accepted_partner_hosts(source)
+        )
         return cls(client, PostgresLinksBudget(database), cache)
 
     def __repr__(self) -> str:

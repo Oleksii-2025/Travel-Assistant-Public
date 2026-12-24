@@ -1257,6 +1257,43 @@ svg {
   outline-offset: 2px;
 }
 
+.time-sheet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.time-sheet__column {
+  position: relative; /* the chosen value is centred from here */
+  display: grid;
+  gap: 6px;
+  height: min(240px, calc(var(--app-height, 100vh) * 0.4));
+  margin-top: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.time-sheet__column .choice {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Set" has a row of its own: every word is whole on the narrowest screen, in any language. */
+.time-sheet__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.time-sheet__actions .button--ghost {
+  padding-inline: 8px;
+}
+
+.time-sheet__actions .button--primary {
+  grid-column: 1 / -1;
+}
+
 .train-form__count-label {
   display: block;
   margin: 12px 2px 0;

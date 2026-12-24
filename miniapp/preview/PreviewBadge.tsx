@@ -24,12 +24,14 @@ const BOX: CSSProperties = {
 };
 
 interface PreviewBadgeProps {
+  /** Whose view this is, and whether the Aviasales link is on. */
+  view: string;
   onScenario: (scenario: Scenario) => void;
   /** Calls back when the app asks to open an external link; returns the unsubscribe. */
   onLink: (listener: (url: string) => void) => () => void;
 }
 
-export function PreviewBadge({ onScenario, onLink }: PreviewBadgeProps) {
+export function PreviewBadge({ view, onScenario, onLink }: PreviewBadgeProps) {
   const [scenario, setScenario] = useState<Scenario>("results");
   const [host, setHost] = useState<string | null>(null);
   useEffect(
@@ -40,7 +42,7 @@ export function PreviewBadge({ onScenario, onLink }: PreviewBadgeProps) {
     <aside aria-label="Local preview" style={BOX}>
       <details>
         <summary style={{ cursor: "pointer" }}>
-          <strong>LOCAL PREVIEW</strong> · demo data
+          <strong>LOCAL PREVIEW</strong> · demo data · {view}
         </summary>
         <p style={{ margin: "4px 0" }}>Made-up data: no real timetable, flight or offer. No network.</p>
         <label>

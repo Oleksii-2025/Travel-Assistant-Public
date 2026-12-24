@@ -603,11 +603,16 @@ def test_the_website_project_sends_only_the_approved_search_page(database: Datab
     async def main() -> None:
         async with PartnerLinks.from_settings(_settings(**values), database) as links:
             assert links.is_on(WEBSITE) and links.is_on(MINIAPP) and not links.is_on(BOT)
-            for source, hosts in ((WEBSITE, SOURCES), (MINIAPP, frozenset())):
+            nothing: frozenset[str] = frozenset()
+            for source, hosts, partners in (
+                (WEBSITE, SOURCES, frozenset({"tp.media"})),
+                (MINIAPP, nothing, nothing),
+            ):
                 service = links._services[source]
                 assert service._client._source_hosts == hosts
                 assert service._cache._source_hosts == hosts
-                assert links.partner_hosts(source) == frozenset()  # none approved yet
+                assert service._client._partner_hosts == partners
+                assert links.partner_hosts(source) == partners
             client = links._services[WEBSITE]._client
             assert (client.trs, client.marker) == (4444, 777003)
 
@@ -732,7 +737,9 @@ def test_partner_links_stay_off_and_are_wired_for_the_mini_app_and_the_website()
     assert [ast.unparse(k.value) for k in calls[0].keywords if k.arg == "sources"] == [
         "(TrafficSource.TELEGRAM_MINIAPP, TrafficSource.WEBSITE)"
     ]
-    # ``links.search_link`` is called in one place with the source it was given.
+    # The server alone chooses the source: ``/partner-link`` names the Mini App's constant,
+    # ``/search-link`` one of the two constants by the kind of session (a guest is the
+    # website); ``links.search_link`` is called in one place with the source it was given.
     router = trees["app.modules.flights.links_router"]
     assert "TELEGRAM_BOT" not in ast.unparse(router)
     searches = [
@@ -745,7 +752,7 @@ def test_partner_links_stay_off_and_are_wired_for_the_mini_app_and_the_website()
     assert [ast.unparse(node.args[0]) for node in searches] == ["source"]
     assert "SOURCE: Final = TrafficSource.TELEGRAM_MINIAPP" in ast.unparse(router)
     assert "WEBSITE: Final = TrafficSource.WEBSITE" in ast.unparse(router)
-    for module, constant in (("links_router", "SOURCE"), ("search_link_router", "WEBSITE")):
+    for module, constant in (("links_router", "SOURCE"), ("search_link_router", "source")):
         named = [
             ast.unparse(node.args[0])
             for node in ast.walk(trees[f"app.modules.flights.{module}"])
@@ -754,6 +761,12 @@ def test_partner_links_stay_off_and_are_wired_for_the_mini_app_and_the_website()
             and node.func.id == "signed_partner_link"
         ]
         assert named == [constant], module
+    choices = {
+        ast.unparse(node.value)
+        for node in ast.walk(trees["app.modules.flights.search_link_router"])
+        if isinstance(node, ast.Assign) and ast.unparse(node.targets[0]) == "source"
+    }
+    assert choices == {"WEBSITE if guest else SOURCE"}
     assert not [module for module in users if module.startswith("app.bot")]
 
 

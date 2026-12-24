@@ -24,6 +24,7 @@ import { DateFields } from "./DateFields";
 import { ClockIcon, SwapIcon, TrainIcon } from "./Icons";
 import { FieldNoteText, type FieldNote } from "./RouteCard";
 import { StationPicker } from "./StationPicker";
+import { TimeSheet, isTouchScreen } from "./TimeSheet";
 
 /** One search as it was sent (kept to search it again). */
 export interface TrainQuery {
@@ -238,6 +239,7 @@ export function TrainSearchScreen({
   const fromField = useRef<HTMLButtonElement>(null);
   const toField = useRef<HTMLButtonElement>(null);
   const dateField = useRef<HTMLButtonElement>(null);
+  const timeField = useRef<HTMLButtonElement>(null);
   const lastPanel = useRef<TrainPanel | null>(null);
   useEffect(() => {
     if (panel !== null) {
@@ -247,7 +249,7 @@ export function TrainSearchScreen({
     const closed = lastPanel.current;
     lastPanel.current = null;
     if (closed === null) return;
-    ({ from: fromField, to: toField, date: dateField })[closed].current?.focus();
+    ({ from: fromField, to: toField, date: dateField, time: timeField })[closed].current?.focus();
   }, [panel]);
 
   const closePanel = () => dispatch({ type: "close_panel" });
@@ -266,6 +268,7 @@ export function TrainSearchScreen({
   const loading = results.status === "loading";
   const timeNote = noteFor(errors.time, "trains.required.time", t);
   const timeNoteId = `${ids}-time-note`;
+  const touch = isTouchScreen();
   return (
     <>
       <form
@@ -319,23 +322,46 @@ export function TrainSearchScreen({
             onPickReturn={() => undefined}
           />
           <div className="date-fields__item">
-            <label className="place-field time-field">
-              <span className="place-field__icon">
-                <ClockIcon />
-              </span>
-              <span className="place-field__text">
-                <span className="place-field__label">{t("trains.time")}</span>
-                <input
-                  className="time-field__input"
-                  type="time"
-                  step={60}
-                  required
-                  value={form.time}
-                  onChange={(event) => dispatch({ type: "set_time", time: event.target.value })}
-                  aria-describedby={timeNote ? timeNoteId : undefined}
-                />
-              </span>
-            </label>
+            {touch ? (
+              <button
+                ref={timeField}
+                type="button"
+                className="place-field date-field"
+                onClick={() => dispatch({ type: "open_panel", panel: "time" })}
+                aria-label={`${t("trains.time")}: ${form.time || t("trains.time_choose")}`}
+                aria-describedby={timeNote ? timeNoteId : undefined}
+              >
+                <span className="place-field__icon">
+                  <ClockIcon />
+                </span>
+                <span className="place-field__text">
+                  <span className="place-field__label">{t("trains.time")}</span>
+                  {form.time ? (
+                    <span className="place-field__value">{form.time}</span>
+                  ) : (
+                    <span className="place-field__placeholder">{t("trains.time_choose")}</span>
+                  )}
+                </span>
+              </button>
+            ) : (
+              <label className="place-field time-field">
+                <span className="place-field__icon">
+                  <ClockIcon />
+                </span>
+                <span className="place-field__text">
+                  <span className="place-field__label">{t("trains.time")}</span>
+                  <input
+                    className="time-field__input"
+                    type="time"
+                    step={60}
+                    required
+                    value={form.time}
+                    onChange={(event) => dispatch({ type: "set_time", time: event.target.value })}
+                    aria-describedby={timeNote ? timeNoteId : undefined}
+                  />
+                </span>
+              </label>
+            )}
             {timeNote ? <FieldNoteText id={timeNoteId} note={timeNote} /> : null}
           </div>
         </div>
@@ -416,6 +442,17 @@ export function TrainSearchScreen({
           selected={form.date}
           today={today}
           onSelect={(date) => dispatch({ type: "set_date", date })}
+          onClose={closePanel}
+        />
+      ) : null}
+      {panel === "time" ? (
+        <TimeSheet
+          title={t("trains.time")}
+          value={form.time}
+          onSet={(time) => {
+            dispatch({ type: "set_time", time });
+            closePanel();
+          }}
           onClose={closePanel}
         />
       ) : null}

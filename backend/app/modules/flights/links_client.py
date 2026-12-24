@@ -69,6 +69,7 @@ from app.core.errors import (
 from app.modules.flights.partner_links import (
     CONFIG_PROJECT,
     PARTNER_URL_HOSTS,
+    WEBSITE_PARTNER_URL_HOSTS,
     WEBSITE_SOURCE_HOSTS,
     TrafficSource,
     acceptable_partner_url,
@@ -270,8 +271,15 @@ class PartnerLinksClient:
             raise ConfigurationError(f"TRAVELPAYOUTS_{upper}_TRS is missing or invalid")
         if settings.partner_links_marker_number(project) is None:
             raise ConfigurationError(f"TRAVELPAYOUTS_{upper}_MARKER is missing or invalid")
-        hosts = WEBSITE_SOURCE_HOSTS if source is TrafficSource.WEBSITE else SOURCE_HOSTS
-        return cls(token, trs=trs, marker=marker, source_hosts=hosts, transport=transport)
+        website = source is TrafficSource.WEBSITE
+        return cls(
+            token,
+            trs=trs,
+            marker=marker,
+            source_hosts=WEBSITE_SOURCE_HOSTS if website else SOURCE_HOSTS,
+            partner_hosts=WEBSITE_PARTNER_URL_HOSTS if website else PARTNER_URL_HOSTS,
+            transport=transport,
+        )
 
     def __repr__(self) -> str:
         return "PartnerLinksClient()"

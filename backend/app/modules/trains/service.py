@@ -1,28 +1,41 @@
-"""Train search service: the ONE entry point to OJP for the Mini App API and the bot. **One
-service, one budget.** ``TrainsService.from_settings`` is the only factory: it builds an
-``OjpClient`` charged against the shared PostgreSQL budget (``PostgresOjpBudget``: 45
-requests in any 60 s, 20 000 in any 24 h, all processes). Each process (API, bot) gets its
-instance from its own dependency wiring; the budget is common because it lives in the
-database, and ``OjpClient`` cannot send without it. Without trains settings or a database
-the factory returns ``None`` (trains disabled). Invalid input raises
-``TrainSearchInputError`` with a fixed ``reason`` **before** any budget is used or any
-request is sent. **Time**. Date and time are local Europe/Zurich wall time and are never
-changed silently: - a time that does not exist (spring forward, 02:00–02:59) is refused with
-``nonexistent_local_time`` and ``suggested_local_time`` = the first existing minute after
-the gap (03:00); - a time that exists twice (fall back, 02:00–02:59) is the earlier instant
-(summer time), and ``RequestedDeparture`` reports ``ambiguous_time=True`` with the chosen
-UTC offset, next to the time the user entered; - any other time is used as entered.
-**Errors** of ``OjpClient`` and of the budget (``ProviderError`` subclasses) pass through
-unchanged. ``cache.py``). ``from_settings`` gives the service a ``TrainsCache`` of its own
-process: identical station searches are answered from memory for 10 minutes, identical
-connection searches for 60 seconds, and identical concurrent searches share one request. The
-key is built from the validated parameters that are sent to OJP (``StationKey``,
-``ConnectionKey``: departure as the UTC instant), so it is checked after the input and
-before the budget. A cached answer uses no budget slot — also while PostgreSQL is down; on a
-miss the budget is asked as before and ``budget_unavailable`` still stops the request.
-Results with ``problem_codes`` and failures are not kept. ``TrainsService(client)`` without
-``cache`` does not cache. Search by arrival time is not offered: the request form is not
-verified (``ojp_requests``).
+"""Train search service: the ONE entry point to OJP for
+the Mini App API and the bot.
+
+* **One service, one budget.** ``TrainsService.from_settings`` is the only factory: it
+  builds an ``OjpClient`` charged against the shared PostgreSQL budget
+  (``PostgresOjpBudget``: 45 requests in any 60 s, 20 000 in any 24 h, all processes).
+  Each process (API, bot) gets its instance from its own dependency wiring; the budget is
+  common because it lives in the database, and ``OjpClient`` cannot send without it.
+  Without trains settings or a database the factory returns ``None`` (trains disabled).
+* **Input.** A station query is 1–``MAX_QUERY`` printable characters after trimming;
+  station references and names are 1–``MAX_REF`` printable characters (opaque, never
+  interpreted); counts are 1..``MAX_RESULTS``; the interface language is mapped to an OJP
+  language (``ru`` → ``en``, project decision). Invalid input raises
+  ``TrainSearchInputError`` with a fixed ``reason`` **before** any budget is used or any
+  request is sent.
+* **Time**. Date and time are local Europe/Zurich wall time
+  and are never changed silently:
+  - a time that does not exist (spring forward, 02:00–02:59) is refused with
+    ``nonexistent_local_time`` and ``suggested_local_time`` = the first existing minute
+    after the gap (03:00);
+  - a time that exists twice (fall back, 02:00–02:59) is the earlier instant (summer
+    time), and ``RequestedDeparture`` reports ``ambiguous_time=True`` with the chosen UTC
+    offset, next to the time the user entered;
+  - any other time is used as entered.
+* **Errors** of ``OjpClient`` and of the budget (``ProviderError`` subclasses) pass through
+  unchanged.
+
+* **Cache** (project decisions; ``cache.py``). ``from_settings``
+  gives the service a ``TrainsCache`` of its own process: identical station searches are
+  answered from memory for 10 minutes, identical connection searches for 60 seconds, and
+  identical concurrent searches share one request. The key is built from the validated
+  parameters that are sent to OJP (``StationKey``, ``ConnectionKey``: departure as the UTC
+  instant), so it is checked after the input and before the budget. A cached answer uses
+  no budget slot — also while PostgreSQL is down; on a miss the budget is asked as before
+  and ``budget_unavailable`` still stops the request. Results with ``problem_codes`` and
+  failures are not kept. ``TrainsService(client)`` without ``cache`` does not cache.
+
+Search by arrival time is not offered: the request form is not verified (``ojp_requests``).
 """
 
 from __future__ import annotations
@@ -179,7 +192,7 @@ class TrainsService:
         )
 
         async def load() -> TripSearchResult:
-            return await self._client.search_trips(
+            found = await self._client.search_trips(
                 origin_ref=key.origin_ref,
                 origin_name=key.origin_name,
                 destination_ref=key.destination_ref,
@@ -188,6 +201,7 @@ class TrainsService:
                 language=key.language,
                 number_of_results=key.number_of_results,
             )
+            return _first_connections(found, key.number_of_results, requested.departure)
 
         try:
             if self._cache is None:
@@ -200,9 +214,33 @@ class TrainsService:
 
 
 def _first_stations(result: StationSearchResult, count: int) -> StationSearchResult:
+    """At most ``count`` stations, in the order OJP sent them.
+
+    OJP may return more than ``NumberOfResults`` (seen live: 6 for 5); the
+    other fields describe the whole response and stay as they are.
+    """
     if len(result.stations) <= count:
         return result
     return replace(result, stations=result.stations[:count])
+
+
+def _first_connections(
+    result: TripSearchResult, count: int, departure: datetime
+) -> TripSearchResult:
+    """At most ``count`` connections, in the order OJP sent them.
+
+    ``NumberOfResults`` is the number of connections, not of changes, and not a strict
+    limit: OJP returns more when its search ranks them equally (seen:
+    4, 6 and 11 for 3, 5 and 10). Those leaving before the asked ``departure`` are the first
+    to go, then the last ones. The other fields describe the whole response.
+    """
+    found = result.connections
+    if len(found) <= count:
+        return result
+    on_time = [index for index, item in enumerate(found) if item.start_time >= departure]
+    early = [index for index, item in enumerate(found) if item.start_time < departure]
+    kept = sorted((on_time + early[::-1])[:count])
+    return replace(result, connections=tuple(found[index] for index in kept))
 
 
 def _complete(result: StationSearchResult | TripSearchResult) -> bool:

@@ -152,7 +152,7 @@ def lir_ojp(count: int) -> Ojp:
 
 
 def test_more_stations_than_the_limit_are_cut_to_the_limit() -> None:
-    """OJP sent 6 stations for NumberOfResults 5."""
+    """Seen live: OJP sent 6 stations for NumberOfResults 5."""
     everything = run(stations(limit=20), lir_ojp(6), FakeBudget())
     assert len(everything.stations) == 6
 
@@ -182,6 +182,56 @@ def test_the_station_limit_bounds(limit: int, expected: int) -> None:
     assert b"<NumberOfResults>%d</NumberOfResults>" % limit in ojp.bodies[0]
 
 
+def tr_ojp(*starts: str) -> Ojp:
+    """An OJP answer with one connection (the saved one) for each start time, in this order."""
+    block = re.findall(rb"\s*<TripResult>.*?</TripResult>", TR_XML, flags=re.DOTALL)
+    head, _, rest = TR_XML.partition(block[0])
+    tail = rest.rpartition(block[-1].strip())[2]
+    times = re.compile(rb"<StartTime>.*?</StartTime>\s*<EndTime>.*?</EndTime>", re.DOTALL)
+    assert times.search(block[0]) is not None
+    trips = [
+        times.sub(
+            b"<StartTime>%s</StartTime><EndTime>2026-12-09T12:00:00Z</EndTime>" % start.encode(),
+            block[0],
+        )
+        for start in starts
+    ]
+    xml = head + b"".join(trips) + tail
+    return Ojp(lambda _request: httpx.Response(200, content=xml))
+
+
+# 08:00 in Zurich is asked for (07:00Z).
+MINUTES = [f"2026-12-09T07:{minute:02d}:00Z" for minute in range(0, 60, 5)]
+
+
+def starts(search: ConnectionSearch) -> list[str]:
+    return [f"{c.start_time.astimezone(UTC):%H:%M}" for c in search.result.connections]
+
+
+@pytest.mark.parametrize("limit", [3, 5, 10])
+def test_one_connection_more_than_asked_for_is_cut(limit: int) -> None:
+    """Seen on a phone: 4, 6 and 11 connections for 3, 5 and 10."""
+    ojp = tr_ojp(*MINUTES[: limit + 1])
+    search = run(connections(limit=limit), ojp, FakeBudget())
+    assert starts(search) == [m[11:16] for m in MINUTES[:limit]]
+    assert b"<NumberOfResults>%d</NumberOfResults>" % limit in ojp.bodies[0]  # unchanged
+
+
+def test_an_extra_connection_before_the_asked_time_goes_first() -> None:
+    ojp = tr_ojp("2026-12-09T06:55:00Z", *MINUTES[:3])
+    assert starts(run(connections(limit=3), ojp, FakeBudget())) == ["07:00", "07:05", "07:10"]
+
+
+def test_an_earlier_connection_stays_when_there_are_not_enough_others() -> None:
+    ojp = tr_ojp("2026-12-09T06:50:00Z", "2026-12-09T06:55:00Z", *MINUTES[:2])
+    assert starts(run(connections(limit=3), ojp, FakeBudget())) == ["06:55", "07:00", "07:05"]
+
+
+def test_no_more_connections_than_ojp_sent() -> None:
+    ojp = tr_ojp(*MINUTES[:2])
+    assert starts(run(connections(limit=3), ojp, FakeBudget())) == ["07:00", "07:05"]
+
+
 def test_a_cut_station_answer_is_cached_per_limit() -> None:
     ojp, budget = Ojp(), FakeBudget()
 
@@ -199,7 +249,7 @@ def test_a_cut_station_answer_is_cached_per_limit() -> None:
 
 def test_every_interface_language_has_an_ojp_language() -> None:
     assert set(OJP_LANGUAGE) == set(SUPPORTED_LANGUAGES)
-    assert OJP_LANGUAGE["ru"] == "en"
+    assert OJP_LANGUAGE["ru"] == "en"  # project decision
 
 
 @pytest.mark.parametrize(("language", "sent"), [("ru", b"en"), ("it", b"it"), ("en", b"en")])
@@ -453,6 +503,7 @@ def test_unreachable_database_fails_closed(caplog: pytest.LogCaptureFixture) -> 
         assert FAKE_DB_PASSWORD not in text and "127.0.0.1" not in text and "Bern" not in text
 
 
+# --- Cache ---
 
 
 def run_cached[T](

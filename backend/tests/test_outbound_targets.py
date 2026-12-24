@@ -8,7 +8,10 @@ from app.modules.outbound.targets import ALLOWED_HOSTS, MAX_TARGET_LENGTH, is_al
 
 
 def test_allowlist_holds_only_the_confirmed_hosts() -> None:
-    assert frozenset({"www.sbb.ch", "www.aviasales.com"}) == ALLOWED_HOSTS
+    # Project decisions: www.sbb.ch, www.aviasales.com (the
+    # plain search link), tp.media (the website's partner links);
+    # no other (unconfirmed) domain.
+    assert frozenset({"www.sbb.ch", "www.aviasales.com", "tp.media"}) == ALLOWED_HOSTS
 
 
 @pytest.mark.parametrize(

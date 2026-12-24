@@ -15,7 +15,7 @@ export const RESULT_COUNTS = [3, 5, 10] as const;
 export type ResultCount = (typeof RESULT_COUNTS)[number];
 export const DEFAULT_RESULT_COUNT: ResultCount = 5;
 
-export type TrainPanel = "from" | "to" | "date";
+export type TrainPanel = "from" | "to" | "date" | "time";
 
 export interface TrainForm {
   from: Station | null;

@@ -105,7 +105,7 @@ def test_a_telegram_user_gets_the_same_plain_link(website_partner: bool) -> None
     assert redirect.headers["location"] == "https://www.aviasales.com/search/ZRH1402LON2002c1"
 
 
-def test_not_in_telegram_once_its_own_partner_links_are_switched_on() -> None:
+def test_no_plain_link_in_telegram_once_its_own_partner_links_are_switched_on() -> None:
     project = {"travelpayouts_miniapp_trs": "777001", "travelpayouts_miniapp_marker": "888002"}
     with site(partner_links_miniapp_enabled=True, **project) as client:
         body = client.get(ME, headers=guest(client)).json()

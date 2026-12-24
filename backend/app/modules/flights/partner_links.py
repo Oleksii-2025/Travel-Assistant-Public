@@ -50,7 +50,11 @@ REQUESTS_PER_MINUTE_PER_MARKER: Final = 100
 
 # Kept apart from ``SOURCE_HOSTS`` (what is sent) and from ``/out``'s ``ALLOWED_HOSTS``.
 PARTNER_URL_HOSTS: Final[frozenset[str]] = frozenset()
+# It says nothing about the hosts that come back (``WEBSITE_PARTNER_URL_HOSTS``).
 WEBSITE_SOURCE_HOSTS: Final[frozenset[str]] = frozenset({DIRECT_SEARCH_HOST})
+# It is a redirecting host, so it is taken from the Links API only, never from a client; it
+# approves nothing for the others.
+WEBSITE_PARTNER_URL_HOSTS: Final[frozenset[str]] = frozenset({"tp.media"})
 SHORT_LINK_DOMAIN: Final = "tp.st"
 
 

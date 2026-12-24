@@ -136,6 +136,12 @@ def _unavailable() -> ApiError:
     return ApiError(503, "service_unavailable", retryable=False, headers=NO_STORE)
 
 
+def partner_links_switched_on(state: object, source: TrafficSource) -> bool:
+    """Whether the project of ``source`` is switched on in the settings, ready or not."""
+    partner_links_on = getattr(getattr(state, "settings", None), "partner_links_on", None)
+    return callable(partner_links_on) and partner_links_on(CONFIG_PROJECT[source]) is True
+
+
 def partner_links_ready(
     state: object, source: TrafficSource = SOURCE
 ) -> tuple[PartnerLinks, OutboundLinkBuilder] | None:
@@ -147,8 +153,7 @@ def partner_links_ready(
     settings = getattr(state, "settings", None)
     if getattr(settings, "flights_enabled", False) is not True:
         return None
-    partner_links_on = getattr(settings, "partner_links_on", None)
-    if not callable(partner_links_on) or partner_links_on(CONFIG_PROJECT[source]) is not True:
+    if not partner_links_switched_on(state, source):
         return None
     links: PartnerLinks | None = getattr(state, "partner_links", None)
     outbound: OutboundLinkBuilder | None = getattr(state, "outbound_links", None)

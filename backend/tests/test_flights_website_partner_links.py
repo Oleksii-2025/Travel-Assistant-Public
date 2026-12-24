@@ -1,13 +1,18 @@
-"""Offline only: the Links API is an ``httpx.MockTransport``, the partner host, ``trs``,
-marker and token are test values.
-"""
+"""Partner links of ``POST /api/v1/flights/search-link``: the website's
+(``PARTNER_LINKS_WEB_ENABLED``) and the Mini App's (``PARTNER_LINKS_MINIAPP_ENABLED``).
+
+Offline only: the Links API is an ``httpx.MockTransport``, the partner host, ``trs``,
+marker and token are test values. Most tests pretend that ``partner.example`` is approved
+(``approved``); the section "the approved host" uses the lists of the application itself."""
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable
 from functools import partial
 from typing import Any
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 import pytest
@@ -15,16 +20,20 @@ from fastapi.testclient import TestClient
 
 from app.core.config import ConfigurationError
 from app.core.errors import error_body
-from app.modules.flights import links_router
+from app.db.session import Database
+from app.modules.flights import links_router, links_service
+from app.modules.flights.links_service import PartnerLinks
 from app.modules.flights.partner_links import PARTNER_URL_HOSTS
 from app.modules.outbound import signing, targets
 from tests.fakes import FAKE_SECRETS
 from tests.test_auth_api import init_data
 from tests.test_flights_links_projects import (
+    BOT,
     MARKER,
     MINIAPP,
     PARTNER_HOST,
     PARTNERS,
+    SOURCES,
     TOKEN,
     TRS,
     WEBSITE,
@@ -220,6 +229,149 @@ def test_one_failed_link_of_several_keeps_the_others() -> None:
     assert asyncio.run(main()) == ["CreatedLink", "FailedLink", "CreatedLink"]
 
 
+
+
+def real_lists(
+    monkeypatch: pytest.MonkeyPatch, host: str = "tp.media", **changes: Any
+) -> tuple[list[httpx.Request], TestClient]:
+    monkeypatch.setattr(links_service, "PostgresLinksBudget", lambda _db: FakeLinksBudget())
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        body = json.loads(request.content)
+        link = body["links"][0]
+        query = {"marker": body["marker"], "sub_id": link["sub_id"], "u": link["url"]}
+        entry = {"url": link["url"], "code": "success", "extra": 7}
+        entry["partner_url"] = f"https://{host}/r?{urlencode(query)}"
+        result = {k: body[k] for k in ("trs", "marker", "shorten")} | {"links": [entry]}
+        return httpx.Response(200, json={"result": result, "code": "success", "status": 200})
+
+    settings = settings_with(**(ON | changes))
+    links = PartnerLinks.from_settings(
+        settings, Database.from_settings(settings), transport=httpx.MockTransport(handler)
+    )
+    return requests, serve(settings, partner_links=links)
+
+
+def test_the_website_gives_out_a_link_on_the_approved_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    requests, client = real_lists(monkeypatch)
+    with client:
+        assert client.get(ME, headers=guest(client)).json()["search_links_available"] is True
+        body = ask(client).json()
+        assert body["partner"] is True
+        target = urlsplit(follow(client, body["url"]).headers["location"])
+    assert (target.scheme, target.netloc) == ("https", "tp.media")
+    assert parse_qs(target.query) == {
+        "marker": [MARKER[WEBSITE]],
+        "sub_id": ["travel_assistant_web"],
+        "u": ["https://www.aviasales.com/search/ZRH1402LON1"],
+    }
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize(
+    "host",
+    ["www.tp.media", "tp.media.evil.example", "xtp.media", "tp.media:443", "a@tp.media", "tp.st"]
+    + ["aviasales.tpo.lv", "www.aviasales.com", "www.sbb.ch"],
+)
+def test_no_other_host_is_accepted(monkeypatch: pytest.MonkeyPatch, host: str) -> None:
+    requests, client = real_lists(monkeypatch, host)
+    with client:
+        assert ask(client).json() == NO_LINK
+    assert len(requests) == 1
+
+
+def test_the_approval_does_not_reach_the_telegram_projects(monkeypatch: pytest.MonkeyPatch) -> None:
+    requests, client = real_lists(monkeypatch, **MINIAPP_ON)
+    assert PARTNER_URL_HOSTS == frozenset() == links_service.SOURCE_HOSTS
+    for source in (MINIAPP, BOT):
+        assert links_service.accepted_partner_hosts(source) == frozenset()
+        assert links_service.source_hosts(source) == frozenset()
+    with client:
+        headers = telegram(client)
+        assert client.get(ME, headers=headers).json()["search_links_available"] is False
+        assert client.post(LINK, json=SEARCH, headers=headers).status_code == 503
+    assert requests == []
+
+
+# --- the Mini App: the same endpoint, its own project ------------------------------------------
+
+MINIAPP_ON: dict[str, Any] = {
+    "partner_links_miniapp_enabled": True,
+    "travelpayouts_miniapp_trs": str(TRS[MINIAPP]),
+    "travelpayouts_miniapp_marker": MARKER[MINIAPP],
+}
+WEB_OFF = {"partner_links_web_enabled": False}
+
+
+@pytest.fixture
+def approved_miniapp(approved: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(links_service, "SOURCE_HOSTS", SOURCES)
+
+
+def both(provider: Callable[[httpx.Request], httpx.Response], **changes: Any) -> TestClient:
+    links = registry(provider, sources=(MINIAPP, WEBSITE))  # type: ignore[arg-type]
+    return serve(settings_with(**(ON | MINIAPP_ON | changes)), partner_links=links)
+
+
+def telegram(client: TestClient) -> dict[str, str]:
+    login = client.post(TELEGRAM, json={"init_data": init_data(auth_date=NOW)})
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+@pytest.mark.usefixtures("approved_miniapp")
+def test_each_channel_gets_the_link_of_its_own_project() -> None:
+    provider = Provider()
+    source = "https://www.aviasales.com/search/ZRH1402LON2002c1"
+    search = SEARCH | {"return_date": "2027-02-20", "cabin": "business"}
+    with both(provider) as client:
+        for headers, marker in ((telegram(client), 777002), (guest(client), 777003)):
+            assert client.get(ME, headers=headers).json()["search_links_available"] is True
+            for _ in range(2):  # the second one comes from the project's own cache
+                body = client.post(LINK, json=search, headers=headers).json()
+                assert body["partner"] is True
+                target = follow(client, body["url"]).headers["location"]
+                assert target == partner_for(source, marker)
+    assert [(b["trs"], b["marker"], b["links"][0]["sub_id"]) for b in provider.bodies] == [
+        (4343, 777002, "telegram_miniapp"),
+        (4444, 777003, "travel_assistant_web"),
+    ]
+
+
+@pytest.mark.usefixtures("approved_miniapp")
+def test_the_mini_apps_project_does_not_touch_the_website() -> None:
+    provider = Provider()
+    with both(provider, **WEB_OFF) as client:
+        assert client.post(LINK, json=SEARCH, headers=telegram(client)).json()["partner"] is True
+        assert len(provider.bodies) == 1
+        plain = ask(client).json()
+        assert plain["partner"] is False
+        target = follow(client, plain["url"]).headers["location"]
+    assert target == "https://www.aviasales.com/search/ZRH1402LON1"
+    assert len(provider.bodies) == 1
+
+
+@pytest.mark.usefixtures("approved_miniapp")
+@pytest.mark.parametrize("status", [400, 401, 403, 429, 500])
+def test_a_failure_gives_the_mini_app_no_plain_link(status: int) -> None:
+    _, handler = answering(status, json={})
+    with both(handler) as client:
+        response = client.post(LINK, json=SEARCH, headers=telegram(client))
+    assert response.status_code == 200 and response.json() == NO_LINK
+
+
+@pytest.mark.usefixtures("approved")
+def test_the_mini_app_needs_its_own_approved_source_host() -> None:
+    provider = Provider()
+    with both(provider) as client:
+        headers = telegram(client)
+        assert client.get(ME, headers=headers).json()["search_links_available"] is False
+        assert client.post(LINK, json=SEARCH, headers=headers).status_code == 503
+        assert ask(client).json()["partner"] is True  # the website is not affected
+    assert [body["marker"] for body in provider.bodies] == [777003]
+
+
 # --- the signed link --------------------------------------------------------------------------
 
 
@@ -258,10 +410,7 @@ def _refused(client: TestClient) -> None:
     assert response.json() == error_body("service_unavailable", retryable=False)
 
 
-def test_nothing_works_until_the_partner_host_is_approved_in_the_code() -> None:
-    assert PARTNER_URL_HOSTS == frozenset()
-    with serve(settings_with(**ON)) as client:
-        _refused(client)
+def test_nothing_works_with_a_host_that_out_does_not_know() -> None:
     provider = Provider()
     with site(provider) as client:  # approved for the client, but not on the /out list
         _refused(client)

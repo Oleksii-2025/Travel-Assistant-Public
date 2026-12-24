@@ -107,19 +107,24 @@ function demoConnections(day: string, time: string, from: string, to: string, li
   return DEPARTURES.slice(0, limit).map(({ change }, index) => demo(index, start, from, to, change && viaOlten));
 }
 
-export function createPreviewBackend(language: string, { flights = true, trains = true } = {}) {
+/** `guest`: a visitor of the website instead of a Telegram user. `links`: whether the backend
+ * offers the Aviasales search link (its AVIASALES_SEARCH_LINKS_ENABLED). */
+export function createPreviewBackend(
+  language: string,
+  { flights = true, trains = true, guest = false, links = true } = {},
+) {
   let scenario: Scenario = "results";
-  let saved: { language: string; airport: Place | null } = { language, airport: GVA };
+  let saved: { language: string; airport: Place | null } = { language, airport: guest ? null : GVA };
   const waiting = new Set<() => void>();
 
   const profile = () =>
     json(200, {
-      guest: false,
+      guest,
       language: saved.language,
       home_airport: saved.airport?.code ?? null,
       home_airport_place: saved.airport,
       partner_links_available: false,
-      search_links_available: true,
+      search_links_available: links,
       flights_available: flights,
       trains_available: trains,
     });
@@ -146,8 +151,11 @@ export function createPreviewBackend(language: string, { flights = true, trains 
     const body = typeof init.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
     switch (pathname) {
       case "/api/v1/auth/telegram":
+      case "/api/v1/auth/guest":
         return session("preview-token");
       case "/api/v1/me":
+        // The real backend refuses to save anything for a guest.
+        if (guest && init.method === "PATCH") return apiError(403, "forbidden");
         if (typeof body.language === "string") saved = { ...saved, language: body.language };
         if ("home_airport" in body) {
           saved = { ...saved, airport: PLACES.find((place) => place.code === body.home_airport) ?? null };
@@ -173,6 +181,7 @@ export function createPreviewBackend(language: string, { flights = true, trains 
     const empty = scenario === "empty";
     switch (pathname) {
       case "/api/v1/flights/search-link":
+        if (!links) return apiError(503, "service_unavailable", false);
         return json(200, { url: outLink("https://www.aviasales.com/"), partner: false });
       case "/api/v1/flights/estimates": {
         const day = (body as unknown as FlightEstimatesRequest).selected_date;

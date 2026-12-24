@@ -341,6 +341,31 @@ describe("the Aviasales search link of a website guest", () => {
     expect(opened).not.toHaveBeenCalled(); // never a tab of the Mini App's web view
   });
 
+  it("in Telegram a partner link says so and opens through Telegram, without the build switch", async () => {
+    const openLink = vi.fn();
+    const webApp: TelegramWebApp = { initData: INIT_DATA, initDataUnsafe: {}, ready: vi.fn(), expand: vi.fn(), openLink };
+    const { user, sent } = open({ telegram: true, webApp, onLink: () => searchLink(LINK, true) });
+    await route(user);
+    await user.click(screen.getByRole("radio", { name: "One way" }));
+    await day(user, /^Departure date/, "Thursday, 10 December 2026");
+    await user.click(button("Search flights"));
+    const go = await screen.findByRole("button", { name: text("en", "flights.direct.open") });
+    expect(await linkCard()).toHaveTextContent(text("en", "flights.direct.partner"));
+    await user.click(go);
+    expect(sent()).toEqual([ONE_WAY]);
+    expect(openLink.mock.calls).toEqual([[LINK]]);
+  });
+
+  it("in Telegram no partner link could be made: no button, one neutral line", async () => {
+    const { user } = open({ telegram: true, onLink: () => searchLink(null) });
+    await route(user);
+    await user.click(screen.getByRole("radio", { name: "One way" }));
+    await day(user, /^Departure date/, "Thursday, 10 December 2026");
+    await user.click(button("Search flights"));
+    expect(await screen.findByText(text("en", "flights.partner.unavailable"))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: text("en", "flights.direct.open") })).toBeNull();
+  });
+
   it("in Telegram without the link: no request, the round trip is not offered", async () => {
     const { links } = open({ telegram: true, available: false });
     expect(await screen.findByText(text("en", "trip.round_trip_unavailable"))).toBeInTheDocument();

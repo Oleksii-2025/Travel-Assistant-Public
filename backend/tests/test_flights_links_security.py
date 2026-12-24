@@ -1,12 +1,30 @@
-"""No network and no database: the provider is an ``httpx.MockTransport``, the budget an
+"""Partner Links security invariants.
+
+No network and no database: the provider is an ``httpx.MockTransport``, the budget an
 in-test fake. Hosts, ``trs``, marker and token are test values; the production host lists
-stay empty and ``/out`` keeps ``www.sbb.ch`` alone (checked first). What is pinned here: 1.
-production state: empty source and partner host lists, ``/out`` unchanged, Partner Links
-off, flight amounts hidden; 2. the host rules every source URL and ``partner_url`` must pass
-(one canonical spelling: https, lower case, no user info, port, trailing dot, IP literal,
-IDN, look-alike, sub-domain, control or non-ASCII characters; ``tp.st`` short links never);
-3. the search URL holds only route, dates, class and passenger digits — nothing a user could
-inject, no personal data; 4. a Links API answer is believed only after a strict check:
+stay empty and ``/out`` keeps ``www.sbb.ch`` alone (checked first).
+
+What is pinned here:
+
+1. production state: empty source and partner host lists, ``/out`` unchanged, Partner
+   Links off, flight amounts hidden;
+2. the host rules every source URL and ``partner_url`` must pass (one canonical spelling:
+   https, lower case, no user info, port, trailing dot, IP literal, IDN, look-alike,
+   sub-domain, control or non-ASCII characters; ``tp.st`` short links never);
+3. the search URL holds only route, dates, class and passenger digits — nothing a user
+   could inject, no personal data;
+4. a Links API answer is believed only after a strict check: HTTP 200 and the outer
+   ``code`` are not enough, an ambiguous JSON object (repeated key) is refused;
+5. the token never reaches an exception, ``repr`` or a log, whatever fails;
+6. the cache stores only checked links, never errors or other URLs' results, expires,
+   stays bounded, and one failing request stops the later requests of the same call;
+7. one service call is at most one request: no call can take more than one budget slot.
+8. the answer forms of the Links API are handled: success, per-link ``failed`` with ``message`` and
+   an empty ``partner_url`` inside an HTTP 200, 400 ``incorrect_request_body``, 401.
+9. the one request of a single search: one
+   POST with one link, ``shorten: false``, ``sub_id`` ``telegram_miniapp``; whatever the
+   answer (429, 5xx, 3xx, 400, timeout, bad JSON, refused link or host), nothing is sent
+   again and no redirect is followed.
 """
 
 from __future__ import annotations
@@ -78,10 +96,8 @@ def src(n: int) -> str:
 
 def test_production_state_is_unchanged() -> None:
     assert SOURCE_HOSTS == frozenset() and PARTNER_URL_HOSTS == frozenset()
-    assert ALLOWED_HOSTS == frozenset({"www.sbb.ch", "www.aviasales.com"})  # /out
-    assert SUB_IDS == frozenset(
-        {"telegram_bot", "telegram_miniapp", "travel_assistant_web"}
-    )
+    assert ALLOWED_HOSTS == frozenset({"www.sbb.ch", "www.aviasales.com", "tp.media"})  # /out
+    assert SUB_IDS == frozenset({"telegram_bot", "telegram_miniapp", "travel_assistant_web"})
     settings = load_settings(_env_file=None)
     assert settings.partner_links_enabled is False
     assert settings.partner_links_bot_enabled is False
@@ -548,6 +564,8 @@ def test_no_service_call_can_take_more_than_one_slot(count: int) -> None:
     assert posts == [] and budget.acquired == 0
 
 
+# --- 8. the answer forms of the API ------------------------------
+# trs, marker and URLs are this file's test values.
 
 
 def _documented(links: list[dict[str, object]]) -> dict[str, object]:
@@ -594,6 +612,7 @@ def test_a_documented_invalid_token_is_an_auth_error() -> None:
 
 
 def test_the_documented_short_link_answer_is_refused_for_a_full_link_request() -> None:
+    """The answer has ``shorten: true`` and a ``*.tp.st`` link."""
     answer = _documented(
         [{"url": src(1), "code": "success", "partner_url": "https://yesim.tp.st/kn3kv29H"}]
     )
@@ -605,8 +624,9 @@ def test_the_documented_short_link_answer_is_refused_for_a_full_link_request() -
     assert isinstance(outcome, FailedLink)  # tp.st is never an acceptable partner_url
 
 
+# --- 9. the one request of a single search ------------------------
 
-SEARCH_DAY = date(2027, 1, 18)
+SEARCH_DAY = date(2027, 1, 18)  # the date is an explicit parameter; this is a test value
 
 
 def _single_url() -> str:
