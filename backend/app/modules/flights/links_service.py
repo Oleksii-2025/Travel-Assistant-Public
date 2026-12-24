@@ -12,21 +12,23 @@ project's own ``trs`` and marker, its own cache (and its keys hold ``trs``, mark
 the services through ``PartnerLinksService.from_settings(..., source=...)``;
 ``get_links(source, urls)`` and ``search_link(source, request, today=...)`` take the source
 as a ``TrafficSource`` member named by server code (never text from a client) and send that
-source's fixed ``sub_id``. **Factory.** ``PartnerLinksService.from_settings(settings,
-database)`` is the one place that builds the service for the application, and the only
-caller of ``PartnerLinksClient.from_settings``. It returns ``None`` — and builds nothing, no
-HTTP client and no budget — only when ``PARTNER_LINKS_ENABLED`` is off (the default). When
-it is on, a missing database or a missing or invalid ``TRAVELPAYOUTS_API_TOKEN``,
-``TRAVELPAYOUTS_MARKER``, ``TRAVELPAYOUTS_TRS`` or ``DATABASE_URL`` raises
-``ConfigurationError`` naming the variables (never values) — never a silent switch-off.
-``Settings`` already refuses such a configuration when it is loaded; the factory checks
-again for settings built any other way. The constructor still takes the budget as a required
-argument, so tests can inject a fake; ``tests/test_flights_links_architecture.py`` checks
-that application code builds the client only through this factory. ``get_links(source_urls,
-sub_id=...)`` runs, in this order: 1. checks every source URL (approved source host) and
-``sub_id`` (``is_valid_sub_id``: one of the fixed labels ``partner_links.SUB_IDS``, never
-user data) before anything else — ``PartnerLinkError``, no cache entry, no budget slot,
-nothing is sent. At most ``MAX_LINKS_PER_CALL`` (10) distinct source URLs per call, else
+source's fixed ``sub_id``. The website and the Mini App have their own host lists; the bot's
+are empty, so a service built for it sends nothing. **Factory.**
+``PartnerLinksService.from_settings(settings, database)`` is the one place that builds the
+service for the application, and the only caller of ``PartnerLinksClient.from_settings``. It
+returns ``None`` — and builds nothing, no HTTP client and no budget — only when
+``PARTNER_LINKS_ENABLED`` is off (the default). When it is on, a missing database or a
+missing or invalid ``TRAVELPAYOUTS_API_TOKEN``, ``TRAVELPAYOUTS_MARKER``,
+``TRAVELPAYOUTS_TRS`` or ``DATABASE_URL`` raises ``ConfigurationError`` naming the variables
+(never values) — never a silent switch-off. ``Settings`` already refuses such a
+configuration when it is loaded; the factory checks again for settings built any other way.
+The constructor still takes the budget as a required argument, so tests can inject a fake;
+``tests/test_flights_links_architecture.py`` checks that application code builds the client
+only through this factory. ``get_links(source_urls, sub_id=...)`` runs, in this order: 1.
+checks every source URL (approved source host) and ``sub_id`` (``is_valid_sub_id``: one of
+the fixed labels ``partner_links.SUB_IDS``, never user data) before anything else —
+``PartnerLinkError``, no cache entry, no budget slot, nothing is sent. At most
+``MAX_LINKS_PER_CALL`` (10) distinct source URLs per call, else
 ``PartnerLinkError("too_many_links")`` before the cache and the budget. So one call costs at
 most one POST and one budget slot of 80, and is bounded in time (one ``acquire`` and one
 POST); the only planned caller needs one link per search; 2. asks
@@ -45,8 +47,18 @@ the parsed ``Retry-After``; the service records the pause for the marker through
 (``pause``, PostgreSQL, database time, never shortened) and raises ``LinksRateLimited`` with
 ``retry_after`` = seconds until the shared pause ends. If the pause cannot be recorded, it
 raises ``links_pause_unavailable`` (``ProviderUnavailable``, the 429 kept as ``__cause__``):
-fail closed, never a link. Nothing is retried; the 429 is never cached. Logs: fixed reason
-codes and counts only — never a URL, ``sub_id``, marker or token.
+fail closed, never a link. Nothing is retried; the 429 is never cached. If the process dies
+between the 429 and the record, the pause is not shared: other processes learn of the limit
+from their own 429 (the 20 % reserve makes that unlikely); 401 / 403, 5xx, a timeout or a
+network failure: this service then sends nothing for a while (``links_cooldown``: 15 minutes
+/ 1 minute). Calls meanwhile end at once with ``links_cooldown`` (``ProviderUnavailable``),
+before the budget. In the memory of this process and of this project only; cached links are
+still answered, and a restart (needed anyway for a corrected token) ends it; 5. the client's
+per-link results become cache input: a created link is checked again by the cache
+(``acceptable_partner_url``) and only then stored; failed links, refused URLs and errors are
+never stored; 6. one ``LinkOutcome`` per input URL, in the input order (a repeated URL gets
+the same outcome; partial success stays visible). Logs: fixed reason codes and counts only —
+never a URL, ``sub_id``, marker or token.
 """
 
 from __future__ import annotations
@@ -74,9 +86,12 @@ from app.modules.flights.links_client import (
     LinksRateLimited,
     PartnerLinksClient,
 )
+from app.modules.flights.links_cooldown import LinksCooldown
 from app.modules.flights.partner_links import (
     CONFIG_PROJECT,
     MAX_LINKS_PER_REQUEST,
+    MINIAPP_PARTNER_URL_HOSTS,
+    MINIAPP_SOURCE_HOSTS,
     PARTNER_URL_HOSTS,
     WEBSITE_PARTNER_URL_HOSTS,
     WEBSITE_SOURCE_HOSTS,
@@ -108,13 +123,17 @@ logger = logging.getLogger(__name__)
 
 def source_hosts(source: TrafficSource) -> frozenset[str]:
     """The approved hosts of the search URLs ``source``'s project may send."""
-    return WEBSITE_SOURCE_HOSTS if checked_source(source) is TrafficSource.WEBSITE else SOURCE_HOSTS
+    if checked_source(source) is TrafficSource.WEBSITE:
+        return WEBSITE_SOURCE_HOSTS
+    return MINIAPP_SOURCE_HOSTS if source is TrafficSource.TELEGRAM_MINIAPP else SOURCE_HOSTS
 
 
 def accepted_partner_hosts(source: TrafficSource) -> frozenset[str]:
     """The approved hosts of the partner links ``source``'s project may get back."""
-    website = checked_source(source) is TrafficSource.WEBSITE
-    return WEBSITE_PARTNER_URL_HOSTS if website else PARTNER_URL_HOSTS
+    if checked_source(source) is TrafficSource.WEBSITE:
+        return WEBSITE_PARTNER_URL_HOSTS
+    miniapp = source is TrafficSource.TELEGRAM_MINIAPP
+    return MINIAPP_PARTNER_URL_HOSTS if miniapp else PARTNER_URL_HOSTS
 
 
 class PartnerLinksService:
@@ -125,6 +144,8 @@ class PartnerLinksService:
         client: PartnerLinksClient,
         budget: LinksRequestBudget,
         cache: PartnerLinkCache | None = None,
+        *,
+        cooldown: LinksCooldown | None = None,
     ) -> None:
         if not isinstance(client, PartnerLinksClient):
             raise TypeError("client must be a PartnerLinksClient")
@@ -136,6 +157,7 @@ class PartnerLinksService:
         self._client = client
         self._budget = budget
         self._cache = cache if cache is not None else PartnerLinkCache()
+        self._cooldown = cooldown if cooldown is not None else LinksCooldown()
 
     @classmethod
     def from_settings(
@@ -211,6 +233,7 @@ class PartnerLinksService:
         )
 
     async def _send(self, batch: tuple[str, ...], sub_id: str) -> Mapping[str, LinkResult]:
+        self._cooldown.check()
         await self._acquire()
         try:
             outcomes = await self._client.create_links(batch, sub_id=sub_id)
@@ -218,6 +241,9 @@ class PartnerLinksService:
             error = await self._paused(limited)
             # The safe cause (the bare 429) or none; never the httpx context.
             raise error from error.__cause__
+        except ProviderError as failure:
+            self._cooldown.after(failure)
+            raise
         return {
             outcome.source_url: (
                 outcome.partner_url

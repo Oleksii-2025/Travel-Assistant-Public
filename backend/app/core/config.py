@@ -696,3 +696,17 @@ def load_settings(**overrides: object) -> Settings:
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     return load_settings()
+
+
+def main() -> None:
+    """``python -m app.core.config``: would the application accept this environment?
+    Starts nothing and prints the names of wrong variables only, never a value."""
+    try:
+        load_settings()
+    except ConfigurationError as problem:
+        raise SystemExit(str(problem)) from None
+    print("configuration OK")
+
+
+if __name__ == "__main__":
+    main()

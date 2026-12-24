@@ -14,7 +14,6 @@ from fastapi.testclient import TestClient
 
 from app.api import API_V1_PREFIX
 from app.core.config import load_settings
-from app.core.errors import error_body
 from app.modules.flights import search_link_router
 from app.modules.flights.partner_links import PARTNER_URL_HOSTS
 from app.modules.flights.search_url import DIRECT_SEARCH_HOST, SOURCE_HOSTS
@@ -105,17 +104,19 @@ def test_a_telegram_user_gets_the_same_plain_link(website_partner: bool) -> None
     assert redirect.headers["location"] == "https://www.aviasales.com/search/ZRH1402LON2002c1"
 
 
-def test_no_plain_link_in_telegram_once_its_own_partner_links_are_switched_on() -> None:
+def test_the_plain_link_stays_when_a_switched_on_project_is_not_ready() -> None:
+    """Here without its service (no registry): the button does not disappear."""
     project = {"travelpayouts_miniapp_trs": "777001", "travelpayouts_miniapp_marker": "888002"}
     with site(partner_links_miniapp_enabled=True, **project) as client:
         body = client.get(ME, headers=guest(client)).json()
         assert (body["search_links_available"], body["partner_links_available"]) == (True, False)
         login = client.post(TELEGRAM, json={"init_data": init_data(auth_date=NOW)})
         telegram = {"Authorization": f"Bearer {login.json()['access_token']}"}
-        assert client.get(ME, headers=telegram).json()["search_links_available"] is False
-        response = client.post(LINK, json=SEARCH, headers=telegram)
-        assert response.status_code == 503
-        assert response.json() == error_body("service_unavailable", retryable=False)
+        assert client.get(ME, headers=telegram).json()["search_links_available"] is True
+        body = client.post(LINK, json=SEARCH, headers=telegram).json()
+        assert body["partner"] is False
+        target = follow(client, body["url"]).headers["location"]
+        assert target == "https://www.aviasales.com/search/ZRH1402LON1"
 
 
 @pytest.mark.parametrize(

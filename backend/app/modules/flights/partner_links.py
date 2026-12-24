@@ -1,30 +1,63 @@
-"""Partner links: the checks and the cache that do not depend on the Links API answer. Rules
-implemented: ``acceptable_partner_url`` — a ``partner_url`` is used only if it is a
-canonical ``https`` URL on an exact host of ``PARTNER_URL_HOSTS`` (same rules as ``/out``
-targets: no user info, no port, no trailing dot, no IP, no sub-domain or look-alike) and is
-not a short link. ``PartnerLinkCache`` — keyed by ``trs``, ``marker``, the whole source URL
-(it holds the route, dates, class and passengers) and ``sub_id``; only an accepted
-``partner_url`` is stored, errors and refused URLs never; bounded size (``TtlCache``:
-expired entries go first, then the least recently used); ``LINK_CACHE_TTL`` is the project's
-own choice, not a link lifetime (none is stated). No token is ever part of a key or a value.
-**Batches with single flight.** ``get_or_create_many`` answers cached links at once; each
-missing key is either joined (another caller on this event loop is already creating it —
-identical ``trs``, ``marker``, URL and ``sub_id`` only) or registered as this caller's own.
-Own keys are created by ONE background task, in requests of at most
-``MAX_LINKS_PER_REQUEST`` links (``create_batch`` is called once per request; it is where
-the caller takes a budget slot). Before each request the cache is checked again. The first
-failing request fails its keys and every later own key with the same error and stops (no
-further request is sent); nothing of a failure is stored. Every registration is removed when
-the task ends, also on an error or cancellation, so no waiter hangs: a waiter's own
-cancellation does not cancel the shared work (shield), and a cancelled task cancels the
-waiters of its unsettled keys. ``is_valid_sub_id`` — a ``sub_id`` is accepted only if it is
-one of ``SUB_IDS``, a fixed set of internal labels. ``telegram_bot``, ``telegram_miniapp``
-and, the public website ``travel_assistant_web``. Each has exactly one ``sub_id`` (its own
-value, ``SUB_ID_OF``) and one settings prefix (``CONFIG_PROJECT``). A source is accepted
-only as a member of the enum (``checked_source``): text — such as a value a client sent — is
-refused, never converted, so a client can never choose a project, a marker or a ``trs``. The
-server code that serves a request names its source itself (the Mini App's authenticated API,
-the website's guest endpoint, or the bot's handler).
+"""Partner links: the checks and the cache that do not depend on the Links API answer.
+
+Used by the Mini App and website endpoints through ``links_service.py``; the bot does not
+use them.
+
+**Limits used here:** at most ``REQUESTS_PER_MINUTE_PER_MARKER`` requests per minute per
+``marker`` and ``MAX_LINKS_PER_REQUEST`` links per request; full links, not branded short
+ones; generated links may be cached and reused, with no stated expiry.
+
+**Elsewhere** (not in this module):
+
+* the HTTP client for the Links API ``create`` method — ``links_client.py``
+  (written to the documented contract);
+* the shared budget per ``marker`` (80 POSTs per 60 s, below the
+  provider's 100) — ``links_budget.py``: the decision
+  (``links_decision`` over ``links_windows`` here) and ``PostgresLinksBudget`` over table
+  ``travelpayouts_links_request_log`` (migration ``0004``);
+* cache + budget + client together — ``links_service.py`` (``PartnerLinksService``, built
+  only by its ``from_settings`` factory, off by default: one switch per project).
+
+Rules implemented:
+
+* ``acceptable_partner_url`` — a ``partner_url`` is used only if it is a canonical ``https``
+  URL on an exact host of ``PARTNER_URL_HOSTS`` (same rules as ``/out`` targets: no user
+  info, no port, no trailing dot, no IP, no sub-domain or look-alike) and is not a short
+  link. ``PARTNER_URL_HOSTS`` is empty, so every ``partner_url`` of the bot's project is
+  refused; the website and the Mini App have their own lists, ``WEBSITE_PARTNER_URL_HOSTS``
+  and ``MINIAPP_PARTNER_URL_HOSTS``. The short link hosts (``tp.st`` and its sub-domains)
+  are refused even if a list ever contained them.
+* ``PartnerLinkCache`` — keyed by ``trs``, ``marker``, the whole source URL (it holds the
+  route, dates, class and passengers) and ``sub_id``; only an accepted ``partner_url`` is
+  stored, errors and refused URLs never; bounded size (``TtlCache``: expired entries go
+  first, then the least recently used); ``LINK_CACHE_TTL`` is the project's own choice,
+  not a link lifetime (none is stated). No token is ever part of a key or a value.
+  **Batches with single flight.** ``get_or_create_many`` answers cached
+  links at once; each missing key is either joined (another caller on this event loop is
+  already creating it — identical ``trs``, ``marker``, URL and ``sub_id`` only) or
+  registered as this caller's own. Own keys are created by ONE background task, in
+  requests of at most ``MAX_LINKS_PER_REQUEST`` links (``create_batch`` is called once per
+  request; it is where the caller takes a budget slot). Before each request the cache is
+  checked again. The first failing request fails its keys and every later own key with
+  the same error and stops (no further request is sent); nothing of a failure is stored.
+  Every registration is removed when the task ends, also on an error or cancellation, so
+  no waiter hangs: a waiter's own cancellation does not cancel the shared work (shield),
+  and a cancelled task cancels the waiters of its unsettled keys.
+* ``is_valid_sub_id`` — a ``sub_id`` is accepted only if it is one of ``SUB_IDS``, a fixed
+  set of internal labels. The allowlist is the project's own rule so that no Telegram id,
+  name, e-mail or other user data can ever be sent, and so that cache keys (which include
+  ``sub_id``) cannot be split by arbitrary values. A new label needs a reviewed code change.
+  Every label also satisfies the earlier safe format (1..``SUB_ID_MAX_LENGTH`` of
+  ``[A-Za-z0-9_-]`` with a letter) and the characters allowed in a SubID (Latin letters,
+  digits and ``_``): nothing to escape in a URL or a query.
+* ``TrafficSource`` — the traffic sources, each its own Travelpayouts project:
+  ``telegram_bot``, ``telegram_miniapp`` and, the public website ``travel_assistant_web``.
+  Each has exactly one ``sub_id`` (its own value, ``SUB_ID_OF``) and one settings prefix
+  (``CONFIG_PROJECT``). A source is accepted only as a member of the enum
+  (``checked_source``): text — such as a value a client sent — is refused, never converted,
+  so a client can never choose a project, a marker or a ``trs``. The server code that serves
+  a request names its source itself (the Mini App's authenticated API, the website's guest
+  endpoint, or the bot's handler).
 """
 
 from __future__ import annotations
@@ -48,13 +81,23 @@ from app.modules.outbound.targets import is_allowed_target
 MAX_LINKS_PER_REQUEST: Final = 10
 REQUESTS_PER_MINUTE_PER_MARKER: Final = 100
 
-# Kept apart from ``SOURCE_HOSTS`` (what is sent) and from ``/out``'s ``ALLOWED_HOSTS``.
+# Exact hosts a ``partner_url`` of the bot's project may have (a reviewed code change);
+# none approved yet. Kept apart from ``SOURCE_HOSTS`` (what is sent) and from ``/out``'s
+# ``ALLOWED_HOSTS``.
 PARTNER_URL_HOSTS: Final[frozenset[str]] = frozenset()
-# It says nothing about the hosts that come back (``WEBSITE_PARTNER_URL_HOSTS``).
+# What the website's project sends: the documented search page. The bot's project keeps
+# ``SOURCE_HOSTS``. It
+# says nothing about the hosts that come back (``WEBSITE_PARTNER_URL_HOSTS``).
 WEBSITE_SOURCE_HOSTS: Final[frozenset[str]] = frozenset({DIRECT_SEARCH_HOST})
-# It is a redirecting host, so it is taken from the Links API only, never from a client; it
-# approves nothing for the others.
+# What the website's project may get back. It is a redirecting host, so it is taken from the
+# Links API only, never from a client; it approves nothing for the others.
 WEBSITE_PARTNER_URL_HOSTS: Final[frozenset[str]] = frozenset({"tp.media"})
+# The Mini App's project (needs its own trs and a marker). The same search page and host as
+# for the website's project. If the answer uses another host, the link is refused and the
+# user gets the plain Aviasales link.
+MINIAPP_SOURCE_HOSTS: Final[frozenset[str]] = frozenset({DIRECT_SEARCH_HOST})
+MINIAPP_PARTNER_URL_HOSTS: Final[frozenset[str]] = frozenset({"tp.media"})
+# Short-link domain: never a full link.
 SHORT_LINK_DOMAIN: Final = "tp.st"
 
 

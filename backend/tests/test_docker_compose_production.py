@@ -31,6 +31,7 @@ SERVICES = {"db", "migrate", "api", "bot", "cloudflared"}
 LONG_RUNNING = {"db", "api", "bot", "cloudflared"}
 BACKEND_IMAGE = "travel-assistant-backend:prod"
 
+# Per-container limits and the project's total budget.
 LIMITS = {
     "db": ("768m", 0.50),
     "api": ("512m", 0.50),
@@ -41,8 +42,11 @@ LIMITS = {
 BUDGET_MB = 3 * 1024
 BUDGET_CPUS = 2.0
 
+# Processes and threads per container.
 PIDS_LIMITS = {"db": 256, "api": 128, "bot": 128, "migrate": 64, "cloudflared": 128}
 
+# The network "edge" and the trusted proxy. The subnet is an example: any small private
+# range that does not overlap another network of the host.
 EDGE_SUBNET = "192.168.250.0/27"
 EDGE_GATEWAY = "192.168.250.1"
 EDGE_IP_RANGE = "192.168.250.16/28"
@@ -236,7 +240,8 @@ def test_project_networks(compose: dict[str, Any], services: dict[str, dict[str,
     assert networks["db"]["internal"] is True
     for name in ("edge", "egress"):
         assert not (networks[name] or {}).get("internal", False)
-    # No network is borrowed from outside the project.
+    # No network is borrowed from outside the project. Only "edge" has a fixed subnet
+    # (checked below); "db" and "egress" get theirs from Docker.
     for network in networks.values():
         assert "external" not in (network or {})
     assert [name for name, network in networks.items() if "ipam" in (network or {})] == ["edge"]
@@ -392,6 +397,8 @@ def test_long_running_services_fit_the_project_budget(
 def test_all_five_services_together_fit_the_project_budget(
     services: dict[str, dict[str, Any]],
 ) -> None:
+    # Even when the one-shot migrate runs while everything else is up (a repeated "up"):
+    # 2304M RAM (within 3 GB) and exactly 2.00 CPU.
     memory = sum(_mb(s["mem_limit"]) for s in services.values())
     # In hundredths of a CPU: integers, so the comparison has no float rounding.
     centi_cpus = sum(round(float(s["cpus"]) * 100) for s in services.values())
@@ -514,6 +521,7 @@ def test_fixed_values_are_only_non_secret_switches(services: dict[str, dict[str,
     # Amounts stay hidden and Travelpayouts GraphQL stays off, whatever .env says.
     expected[("api", "FLIGHT_AMOUNTS_POLICY")] = "hidden"
     expected[("api", "FLIGHT_OBSERVATIONS_ENABLED")] = "false"
+    # Not secret: the fixed address of cloudflared inside the project.
     for key in PROXY_VARIABLES:
         expected[("api", key)] = TRUSTED_PROXY
     assert fixed == expected
@@ -626,8 +634,8 @@ def test_no_service_uses_a_floating_latest_tag(services: dict[str, dict[str, Any
 def test_guest_access_is_an_api_switch_that_is_off_by_default(
     services: dict[str, dict[str, Any]],
 ) -> None:
-    # Only the api serves guests, and the Mini App asks it at run time: no build argument that
-    # could differ from it.
+    # The operator's .env decides, unset means off. Only the api serves guests,
+    # and the Mini App asks it at run time: no build argument that could differ from it.
     assert _environment(services["api"])["WEB_GUEST_ENABLED"] == "${WEB_GUEST_ENABLED:-false}"
     for name in SERVICES - {"api"}:
         assert not {k for k in _environment(services[name]) if "GUEST" in k}, name
@@ -681,39 +689,48 @@ def test_variables_go_only_where_needed(services: dict[str, dict[str, Any]]) -> 
         "TRAVELPAYOUTS_MARKET",
         "TRAVELPAYOUTS_WEB_TRS",
         "TRAVELPAYOUTS_WEB_MARKER",
+        "TRAVELPAYOUTS_MINIAPP_TRS",
+        "TRAVELPAYOUTS_MINIAPP_MARKER",
         "OJP_API_KEY",
         "OJP_REQUESTOR_REF",
     }
     assert not any(providers.values()), providers
+    # Partner Links: the website's and the Mini App's projects, and only in the api.
+    partner = {"PARTNER_LINKS_WEB_ENABLED", "PARTNER_LINKS_MINIAPP_ENABLED"}
     for name, found in variables.items():
         switches = {v for v in found if v.startswith(("PARTNER_LINKS_", "FLIGHT_"))}
-        assert switches == ({"PARTNER_LINKS_WEB_ENABLED"} if name == "api" else set()), name
+        assert switches == (partner if name == "api" else set()), name
 
 
-def test_website_partner_links_are_off_until_the_env_file_turns_them_on(
-    services: dict[str, dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("project", ["web", "miniapp"])
+def test_partner_links_are_off_until_the_env_file_turns_them_on(
+    services: dict[str, dict[str, Any]], monkeypatch: pytest.MonkeyPatch, project: str
 ) -> None:
     env = _environment(services["api"])
-    assert env["PARTNER_LINKS_WEB_ENABLED"] == "${PARTNER_LINKS_WEB_ENABLED:-false}"
-    assert env["TRAVELPAYOUTS_WEB_TRS"] == "${TRAVELPAYOUTS_WEB_TRS:-}"
-    assert env["TRAVELPAYOUTS_WEB_MARKER"] == "${TRAVELPAYOUTS_WEB_MARKER:-}"
-
+    projects = ("web", "miniapp", "bot")
     # What the api gets from an .env without them, exactly as Compose passes it.
-    monkeypatch.setenv("PARTNER_LINKS_WEB_ENABLED", "false")
-    monkeypatch.setenv("TRAVELPAYOUTS_WEB_TRS", "")
-    monkeypatch.setenv("TRAVELPAYOUTS_WEB_MARKER", "")
+    for name in ("WEB", "MINIAPP"):
+        assert env[f"PARTNER_LINKS_{name}_ENABLED"] == f"${{PARTNER_LINKS_{name}_ENABLED:-false}}"
+        monkeypatch.setenv(f"PARTNER_LINKS_{name}_ENABLED", "false")
+        for key in (f"TRAVELPAYOUTS_{name}_TRS", f"TRAVELPAYOUTS_{name}_MARKER"):
+            assert env[key] == f"${{{key}:-}}"
+            monkeypatch.setenv(key, "")
     settings = load_settings()
-    assert not any(settings.partner_links_on(project) for project in ("web", "miniapp", "bot"))
+    assert not any(settings.partner_links_on(p) for p in projects)
 
-    monkeypatch.setenv("PARTNER_LINKS_WEB_ENABLED", "true")
+    # The switch alone stops the start; with its own values only this project is on.
+    upper = project.upper()
+    monkeypatch.setenv(f"PARTNER_LINKS_{upper}_ENABLED", "true")
     monkeypatch.setenv("TRAVELPAYOUTS_API_TOKEN", "fake-travelpayouts-token")
     monkeypatch.setenv("DATABASE_URL", "postgresql://fake-user:fake-password@db:5432/fake")
-    with pytest.raises(ConfigurationError, match="TRAVELPAYOUTS_WEB_TRS"):
+    with pytest.raises(ConfigurationError, match=f"TRAVELPAYOUTS_{upper}_TRS"):
         load_settings()
-    monkeypatch.setenv("TRAVELPAYOUTS_WEB_TRS", "1001")
-    monkeypatch.setenv("TRAVELPAYOUTS_WEB_MARKER", "777003")
+    monkeypatch.setenv(f"TRAVELPAYOUTS_{upper}_TRS", "1001")
+    with pytest.raises(ConfigurationError, match=f"TRAVELPAYOUTS_{upper}_MARKER"):
+        load_settings()
+    monkeypatch.setenv(f"TRAVELPAYOUTS_{upper}_MARKER", "777003")
     settings = load_settings()
-    assert [p for p in ("web", "miniapp", "bot") if settings.partner_links_on(p)] == ["web"]
+    assert [p for p in projects if settings.partner_links_on(p)] == [project]
 
 
 def test_backend_variables_are_settings(services: dict[str, dict[str, Any]]) -> None:
@@ -773,6 +790,8 @@ def test_password_instruction_names_the_allowed_characters() -> None:
 
 
 def test_password_instruction_never_asks_for_url_encoding() -> None:
+    # Encoding the value would give PostgreSQL the encoded text and the application the
+    # decoded one: the login would fail.
     comments = " ".join(
         ln.lstrip("#").strip()
         for ln in PROD_COMPOSE.read_text(encoding="utf-8").splitlines()
@@ -830,8 +849,8 @@ def test_staged_start_commands_are_documented() -> None:
     commands = _documented_commands()
     assert ["build"] in commands
     assert ["up", "-d", "db", "migrate", "api"] in commands
-    assert ["up", "-d", "cloudflared"] in commands
-    assert ["up", "-d", "bot"] in commands
+    assert ["up", "-d", "cloudflared"] in commands  # Cloudflare Tunnel
+    assert ["up", "-d", "bot"] in commands  # the production bot
     assert ["ps"] in commands
     for name in sorted(SERVICES):
         assert ["logs", "--tail=100", name] in commands, name
@@ -850,6 +869,8 @@ def test_no_documented_command_starts_every_service_at_once(
         # ...and never all five, nor a profile switch that could select them.
         assert set(named) != SERVICES, command
         assert not [arg for arg in command if arg.startswith("--profile")], command
+    # The bot and the tunnel each have their own stage: no start command brings them up
+    # together with the database and API services or with each other.
     for command in ups:
         named = set(command[2:])
         if named & {"bot", "cloudflared"}:

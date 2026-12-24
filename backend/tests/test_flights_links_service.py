@@ -41,8 +41,10 @@ from app.modules.flights.links_client import (
     LinksRateLimited,
     LinksServerError,
     LinksTimeout,
+    LinksUnexpectedStatus,
     PartnerLinksClient,
 )
+from app.modules.flights.links_cooldown import AUTH_COOLDOWN, OUTAGE_COOLDOWN, LinksCooldown
 from app.modules.flights.links_service import PartnerLinksService
 from app.modules.flights.partner_links import (
     LINK_CACHE_MAX,
@@ -514,6 +516,8 @@ def test_a_provider_error_reaches_every_waiter_and_is_not_cached(
 ) -> None:
     provider = Provider()
     service = make(provider)
+    now = [0.0]
+    service._cooldown = LinksCooldown(lambda: now[0])
 
     async def main() -> list[Any]:
         provider.gate = asyncio.Event()
@@ -523,6 +527,7 @@ def test_a_provider_error_reaches_every_waiter_and_is_not_cached(
         provider.gate.set()
         results = await asyncio.gather(*callers, return_exceptions=True)
         provider.raise_error, provider.gate = None, None
+        now[0] = OUTAGE_COOLDOWN
         results.append(await links(service, [src(1)]))  # nothing was stored; sent again
         return results
 
@@ -531,6 +536,43 @@ def test_a_provider_error_reaches_every_waiter_and_is_not_cached(
     assert results[5] == created(src(1))
     assert len(provider.posts) == 2  # one failed POST (not retried) + the later one
     assert service._cache.in_flight == 0
+
+
+@pytest.mark.parametrize(
+    ("status", "seconds"),
+    [(401, AUTH_COOLDOWN), (403, AUTH_COOLDOWN), (500, OUTAGE_COOLDOWN), (503, OUTAGE_COOLDOWN)],
+)
+def test_nothing_is_sent_while_a_failure_would_only_repeat(status: int, seconds: float) -> None:
+    provider, budget = Provider(), FakeLinksBudget()
+    service = make(provider, budget)
+    now = [0.0]
+    service._cooldown = LinksCooldown(lambda: now[0])
+
+    async def main() -> None:
+        assert await links(service, [src(1)]) == created(src(1))
+        provider.status = status
+        with pytest.raises(ProviderError):
+            await links(service, [src(2)])
+        provider.status = 200
+        posts, slots = len(provider.posts), len(budget.calls)
+        now[0] = seconds - 1
+        with pytest.raises(ProviderUnavailable) as caught:
+            await links(service, [src(3)])
+        assert caught.value.reason == "links_cooldown"
+        assert await links(service, [src(1)]) == created(src(1))  # cached: still answered
+        assert (len(provider.posts), len(budget.calls)) == (posts, slots)
+        now[0] = seconds
+        assert await links(service, [src(3)]) == created(src(3))
+
+    run(main())
+
+
+@pytest.mark.parametrize("status", [400, 404, 429])
+def test_other_failures_start_no_quiet_time(status: int) -> None:
+    """A 429 has its own pause in PostgreSQL; a refused request says nothing of the next."""
+    cooldown = LinksCooldown(lambda: 0.0)
+    cooldown.after(LinksRateLimited() if status == 429 else LinksUnexpectedStatus(status))
+    cooldown.check()
 
 
 def test_an_http_error_is_not_retried_and_releases_the_keys() -> None:

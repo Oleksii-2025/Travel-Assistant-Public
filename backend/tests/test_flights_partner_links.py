@@ -54,7 +54,7 @@ PARTNER = (
 
 def test_only_the_website_has_an_approved_partner_host() -> None:
     assert frozenset() == PARTNER_URL_HOSTS == SOURCE_HOSTS  # the Telegram projects
-    assert frozenset({"tp.media"}) == WEBSITE_PARTNER_URL_HOSTS
+    assert frozenset({"tp.media"}) == WEBSITE_PARTNER_URL_HOSTS  # project decision
     assert frozenset({"www.sbb.ch", "www.aviasales.com", "tp.media"}) == ALLOWED_HOSTS
     assert is_allowed_target("https://www.sbb.ch/en")
     # /out knows the host of the website's plain search link;
@@ -487,16 +487,19 @@ WIRED_IMPORTS = {
 
 
 def test_partner_links_are_wired_only_for_the_mini_app() -> None:
-    """Only ``links_client.py`` names the Links API endpoint, and no app module outside the
-    partner-link modules imports any of them except ``app/main.py`` and ``links_router.py``,
-    exactly the names of ``WIRED_IMPORTS`` (no bot). The other exception is
-    ``app/db/models.py``, which registers the budget's ORM models for Alembic (as for the
-    other budgets; the pause table) and imports nothing else from these modules."""
+    """The Mini App endpoint is wired, the bot is not. Only
+    ``links_client.py`` names the Links API endpoint, and no app module outside the
+    partner-link modules imports any of them except ``app/main.py`` and
+    ``links_router.py``, exactly the names of ``WIRED_IMPORTS`` (no bot). The other
+    exception is ``app/db/models.py``, which registers the budget's ORM models for Alembic
+    (as for the other budgets; the pause table) and imports nothing else
+    from these modules."""
     own = {
         "partner_links.py",
         "search_url.py",
         "links_client.py",
         "links_budget.py",
+        "links_cooldown.py",
         "links_service.py",
     }
     modules = tuple(name.removesuffix(".py") for name in sorted(own))

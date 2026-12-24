@@ -75,13 +75,21 @@
 # answer 503. AVIASALES_SEARCH_LINKS_ENABLED (api only): exactly true or false, off when
 # unset. The plain link to the Aviasales search page (no partner attribution), given to
 # website guests and to Telegram users of the Mini App; needs FLIGHTS_ENABLED, MINIAPP_URL
-# and OUTBOUND_SIGNING_KEY. No build switch: "up -d api". No build switch: "up -d api".
-# TRAVELPAYOUTS_API_TOKEN, TRAVELPAYOUTS_MARKET (api only): needed by flights. OJP_API_KEY,
-# OJP_REQUESTOR_REF (api only): needed by trains. The two keys are secrets: they reach only
-# the api container at run time, never the image build.
+# and OUTBOUND_SIGNING_KEY. No build switch: "up -d api". PARTNER_LINKS_WEB_ENABLED,
+# PARTNER_LINKS_MINIAPP_ENABLED (api only): exactly true or false, off when unset. Partner
+# links for website guests / for Telegram users of the Mini App: every new search then sends
+# a request to the Travelpayouts Links API. If that fails, the user gets the plain link.
+# TRAVELPAYOUTS_WEB_TRS and TRAVELPAYOUTS_WEB_MARKER / TRAVELPAYOUTS_MINIAPP_TRS and
+# TRAVELPAYOUTS_MINIAPP_MARKER. No build switch. TRAVELPAYOUTS_API_TOKEN,
+# TRAVELPAYOUTS_MARKET (api only): needed by flights. OJP_API_KEY, OJP_REQUESTOR_REF (api
+# only): needed by trains. The two keys are secrets: they reach only the api container at
+# run time, never the image build.
 #
-# Fixed here on purpose: * FLIGHT_AMOUNTS_POLICY "hidden": no flight amount leaves the
-# backend. * FLIGHT_OBSERVATIONS_ENABLED "false": Travelpayouts GraphQL is off.
+# Fixed here on purpose:
+#   * FLIGHT_AMOUNTS_POLICY "hidden": no flight amount leaves the backend.
+#   * FLIGHT_OBSERVATIONS_ENABLED "false": Travelpayouts GraphQL is off.
+# Deliberately absent: the Partner Links variables of the bot (its project is not used by
+# the application, and no host of its partner links is approved in the code).
 #
 # Trusted proxy: the network "edge" has a fixed subnet 192.168.250.0/27 (gateway
 # 192.168.250.1; addresses given out automatically only from 192.168.250.16/28), and
@@ -196,6 +204,9 @@ services:
       PARTNER_LINKS_WEB_ENABLED: ${PARTNER_LINKS_WEB_ENABLED:-false}
       TRAVELPAYOUTS_WEB_TRS: ${TRAVELPAYOUTS_WEB_TRS:-}
       TRAVELPAYOUTS_WEB_MARKER: ${TRAVELPAYOUTS_WEB_MARKER:-}
+      PARTNER_LINKS_MINIAPP_ENABLED: ${PARTNER_LINKS_MINIAPP_ENABLED:-false}
+      TRAVELPAYOUTS_MINIAPP_TRS: ${TRAVELPAYOUTS_MINIAPP_TRS:-}
+      TRAVELPAYOUTS_MINIAPP_MARKER: ${TRAVELPAYOUTS_MINIAPP_MARKER:-}
       TRAVELPAYOUTS_API_TOKEN: ${TRAVELPAYOUTS_API_TOKEN:-}
       TRAVELPAYOUTS_MARKET: ${TRAVELPAYOUTS_MARKET:-}
       FLIGHT_AMOUNTS_POLICY: "hidden"

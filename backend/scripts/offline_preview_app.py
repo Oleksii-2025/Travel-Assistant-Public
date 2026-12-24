@@ -90,7 +90,7 @@ class TrainAnswers(Ojp):
 
 def partner_settings() -> dict[str, Any]:
     """Both projects on; the test hosts approved for this process only."""
-    links_service.SOURCE_HOSTS = SOURCES  # type: ignore[misc]
+    links_service.MINIAPP_SOURCE_HOSTS = SOURCES  # type: ignore[misc]
     check = partial(targets.is_allowed_target, allowed_hosts=targets.ALLOWED_HOSTS | PARTNERS)
     links_router.is_allowed_target = check  # type: ignore[assignment]
     signing.is_allowed_target = check  # type: ignore[assignment]

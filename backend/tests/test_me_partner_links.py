@@ -86,7 +86,7 @@ def settings_with(**changes: Any) -> Settings:
 
 def _approve(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test values only: one approved source host and the test partner host for /out."""
-    monkeypatch.setattr(links_service, "SOURCE_HOSTS", SOURCES)
+    monkeypatch.setattr(links_service, "MINIAPP_SOURCE_HOSTS", SOURCES)
     check = partial(targets.is_allowed_target, allowed_hosts=targets.ALLOWED_HOSTS | PARTNERS)
     monkeypatch.setattr(links_router, "is_allowed_target", check)
     monkeypatch.setattr(signing, "is_allowed_target", check)
@@ -213,10 +213,11 @@ def test_only_the_bot_project_is_false(
         assert link_refused(client, db)
 
 
-def test_the_real_empty_host_lists_are_false(
+def test_a_partner_host_outside_the_real_lists_is_false(
     users: UsersService, db: FakeDatabase, links: PartnerLinks, provider: Provider
 ) -> None:
-    assert links_service.SOURCE_HOSTS == frozenset()
+    """No monkeypatch: the test partner host is on none of the code's own lists."""
+    assert links_service.MINIAPP_SOURCE_HOSTS == SOURCES
     with TestClient(build(settings_with(), users, partner_links=links)) as client:
         assert available(client, db) is False
         assert link_refused(client, db)
@@ -231,11 +232,11 @@ def test_an_unapproved_host_list_is_false(
     provider: Provider,
     problem: str,
 ) -> None:
-    monkeypatch.setattr(links_service, "SOURCE_HOSTS", SOURCES)
+    monkeypatch.setattr(links_service, "MINIAPP_SOURCE_HOSTS", SOURCES)
     check = partial(targets.is_allowed_target, allowed_hosts=targets.ALLOWED_HOSTS | PARTNERS)
     links = registry(provider, FakeLinksBudget(), sources=(MINIAPP,))
     if problem == "two_source_hosts":
-        monkeypatch.setattr(links_service, "SOURCE_HOSTS", SOURCES | {"www.aviasales.ch"})
+        monkeypatch.setattr(links_service, "MINIAPP_SOURCE_HOSTS", SOURCES | {"www.aviasales.ch"})
         monkeypatch.setattr(links_router, "is_allowed_target", check)
     elif problem == "no_partner":
         monkeypatch.setattr(links_router, "is_allowed_target", check)
@@ -267,7 +268,7 @@ def test_the_readiness_is_read_on_each_request(
     monkeypatch: pytest.MonkeyPatch, ready_client: TestClient, db: FakeDatabase
 ) -> None:
     assert available(ready_client, db) is True
-    monkeypatch.setattr(links_service, "SOURCE_HOSTS", frozenset())
+    monkeypatch.setattr(links_service, "MINIAPP_SOURCE_HOSTS", frozenset())
     assert available(ready_client, db) is False
     assert link_refused(ready_client, db)
 

@@ -1,28 +1,37 @@
-"""Partner link of one flight search for the Mini App: ``POST
-/api/v1/flights/partner-link``. The one way the application hands out an Aviasales partner
-link. It is asked for only by an explicit action of the user (the search button of the Mini
-App), never on render. **Private.** ``/api/v1/*`` needs a Mini App session
-(``SessionAuthMiddleware``); a request without one is refused before this router runs.
-``Cache-Control: no-store`` on every answer (``install_no_store`` on ``/api/v1/flights`` and
-here). **Mini App only.** The traffic source is fixed by the server:
-``TrafficSource.TELEGRAM_MINIAPP``. The body has no source, ``sub_id``, ``trs``, marker,
-host or URL field, and unknown fields are refused (422), so a client cannot name another
-project, label or address. The bot project is never used, not even as a fallback. **Off
-unless everything is approved.** 503 ``service_unavailable`` (``retryable: false``, nothing
-built, nothing sent) while any of these is missing: **Readiness in one place.**
-``partner_links_ready`` makes every check above; the endpoint answers 503 when it returns
-``None``, and ``GET /api/v1/me`` reports the same result as ``partner_links_available`` (a
-bool only), so the Mini App never offers a round trip the endpoint would refuse. **Input.**
-The validated search of the form: IATA codes (three upper-case latin letters, different),
-departure and optional return dates (``YYYY-MM-DD``), cabin ``economy`` | ``business``,
-adults 1–9, children and infants 0–9. Everything else about the URL (host, path, ``DDMM``,
-passenger digits, date window of 364 days) is decided by ``search_url`` through
-``PartnerLinks.search_link``; errors: 422 with field names only. **Answer.** ``{"url":
-<signed /out link>}`` only for a full partner link that passed the partner host check of the
-Mini App project and the ``/out`` allowlist; otherwise ``{"url": null}`` — no button. Any
-refusal or provider failure (budget, pause after a 429, timeout, unusable answer, link not
-created) is ``null`` as well: no error code, no reason, never the raw partner URL alone, a
-token, ``trs`` or marker. Nothing is retried.
+"""Partner link of one flight search for the Mini App:
+``POST /api/v1/flights/partner-link``.
+
+The one way the application hands out an Aviasales partner link. It is asked for only by
+an explicit action of the user (the search button of the Mini App), never on render.
+
+* **Private.** ``/api/v1/*`` needs a Mini App session (``SessionAuthMiddleware``); a
+  request without one is refused before this router runs. ``Cache-Control: no-store`` on
+  every answer (``install_no_store`` on ``/api/v1/flights`` and here).
+* **Mini App only.** The traffic source is fixed by the server:
+  ``TrafficSource.TELEGRAM_MINIAPP``. The body has no source, ``sub_id``, ``trs``, marker,
+  host or URL field, and unknown fields are refused (422), so a client cannot name another
+  project, label or address. The bot project is never used, not even as a fallback.
+* **Off unless everything is approved.** 503 ``service_unavailable`` (``retryable:
+  false``, nothing built, nothing sent) while any of these is missing: ``FLIGHTS_ENABLED``,
+  ``PARTNER_LINKS_MINIAPP_ENABLED`` with its service, signed ``/out`` links
+  (``OUTBOUND_SIGNING_KEY`` and ``MINIAPP_URL``), exactly one approved source host
+  (``MINIAPP_SOURCE_HOSTS``), at least one approved partner host
+  (``MINIAPP_PARTNER_URL_HOSTS``), each of them a target ``/out`` accepts
+  (``ALLOWED_HOSTS``). All three lists are project decisions; none is widened here.
+* **Readiness in one place.** ``partner_links_ready`` makes every check above;
+  the endpoint answers 503 when it returns ``None``, and ``GET /api/v1/me`` reports the same
+  result as ``partner_links_available`` (a bool only), so the Mini App never offers a round
+  trip the endpoint would refuse.
+* **Input.** The validated search of the form: IATA codes (three upper-case latin
+  letters, different), departure and optional return dates (``YYYY-MM-DD``), cabin
+  ``economy`` | ``business``, adults 1–9, children and infants 0–9. Everything else about
+  the URL (host, path, ``DDMM``, passenger digits, date window of 364 days) is decided by
+  ``search_url`` through ``PartnerLinks.search_link``; errors: 422 with field names only.
+* **Answer.** ``{"url": <signed /out link>}`` only for a full partner link that passed the
+  partner host check of the Mini App project and the ``/out`` allowlist; otherwise
+  ``{"url": null}`` — no button. Any refusal or provider failure (budget, pause after a 429,
+  timeout, unusable answer, link not created) is ``null`` as well: no error code, no
+  reason, never the raw partner URL alone, a token, ``trs`` or marker. Nothing is retried.
 """
 
 from __future__ import annotations
@@ -127,6 +136,8 @@ async def signed_partner_link(
     body: PartnerLinkRequest,
     now: float,
 ) -> str | None:
+    """The signed ``/out`` link to ``source``'s verified partner link of one search, or
+    ``None`` (``search_link_router`` then gives the plain search page, stated as such)."""
     today = datetime.fromtimestamp(now, ZURICH).date()
     partner = await links.search_link(source, search_request(body), today=today)
     return _signed(partner, links, outbound, now, source)

@@ -1,41 +1,62 @@
-"""HTTP client of the Travelpayouts Partner Links API. The client takes no request budget
-itself: in the application it is created only by ``PartnerLinksClient.from_settings``, which
-only ``PartnerLinksService.from_settings`` calls, and only the service calls
-``create_links`` — after taking a slot of ``PostgresLinksBudget``
-(``tests/test_flights_links_architecture.py``). No settings are read on import. ``POST
-https://api.travelpayouts.com/links/v1/create``, headers ``X-Access-Token: <token>`` and
-``Content-Type: application/json``; body ``{"trs": <int>, "marker": <int>, "shorten": false,
-"links": [{"url": <source URL>, "sub_id": <label>}, ...]}``, 1..10 links; success
-``{"result": {"trs", "marker", "shorten", "links": [{"url", "code", "partner_url"}, ...]},
-"code": "success", "status": 200}``. **Rules enforced here:** ``shorten`` is always
-``false`` (full links); no argument can change it. ``trs``, ``marker`` and the token come
-from server settings only — ``trs`` and marker of ONE project (``from_settings(settings,
-source=...)`` reads only that source's TRAVELPAYOUTS_<P>_TRS / TRAVELPAYOUTS_<P>_MARKER,
-never the other project's and never TRAVELPAYOUTS_MARKER); ``sub_id`` from server code only,
-checked by ``partner_links.is_valid_sub_id``. The marker must be written as a plain positive
-decimal number (no sign, spaces or leading zero, at most a PostgreSQL ``bigint``) and is
-sent as a JSON number, as in the contract — never silently changed ("0123" is refused rather
-than sent as 123). The batch is checked by ``partner_links.check_link_batch`` before
-anything is sent: 1..10 distinct URLs, each a canonical https URL on an approved source
-host. The answer is trusted only after a strict check, never because of HTTP 200 or the
-outer ``code``: JSON without repeated keys in any object (ambiguous, refused as
-``invalid_json``), the root object, ``code == "success"``, ``status`` (if present) 200,
-``result`` an object whose echoed ``trs``/``marker``/``shorten`` (if present) equal what was
-sent, ``result.links`` a list with exactly one entry per requested URL, in the same order,
-each entry's ``url`` equal to the requested one. Anything else fails the whole batch
-(``ProviderBadResponse`` subclasses below). Each link is then judged on its own:
-``create_links`` returns one outcome per URL (``CreatedLink`` or ``FailedLink``), so a
-partial success is never reported as a full one; ``create_link`` raises for a failed link.
-HTTP 429 → ``LinksRateLimited`` carrying ``retry_after_hint``: the ``Retry-After`` header
-read by ``parse_retry_after`` (delay seconds, or a timezone-aware HTTP-date; ``None`` if
-missing, empty, too long, non-ASCII or invalid — never an error). The client does not touch
-the database or any clock: ``PartnerLinksService`` turns the hint into the pause shared
-through PostgreSQL (``PostgresLinksBudget.pause``, database time). The parser is this
-module's own, not the Data API client's, so the two budgets stay unconnected. One attempt,
-never retried (a POST that timed out may have been processed); redirects not followed (a 3xx
-is an error, so the token goes to ``CREATE_URL`` only); bounded timeouts and answer size.
-Logs carry the error class and a fixed reason code only — never the body, the URLs, the
-headers or exception texts.
+"""HTTP client of the Travelpayouts Partner Links API.
+
+The client takes no request budget itself: in the application it is created only by
+``PartnerLinksClient.from_settings``, which only ``PartnerLinksService.from_settings``
+calls, and only the service calls ``create_links`` — after taking a slot of
+``PostgresLinksBudget`` (``tests/test_flights_links_architecture.py``). No settings are read
+on import.
+
+**Contract:**
+
+* ``POST https://api.travelpayouts.com/links/v1/create``, headers
+  ``X-Access-Token: <token>`` and ``Content-Type: application/json``;
+* body ``{"trs": <int>, "marker": <int>, "shorten": false,
+  "links": [{"url": <source URL>, "sub_id": <label>}, ...]}``, 1..10 links;
+* success ``{"result": {"trs", "marker", "shorten", "links": [{"url", "code",
+  "partner_url"}, ...]}, "code": "success", "status": 200}``.
+
+**Rules enforced here:**
+
+* ``shorten`` is always ``false`` (full links); no argument can change it.
+* ``trs``, ``marker`` and the token come from server settings only — ``trs`` and marker
+  of ONE project (``from_settings(settings, source=...)`` reads only that
+  source's TRAVELPAYOUTS_<P>_TRS / TRAVELPAYOUTS_<P>_MARKER, never the other project's
+  and never TRAVELPAYOUTS_MARKER); ``sub_id`` from server code only, checked by
+  ``partner_links.is_valid_sub_id``. The marker must be written as
+  a plain positive decimal number (no sign, spaces or leading zero, at most a PostgreSQL
+  ``bigint``) and is sent as a JSON number, as in the contract — never silently changed
+  ("0123" is refused rather than sent as 123).
+* The batch is checked by ``partner_links.check_link_batch`` before anything is sent: 1..10
+  distinct URLs, each a canonical https URL on an approved source host. The source host list
+  of the bot's project is empty, so nothing is sent for it.
+* The answer is trusted only after a strict check, never because of HTTP 200 or the outer
+  ``code``: JSON without repeated keys in any object (ambiguous, refused as
+  ``invalid_json``), the root object, ``code == "success"``, ``status`` (if present) 200,
+  ``result`` an object whose echoed ``trs``/``marker``/``shorten`` (if present) equal what
+  was sent, ``result.links`` a list with exactly one entry per requested URL, in the same
+  order, each entry's ``url`` equal to the requested one. Anything else fails the whole
+  batch (``ProviderBadResponse`` subclasses below).
+* Each link is then judged on its own: ``code == "success"`` and a non-empty ``partner_url``
+  accepted by ``partner_links.acceptable_partner_url`` (exact approved host, https, no port
+  or user info, never a ``tp.st`` short link) that is not the source URL itself (an
+  unconverted link has no attribution). ``create_links`` returns one outcome per URL
+  (``CreatedLink`` or ``FailedLink``), so a partial success is never reported as a full one;
+  ``create_link`` raises for a failed link.
+* HTTP 429 → ``LinksRateLimited`` carrying ``retry_after_hint``: the
+  ``Retry-After`` header read by ``parse_retry_after`` (delay seconds, or a timezone-aware
+  HTTP-date; ``None`` if missing, empty, too long, non-ASCII or invalid — never an error).
+  The client does not touch the database or any clock: ``PartnerLinksService`` turns the
+  hint into the pause shared through PostgreSQL (``PostgresLinksBudget.pause``, database
+  time). The parser is this module's own, not the Data API client's, so the two budgets
+  stay unconnected.
+* One attempt, never retried (a POST that timed out may have been processed); redirects
+  not followed (a 3xx is an error, so the token goes to ``CREATE_URL`` only); bounded
+  timeouts and answer size.
+* The token is only in the header: never logged, returned, put in an exception or
+  ``repr``; errors are raised with no chained exception at all (no ``__cause__`` or
+  ``__context__``: the httpx error would hold the request and its headers).
+  Logs carry the error class and a fixed reason code only — never the body, the URLs,
+  the headers or exception texts.
 """
 
 from __future__ import annotations
@@ -43,7 +64,7 @@ from __future__ import annotations
 import email.utils
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Final, NoReturn, Self
@@ -68,6 +89,8 @@ from app.core.errors import (
 )
 from app.modules.flights.partner_links import (
     CONFIG_PROJECT,
+    MINIAPP_PARTNER_URL_HOSTS,
+    MINIAPP_SOURCE_HOSTS,
     PARTNER_URL_HOSTS,
     WEBSITE_PARTNER_URL_HOSTS,
     WEBSITE_SOURCE_HOSTS,
@@ -87,7 +110,19 @@ logger = logging.getLogger(__name__)
 PROVIDER: Final = "travelpayouts_links"
 CREATE_URL: Final = "https://api.travelpayouts.com/links/v1/create"
 SUCCESS: Final = "success"
-TIMEOUT: Final = httpx.Timeout(15.0, connect=5.0)
+# Shorter than the other provider clients': the user waits for a button, and the plain
+# Aviasales link follows a failure.
+TIMEOUT: Final = httpx.Timeout(8.0, connect=4.0)
+_SOURCE_HOSTS_OF: Final[Mapping[TrafficSource, frozenset[str]]] = {
+    TrafficSource.TELEGRAM_BOT: SOURCE_HOSTS,
+    TrafficSource.TELEGRAM_MINIAPP: MINIAPP_SOURCE_HOSTS,
+    TrafficSource.WEBSITE: WEBSITE_SOURCE_HOSTS,
+}
+_PARTNER_HOSTS_OF: Final[Mapping[TrafficSource, frozenset[str]]] = {
+    TrafficSource.TELEGRAM_BOT: PARTNER_URL_HOSTS,
+    TrafficSource.TELEGRAM_MINIAPP: MINIAPP_PARTNER_URL_HOSTS,
+    TrafficSource.WEBSITE: WEBSITE_PARTNER_URL_HOSTS,
+}
 # Ten links with their URLs are a few kilobytes; 256 KiB is ample.
 MAX_RESPONSE_BYTES: Final = 256 * 1024
 USER_AGENT: Final = f"TravelAssistant/{__version__}"
@@ -271,13 +306,12 @@ class PartnerLinksClient:
             raise ConfigurationError(f"TRAVELPAYOUTS_{upper}_TRS is missing or invalid")
         if settings.partner_links_marker_number(project) is None:
             raise ConfigurationError(f"TRAVELPAYOUTS_{upper}_MARKER is missing or invalid")
-        website = source is TrafficSource.WEBSITE
         return cls(
             token,
             trs=trs,
             marker=marker,
-            source_hosts=WEBSITE_SOURCE_HOSTS if website else SOURCE_HOSTS,
-            partner_hosts=WEBSITE_PARTNER_URL_HOSTS if website else PARTNER_URL_HOSTS,
+            source_hosts=_SOURCE_HOSTS_OF[source],
+            partner_hosts=_PARTNER_HOSTS_OF[source],
             transport=transport,
         )
 
@@ -475,5 +509,5 @@ def _decode(raw: bytes) -> object:
     try:
         return json.loads(raw, parse_constant=_reject_constant, object_pairs_hook=_unique_keys)
     except (ValueError, RecursionError):
-        pass
+        pass  # raised below, outside the handler: no context holding the body
     raise LinksInvalidJson(PROVIDER, "invalid_json") from None

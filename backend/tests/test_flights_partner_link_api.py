@@ -1,9 +1,12 @@
-"""``POST /api/v1/flights/partner-link`` — the Mini App's Aviasales link. The whole stack
-runs: session middleware and per-user limit, ``links_router``, the ``PartnerLinks`` registry
-with the Mini App's ``PartnerLinksService`` (cache, single-flight, ``FakeLinksBudget``) and
-its ``PartnerLinksClient`` on ``httpx.MockTransport``, and the signed ``/out`` link. Users
-come from the in-memory database of ``tests/test_users.py``. No network (the root conftest
-also blocks real requests), no PostgreSQL. Tests that need a link pretend, with
+"""``POST /api/v1/flights/partner-link`` — the Mini App's Aviasales link.
+
+The whole stack runs: session middleware and per-user limit, ``links_router``, the
+``PartnerLinks`` registry with the Mini App's ``PartnerLinksService`` (cache, single-flight,
+``FakeLinksBudget``) and its ``PartnerLinksClient`` on ``httpx.MockTransport``, and the
+signed ``/out`` link. Users come from the in-memory database of ``tests/test_users.py``.
+No network (the root conftest also blocks real requests), no PostgreSQL.
+
+The approved host lists are empty in the code. Tests that need a link pretend, with
 ``monkeypatch`` and test values only, that one source host (``www.aviasales.com``), one
 partner host (``partner.example``) and that partner host as a ``/out`` target are approved;
 every other test runs on the real, empty lists.
@@ -96,7 +99,7 @@ def _out_hosts() -> frozenset[str]:
 def approved(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test values only: one approved source host, the test partner host accepted by the
     Mini App project's cache (``registry``) and by ``/out``."""
-    monkeypatch.setattr(links_service, "SOURCE_HOSTS", SOURCES)
+    monkeypatch.setattr(links_service, "MINIAPP_SOURCE_HOSTS", SOURCES)
     check = partial(targets.is_allowed_target, allowed_hosts=_out_hosts())
     monkeypatch.setattr(links_router, "is_allowed_target", check)
     monkeypatch.setattr(signing, "is_allowed_target", check)
@@ -407,10 +410,11 @@ def test_the_bot_project_is_never_a_fallback(
     assert provider.bodies == []
 
 
-def test_the_real_empty_host_lists_answer_503_and_send_nothing(
+def test_a_partner_host_outside_the_real_lists_answers_503_and_send_nothing(
     client: TestClient, db: FakeDatabase, provider: Provider, budget: FakeLinksBudget
 ) -> None:
-    assert links_service.SOURCE_HOSTS == frozenset()
+    """No monkeypatch: the test partner host is on none of the code's own lists."""
+    assert links_service.MINIAPP_SOURCE_HOSTS == SOURCES
     assert_off(post(client, db))
     assert provider.bodies == [] and budget.calls == []
 
@@ -423,11 +427,11 @@ def test_an_unapproved_host_list_answers_503_and_sends_nothing(
     provider: Provider,
     problem: str,
 ) -> None:
-    monkeypatch.setattr(links_service, "SOURCE_HOSTS", SOURCES)
+    monkeypatch.setattr(links_service, "MINIAPP_SOURCE_HOSTS", SOURCES)
     check = partial(targets.is_allowed_target, allowed_hosts=_out_hosts())
     links = registry(provider, FakeLinksBudget(), sources=(MINIAPP,))
     if problem == "two_source_hosts":
-        monkeypatch.setattr(links_service, "SOURCE_HOSTS", SOURCES | {"www.aviasales.ch"})
+        monkeypatch.setattr(links_service, "MINIAPP_SOURCE_HOSTS", SOURCES | {"www.aviasales.ch"})
         monkeypatch.setattr(links_router, "is_allowed_target", check)
     elif problem == "no_partner":
         monkeypatch.setattr(links_router, "is_allowed_target", check)
@@ -517,8 +521,11 @@ def test_a_provider_failure_gives_no_link_and_one_post_only(
         response = post(client, db)
         assert (response.status_code, response.json()) == (200, {"url": None})
         assert response.headers["cache-control"] == "no-store"
+        # A failure is never cached: the next search sends again (one POST each, no retry),
+        # unless it would only fail the same way (``links_cooldown``).
         post(client, db)
-    assert len(provider.bodies) == 2
+    quiet = failure in ("403", "500", "timeout", "connect")
+    assert len(provider.bodies) == (1 if quiet else 2)
     assert "evil.example" not in response.text
 
 

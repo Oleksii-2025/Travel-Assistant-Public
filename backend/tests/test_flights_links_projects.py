@@ -140,6 +140,7 @@ def registry(
 def approved_source_host(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pretends one source host is approved, for ``search_link`` only (test value)."""
     monkeypatch.setattr(links_service, "SOURCE_HOSTS", SOURCES)
+    monkeypatch.setattr(links_service, "MINIAPP_SOURCE_HOSTS", SOURCES)
 
 
 # --- 1. traffic sources, sub_id and configuration names -----------------------------------
@@ -355,11 +356,12 @@ def test_search_link_returns_the_full_link_of_the_sources_project(source: Traffi
 
 
 def test_search_link_without_an_approved_source_host_is_none() -> None:
+    """The bot's project: no source host is approved, so nothing is sent."""
     provider = Provider()
 
     async def main() -> str | None:
         async with registry(provider) as links:
-            return await links.search_link(MINIAPP, ROUTE, today=TODAY)
+            return await links.search_link(BOT, ROUTE, today=TODAY)
 
     assert run(main()) is None
     assert provider.bodies == []
@@ -603,16 +605,17 @@ def test_the_website_project_sends_only_the_approved_search_page(database: Datab
     async def main() -> None:
         async with PartnerLinks.from_settings(_settings(**values), database) as links:
             assert links.is_on(WEBSITE) and links.is_on(MINIAPP) and not links.is_on(BOT)
-            nothing: frozenset[str] = frozenset()
             for source, hosts, partners in (
                 (WEBSITE, SOURCES, frozenset({"tp.media"})),
-                (MINIAPP, nothing, nothing),
+                (MINIAPP, SOURCES, frozenset({"tp.media"})),
             ):
                 service = links._services[source]
                 assert service._client._source_hosts == hosts
                 assert service._cache._source_hosts == hosts
                 assert service._client._partner_hosts == partners
                 assert links.partner_hosts(source) == partners
+            assert links_service.source_hosts(BOT) == frozenset()
+            assert links_service.accepted_partner_hosts(BOT) == frozenset()
             client = links._services[WEBSITE]._client
             assert (client.trs, client.marker) == (4444, 777003)
 

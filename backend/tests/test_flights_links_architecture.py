@@ -63,6 +63,7 @@ SEND_SCOPE = (SERVICE, "_send")
 PARTNER_MODULES = {
     "app.modules.flights.partner_links",
     "app.modules.flights.search_url",
+    "app.modules.flights.links_cooldown",
     CLIENT_MODULE,
     SERVICE_MODULE,
     BUDGET_MODULE,
@@ -324,10 +325,10 @@ ROUTER_MODULE = "app.modules.flights.links_router"
 
 
 def test_the_service_is_wired_only_into_the_mini_app_endpoint() -> None:
-    """``create_app`` builds ``PartnerLinks`` and ``links_router`` uses it. Nothing else outside
-    the partner-link modules reaches the client, the service or the budget, by import or by
-    name; the service class, the client class and the budget class are not named there at
-    all."""
+    """Exactly one route is wired: ``create_app`` builds
+    ``PartnerLinks`` and ``links_router`` uses it. Nothing else outside the partner-link
+    modules reaches the client, the service or the budget, by import or by name; the
+    service class, the client class and the budget class are not named there at all."""
     links_modules = {CLIENT_MODULE, SERVICE_MODULE, BUDGET_MODULE}
 
     def uses_links(node: ast.AST) -> bool:
@@ -712,11 +713,13 @@ def test_the_shared_pause_is_written_only_after_a_429() -> None:
     assert [v for m, t in modules.items() for v in pause_violations(m, t)] == []
     send = _method(modules[SERVICE_MODULE], SERVICE, "_send")
     (handler_try,) = [n for n in ast.walk(send) if isinstance(n, ast.Try)]
+    # The POST is the only statement of the try; only the 429 writes the shared pause.
     assert [ast.unparse(n) for n in handler_try.body] == [
         "outcomes = await self._client.create_links(batch, sub_id=sub_id)"
     ]
-    (handler,) = handler_try.handlers
+    handler, other = handler_try.handlers
     assert ast.unparse(handler.type) == "LinksRateLimited"
+    assert [ast.unparse(n) for n in other.body] == ["self._cooldown.after(failure)", "raise"]
     assert "await self._paused(limited)" in ast.unparse(handler)
     paused = ast.unparse(_method(modules[SERVICE_MODULE], SERVICE, "_paused"))
     assert "await self._budget.pause(self._client.marker, limited.retry_after_hint)" in paused

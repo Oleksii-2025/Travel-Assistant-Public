@@ -638,7 +638,7 @@ def generate_contract() -> dict[str, Any]:
     links_provider = LinksProvider()
     links = registry(links_provider, sources=(MINIAPP,))
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(links_service, "SOURCE_HOSTS", SOURCES)
+        patch.setattr(links_service, "MINIAPP_SOURCE_HOSTS", SOURCES)
         check = partial(targets.is_allowed_target, allowed_hosts=targets.ALLOWED_HOSTS | PARTNERS)
         patch.setattr(links_router, "is_allowed_target", check)
         patch.setattr(signing, "is_allowed_target", check)

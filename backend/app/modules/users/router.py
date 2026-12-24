@@ -107,7 +107,7 @@ def _response(profile: UserProfile, request: Request) -> JSONResponse:
         home_airport=code,
         home_airport_place=place_item(place) if place is not None else None,
         partner_links_available=partner_links_available(request.app.state),
-        search_links_available=search_links_available(request.app.state, guest=False),
+        search_links_available=search_links_available(request.app.state),
         flights_available=flights_available(request.app.state),
         trains_available=trains_available(request.app.state),
     )
@@ -149,7 +149,7 @@ def get_me(request: Request, user: Caller) -> JSONResponse:
             home_airport=None,
             home_airport_place=None,
             partner_links_available=False,
-            search_links_available=search_links_available(request.app.state, guest=True),
+            search_links_available=search_links_available(request.app.state),
             flights_available=flights_available(request.app.state),
             trains_available=trains_available(request.app.state),
         )
