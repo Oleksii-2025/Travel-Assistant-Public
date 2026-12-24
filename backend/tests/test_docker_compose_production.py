@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 import yaml
 
-from app.core.config import Settings
+from app.core.config import ConfigurationError, Settings, load_settings
 from app.core.ratelimit import RateLimits
 from tests.test_docker_build import COMPOSE as LOCAL_COMPOSE
 from tests.test_docker_build import REPO
@@ -679,12 +679,41 @@ def test_variables_go_only_where_needed(services: dict[str, dict[str, Any]]) -> 
     assert providers.pop("api") == {
         "TRAVELPAYOUTS_API_TOKEN",
         "TRAVELPAYOUTS_MARKET",
+        "TRAVELPAYOUTS_WEB_TRS",
+        "TRAVELPAYOUTS_WEB_MARKER",
         "OJP_API_KEY",
         "OJP_REQUESTOR_REF",
     }
     assert not any(providers.values()), providers
     for name, found in variables.items():
-        assert not {v for v in found if v.startswith(("PARTNER_LINKS_", "FLIGHT_"))}, name
+        switches = {v for v in found if v.startswith(("PARTNER_LINKS_", "FLIGHT_"))}
+        assert switches == ({"PARTNER_LINKS_WEB_ENABLED"} if name == "api" else set()), name
+
+
+def test_website_partner_links_are_off_until_the_env_file_turns_them_on(
+    services: dict[str, dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = _environment(services["api"])
+    assert env["PARTNER_LINKS_WEB_ENABLED"] == "${PARTNER_LINKS_WEB_ENABLED:-false}"
+    assert env["TRAVELPAYOUTS_WEB_TRS"] == "${TRAVELPAYOUTS_WEB_TRS:-}"
+    assert env["TRAVELPAYOUTS_WEB_MARKER"] == "${TRAVELPAYOUTS_WEB_MARKER:-}"
+
+    # What the api gets from an .env without them, exactly as Compose passes it.
+    monkeypatch.setenv("PARTNER_LINKS_WEB_ENABLED", "false")
+    monkeypatch.setenv("TRAVELPAYOUTS_WEB_TRS", "")
+    monkeypatch.setenv("TRAVELPAYOUTS_WEB_MARKER", "")
+    settings = load_settings()
+    assert not any(settings.partner_links_on(project) for project in ("web", "miniapp", "bot"))
+
+    monkeypatch.setenv("PARTNER_LINKS_WEB_ENABLED", "true")
+    monkeypatch.setenv("TRAVELPAYOUTS_API_TOKEN", "fake-travelpayouts-token")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://fake-user:fake-password@db:5432/fake")
+    with pytest.raises(ConfigurationError, match="TRAVELPAYOUTS_WEB_TRS"):
+        load_settings()
+    monkeypatch.setenv("TRAVELPAYOUTS_WEB_TRS", "1001")
+    monkeypatch.setenv("TRAVELPAYOUTS_WEB_MARKER", "777003")
+    settings = load_settings()
+    assert [p for p in ("web", "miniapp", "bot") if settings.partner_links_on(p)] == ["web"]
 
 
 def test_backend_variables_are_settings(services: dict[str, dict[str, Any]]) -> None:

@@ -75,10 +75,10 @@
 # answer 503. AVIASALES_SEARCH_LINKS_ENABLED (api only): exactly true or false, off when
 # unset. The plain link to the Aviasales search page (no partner attribution), given to
 # website guests and to Telegram users of the Mini App; needs FLIGHTS_ENABLED, MINIAPP_URL
-# and OUTBOUND_SIGNING_KEY. No build switch: "up -d api". TRAVELPAYOUTS_API_TOKEN,
-# TRAVELPAYOUTS_MARKET (api only): needed by flights. OJP_API_KEY, OJP_REQUESTOR_REF (api
-# only): needed by trains. The two keys are secrets: they reach only the api container at
-# run time, never the image build.
+# and OUTBOUND_SIGNING_KEY. No build switch: "up -d api". No build switch: "up -d api".
+# TRAVELPAYOUTS_API_TOKEN, TRAVELPAYOUTS_MARKET (api only): needed by flights. OJP_API_KEY,
+# OJP_REQUESTOR_REF (api only): needed by trains. The two keys are secrets: they reach only
+# the api container at run time, never the image build.
 #
 # Fixed here on purpose: * FLIGHT_AMOUNTS_POLICY "hidden": no flight amount leaves the
 # backend. * FLIGHT_OBSERVATIONS_ENABLED "false": Travelpayouts GraphQL is off.
@@ -193,6 +193,9 @@ services:
       WEB_GUEST_ENABLED: ${WEB_GUEST_ENABLED:-false}
       OUTBOUND_SIGNING_KEY: ${OUTBOUND_SIGNING_KEY:-}
       AVIASALES_SEARCH_LINKS_ENABLED: ${AVIASALES_SEARCH_LINKS_ENABLED:-false}
+      PARTNER_LINKS_WEB_ENABLED: ${PARTNER_LINKS_WEB_ENABLED:-false}
+      TRAVELPAYOUTS_WEB_TRS: ${TRAVELPAYOUTS_WEB_TRS:-}
+      TRAVELPAYOUTS_WEB_MARKER: ${TRAVELPAYOUTS_WEB_MARKER:-}
       TRAVELPAYOUTS_API_TOKEN: ${TRAVELPAYOUTS_API_TOKEN:-}
       TRAVELPAYOUTS_MARKET: ${TRAVELPAYOUTS_MARKET:-}
       FLIGHT_AMOUNTS_POLICY: "hidden"
