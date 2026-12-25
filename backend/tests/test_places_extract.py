@@ -916,6 +916,7 @@ def test_user_agent_follows_the_wikimedia_format() -> None:
 
 
 def test_user_agent_with_both_contacts() -> None:
+    """The given profile URL and the e-mail constant, nothing else."""
     agent = ex.build_user_agent("https://github.com/example-user")
 
     assert agent == (
@@ -925,7 +926,7 @@ def test_user_agent_with_both_contacts() -> None:
         f"httpx/{httpx.__version__}"
     )
     assert ex.PROJECT_CONTACT_EMAIL == "contact@example.org"
-    assert "Travel-Assistant" not in agent
+    assert "Travel-Assistant" not in agent  # no repository link unless given
     assert agent.count("@") == 1  # the project address only, no other e-mail
     assert agent.isascii()
 
@@ -1462,7 +1463,7 @@ def test_network_commands_require_confirmation_and_contact(command: str, extra: 
         "https://github.com.evil.example/example-user",  # look-alike host
         "https://github.com:8443/example-user",  # port
         "https://user:pass@github.com/example-user",  # credentials
-        "https://user@github.com/example-user",  # user info
+        "https://example-user@github.com/example-user",  # user info
         "https://github.com/example-user?tab=repositories",  # query
         "https://github.com/example-user#readme",  # fragment
         "https://github.com/",  # no username
@@ -3892,7 +3893,7 @@ def test_other_candidates_with_a_partial_upgrade_are_refused_without_requests(
     assert api.requests == [] and snapshot_path.read_bytes() == source
 
 
-# Q21836433 (Verkehrsflughafen) is an airport class -----------
+# --- project decision: Q21836433 (Verkehrsflughafen) is an airport class -----------
 
 VERKEHRSFLUGHAFEN = "Q21836433"  # German commercial airport category (subclass of airport)
 GREENFIELD = "Q55612991"  # how an airport was built, not what it is: not accepted
@@ -4295,7 +4296,7 @@ def test_build_command_checks_against_the_real_project_aliases(
 
 
 def test_normalize_text_is_the_search_normalization_of_places_service() -> None:
-    from app.modules.places.service import normalize
+    from app.modules.places.search_text import normalize
 
     catalog = json.loads(REAL_PLACES.read_text(encoding="utf-8"))
     texts = [

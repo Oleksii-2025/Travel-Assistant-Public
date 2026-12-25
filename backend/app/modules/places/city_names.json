@@ -1,0 +1,10251 @@
+{
+ "airports": {
+  "ABJ": [
+   "Q1515"
+  ],
+  "ACC": [
+   "Q3761"
+  ],
+  "ACE": [
+   "Q647543",
+   "Q962773"
+  ],
+  "ADB": [
+   "Q35997"
+  ],
+  "ADD": [
+   "Q3624"
+  ],
+  "ADL": [
+   "Q5112"
+  ],
+  "AEP": [
+   "Q1486"
+  ],
+  "AGA": [
+   "Q170525"
+  ],
+  "AGP": [
+   "Q8851"
+  ],
+  "AKL": [
+   "Q37100"
+  ],
+  "ALA": [
+   "Q35493"
+  ],
+  "ALC": [
+   "Q11959"
+  ],
+  "ALG": [
+   "Q3561"
+  ],
+  "AMM": [
+   "Q3805"
+  ],
+  "AMS": [
+   "Q727"
+  ],
+  "APW": [
+   "Q36260"
+  ],
+  "ARN": [
+   "Q1754",
+   "Q25286"
+  ],
+  "ASU": [
+   "Q2933",
+   "Q47005",
+   "Q733"
+  ],
+  "ATH": [
+   "Q1524"
+  ],
+  "ATL": [
+   "Q23556"
+  ],
+  "AUH": [
+   "Q1519"
+  ],
+  "AYT": [
+   "Q6487"
+  ],
+  "BAH": [
+   "Q1771398",
+   "Q3882",
+   "Q398"
+  ],
+  "BCN": [
+   "Q1492"
+  ],
+  "BEG": [
+   "Q3711"
+  ],
+  "BER": [
+   "Q1208",
+   "Q64"
+  ],
+  "BEY": [
+   "Q19903474",
+   "Q3820"
+  ],
+  "BGI": [
+   "Q244",
+   "Q36168"
+  ],
+  "BGY": [
+   "Q490",
+   "Q628"
+  ],
+  "BIO": [
+   "Q8692"
+  ],
+  "BJL": [
+   "Q3726"
+  ],
+  "BJV": [
+   "Q120641",
+   "Q172267"
+  ],
+  "BKK": [
+   "Q1861",
+   "Q271529",
+   "Q806484"
+  ],
+  "BLQ": [
+   "Q1891"
+  ],
+  "BLR": [
+   "Q1355"
+  ],
+  "BMA": [
+   "Q1754"
+  ],
+  "BNE": [
+   "Q34932"
+  ],
+  "BOD": [
+   "Q1479"
+  ],
+  "BOG": [
+   "Q2841"
+  ],
+  "BOM": [
+   "Q1156"
+  ],
+  "BOS": [
+   "Q100"
+  ],
+  "BRI": [
+   "Q3519"
+  ],
+  "BRN": [
+   "Q70"
+  ],
+  "BRU": [
+   "Q239",
+   "Q240"
+  ],
+  "BSL": [
+   "Q2833",
+   "Q78",
+   "Q79815"
+  ],
+  "BTS": [
+   "Q1780"
+  ],
+  "BUD": [
+   "Q1781"
+  ],
+  "BVA": [
+   "Q174257"
+  ],
+  "BVC": [
+   "Q110440",
+   "Q2721025",
+   "Q501656"
+  ],
+  "BWI": [
+   "Q2367175",
+   "Q4852987",
+   "Q5092"
+  ],
+  "CAG": [
+   "Q1897"
+  ],
+  "CAI": [
+   "Q85"
+  ],
+  "CAN": [
+   "Q16572"
+  ],
+  "CCS": [
+   "Q1533"
+  ],
+  "CDG": [
+   "Q90"
+  ],
+  "CEB": [
+   "Q1075343",
+   "Q40626",
+   "Q574903"
+  ],
+  "CFU": [
+   "Q121378",
+   "Q205832"
+  ],
+  "CGH": [
+   "Q174"
+  ],
+  "CGK": [
+   "Q1015978",
+   "Q3630"
+  ],
+  "CGN": [
+   "Q365",
+   "Q586"
+  ],
+  "CHC": [
+   "Q79990"
+  ],
+  "CHQ": [
+   "Q182299"
+  ],
+  "CIA": [
+   "Q220"
+  ],
+  "CLJ": [
+   "Q100188"
+  ],
+  "CLT": [
+   "Q11705539",
+   "Q16565"
+  ],
+  "CMB": [
+   "Q35381"
+  ],
+  "CMN": [
+   "Q7903"
+  ],
+  "CNS": [
+   "Q189133"
+  ],
+  "CNX": [
+   "Q233588",
+   "Q52028"
+  ],
+  "COK": [
+   "Q1800"
+  ],
+  "COR": [
+   "Q44210"
+  ],
+  "CPH": [
+   "Q1748",
+   "Q833754"
+  ],
+  "CPT": [
+   "Q5465"
+  ],
+  "CTA": [
+   "Q1903"
+  ],
+  "CTG": [
+   "Q657461"
+  ],
+  "CUN": [
+   "Q8969"
+  ],
+  "CUZ": [
+   "Q5582862"
+  ],
+  "DAC": [
+   "Q1354"
+  ],
+  "DAD": [
+   "Q25282"
+  ],
+  "DAR": [
+   "Q1960"
+  ],
+  "DBV": [
+   "Q1722",
+   "Q221350"
+  ],
+  "DCA": [
+   "Q2367175",
+   "Q5092",
+   "Q61"
+  ],
+  "DEL": [
+   "Q1353",
+   "Q987"
+  ],
+  "DEN": [
+   "Q16554"
+  ],
+  "DFW": [
+   "Q179295",
+   "Q974040"
+  ],
+  "DJE": [
+   "Q188938",
+   "Q3306139",
+   "Q995360"
+  ],
+  "DLM": [
+   "Q216912",
+   "Q847295"
+  ],
+  "DME": [
+   "Q649"
+  ],
+  "DMK": [
+   "Q1861",
+   "Q806484"
+  ],
+  "DOH": [
+   "Q3861",
+   "Q846"
+  ],
+  "DPS": [
+   "Q11506",
+   "Q3125978"
+  ],
+  "DSS": [
+   "Q3718"
+  ],
+  "DTW": [
+   "Q12439",
+   "Q182625",
+   "Q3502890",
+   "Q485172",
+   "Q49239"
+  ],
+  "DUB": [
+   "Q1761"
+  ],
+  "DUS": [
+   "Q1718"
+  ],
+  "DXB": [
+   "Q612"
+  ],
+  "EBB": [
+   "Q211970",
+   "Q3894"
+  ],
+  "EBL": [
+   "Q132754"
+  ],
+  "EDI": [
+   "Q23436"
+  ],
+  "ESB": [
+   "Q3640"
+  ],
+  "EVN": [
+   "Q1953"
+  ],
+  "EWR": [
+   "Q25395",
+   "Q60",
+   "Q683705"
+  ],
+  "EZE": [
+   "Q1486"
+  ],
+  "FAO": [
+   "Q159457"
+  ],
+  "FCO": [
+   "Q220"
+  ],
+  "FLL": [
+   "Q165972",
+   "Q2915506"
+  ],
+  "FLR": [
+   "Q2044"
+  ],
+  "FNC": [
+   "Q25444",
+   "Q26253"
+  ],
+  "FRA": [
+   "Q1794",
+   "Q707278"
+  ],
+  "FUE": [
+   "Q192534"
+  ],
+  "GDL": [
+   "Q9022"
+  ],
+  "GDN": [
+   "Q1792",
+   "Q732001"
+  ],
+  "GEO": [
+   "Q10717"
+  ],
+  "GIG": [
+   "Q8678"
+  ],
+  "GMP": [
+   "Q8684"
+  ],
+  "GPS": [
+   "Q200772"
+  ],
+  "GRU": [
+   "Q174",
+   "Q184409"
+  ],
+  "GUA": [
+   "Q1555"
+  ],
+  "GVA": [
+   "Q71"
+  ],
+  "GYD": [
+   "Q9248"
+  ],
+  "HAM": [
+   "Q1055"
+  ],
+  "HAN": [
+   "Q1858"
+  ],
+  "HAV": [
+   "Q1563"
+  ],
+  "HEL": [
+   "Q1757"
+  ],
+  "HER": [
+   "Q160544"
+  ],
+  "HKG": [
+   "Q8646"
+  ],
+  "HKT": [
+   "Q182565",
+   "Q30918979"
+  ],
+  "HLP": [
+   "Q3630"
+  ],
+  "HND": [
+   "Q1490",
+   "Q7473516"
+  ],
+  "HNL": [
+   "Q18094"
+  ],
+  "HRG": [
+   "Q187284"
+  ],
+  "HYD": [
+   "Q1361"
+  ],
+  "IAD": [
+   "Q2367175",
+   "Q61"
+  ],
+  "IAH": [
+   "Q16555"
+  ],
+  "IBZ": [
+   "Q52631"
+  ],
+  "ICN": [
+   "Q20934",
+   "Q8684"
+  ],
+  "IGR": [
+   "Q55378"
+  ],
+  "IKA": [
+   "Q3616"
+  ],
+  "ISB": [
+   "Q1362",
+   "Q848613"
+  ],
+  "IST": [
+   "Q406"
+  ],
+  "ITM": [
+   "Q35765"
+  ],
+  "JED": [
+   "Q374365"
+  ],
+  "JFK": [
+   "Q60",
+   "Q683705"
+  ],
+  "JMK": [
+   "Q190210"
+  ],
+  "JNB": [
+   "Q34647"
+  ],
+  "JRO": [
+   "Q4301",
+   "Q6406944",
+   "Q7296"
+  ],
+  "JTR": [
+   "Q129296",
+   "Q2860219"
+  ],
+  "KEF": [
+   "Q170693",
+   "Q3342356"
+  ],
+  "KGL": [
+   "Q3859"
+  ],
+  "KGS": [
+   "Q187027"
+  ],
+  "KHI": [
+   "Q8660"
+  ],
+  "KIV": [
+   "Q21197"
+  ],
+  "KIX": [
+   "Q1149484",
+   "Q35765"
+  ],
+  "KRK": [
+   "Q31487"
+  ],
+  "KTM": [
+   "Q3037"
+  ],
+  "KUL": [
+   "Q1865"
+  ],
+  "KWI": [
+   "Q35178",
+   "Q817"
+  ],
+  "LAD": [
+   "Q3897"
+  ],
+  "LAS": [
+   "Q23768",
+   "Q2624848"
+  ],
+  "LAX": [
+   "Q1050826",
+   "Q65"
+  ],
+  "LCA": [
+   "Q171882"
+  ],
+  "LCY": [
+   "Q84"
+  ],
+  "LED": [
+   "Q656"
+  ],
+  "LGA": [
+   "Q60"
+  ],
+  "LGW": [
+   "Q84"
+  ],
+  "LHE": [
+   "Q11739"
+  ],
+  "LHR": [
+   "Q84"
+  ],
+  "LIM": [
+   "Q2868"
+  ],
+  "LIN": [
+   "Q490"
+  ],
+  "LIS": [
+   "Q597"
+  ],
+  "LJU": [
+   "Q437"
+  ],
+  "LOS": [
+   "Q1024647",
+   "Q8673"
+  ],
+  "LPA": [
+   "Q11974"
+  ],
+  "LTN": [
+   "Q84"
+  ],
+  "LUG": [
+   "Q7024",
+   "Q75653"
+  ],
+  "LUX": [
+   "Q1842",
+   "Q217216"
+  ],
+  "LXR": [
+   "Q130514"
+  ],
+  "LYS": [
+   "Q456"
+  ],
+  "MAA": [
+   "Q955990"
+  ],
+  "MAD": [
+   "Q2807"
+  ],
+  "MAN": [
+   "Q18125",
+   "Q23099"
+  ],
+  "MBA": [
+   "Q225641"
+  ],
+  "MBJ": [
+   "Q637555"
+  ],
+  "MCO": [
+   "Q49233"
+  ],
+  "MCT": [
+   "Q3826"
+  ],
+  "MDE": [
+   "Q48278"
+  ],
+  "MDW": [
+   "Q1297",
+   "Q580487"
+  ],
+  "MDZ": [
+   "Q44237"
+  ],
+  "MEL": [
+   "Q3141"
+  ],
+  "MEX": [
+   "Q1489"
+  ],
+  "MIA": [
+   "Q201516",
+   "Q2915506",
+   "Q8652"
+  ],
+  "MIR": [
+   "Q208715"
+  ],
+  "MLA": [
+   "Q233",
+   "Q23800"
+  ],
+  "MLE": [
+   "Q9347"
+  ],
+  "MNL": [
+   "Q13580"
+  ],
+  "MPM": [
+   "Q3889"
+  ],
+  "MRS": [
+   "Q23482"
+  ],
+  "MRU": [
+   "Q3390948",
+   "Q56295224"
+  ],
+  "MSP": [
+   "Q28848",
+   "Q36091"
+  ],
+  "MUC": [
+   "Q1726"
+  ],
+  "MVD": [
+   "Q1335"
+  ],
+  "MXP": [
+   "Q1210",
+   "Q490"
+  ],
+  "NAN": [
+   "Q619443"
+  ],
+  "NAP": [
+   "Q2634"
+  ],
+  "NAS": [
+   "Q2467"
+  ],
+  "NBE": [
+   "Q1025361"
+  ],
+  "NBO": [
+   "Q3870"
+  ],
+  "NCE": [
+   "Q33959"
+  ],
+  "NOU": [
+   "Q9733"
+  ],
+  "NRT": [
+   "Q1490"
+  ],
+  "NTE": [
+   "Q12191"
+  ],
+  "NYO": [
+   "Q1754"
+  ],
+  "OHD": [
+   "Q1223508"
+  ],
+  "OLB": [
+   "Q13630"
+  ],
+  "OPO": [
+   "Q36433"
+  ],
+  "ORD": [
+   "Q1297",
+   "Q1754965",
+   "Q580487"
+  ],
+  "ORY": [
+   "Q90"
+  ],
+  "OSL": [
+   "Q216065",
+   "Q585"
+  ],
+  "OTP": [
+   "Q19660"
+  ],
+  "PBM": [
+   "Q3001"
+  ],
+  "PEK": [
+   "Q956"
+  ],
+  "PER": [
+   "Q3183"
+  ],
+  "PFO": [
+   "Q180918",
+   "Q59133"
+  ],
+  "PHL": [
+   "Q1345"
+  ],
+  "PHX": [
+   "Q16556"
+  ],
+  "PKX": [
+   "Q956"
+  ],
+  "PMI": [
+   "Q8826",
+   "Q8828"
+  ],
+  "PMO": [
+   "Q2656"
+  ],
+  "PNH": [
+   "Q1850"
+  ],
+  "POS": [
+   "Q39178"
+  ],
+  "PPT": [
+   "Q11777995",
+   "Q42000"
+  ],
+  "PRG": [
+   "Q1085"
+  ],
+  "PRN": [
+   "Q25270"
+  ],
+  "PSA": [
+   "Q13375"
+  ],
+  "PTY": [
+   "Q3306"
+  ],
+  "PUJ": [
+   "Q1568095",
+   "Q56611904"
+  ],
+  "PUY": [
+   "Q4656"
+  ],
+  "PVG": [
+   "Q8686"
+  ],
+  "RAK": [
+   "Q101625"
+  ],
+  "RHO": [
+   "Q43048"
+  ],
+  "RIX": [
+   "Q1773"
+  ],
+  "RMF": [
+   "Q1001901"
+  ],
+  "RUH": [
+   "Q3692"
+  ],
+  "RUN": [
+   "Q47045"
+  ],
+  "RVN": [
+   "Q103717"
+  ],
+  "SAL": [
+   "Q792"
+  ],
+  "SAN": [
+   "Q108143",
+   "Q16552"
+  ],
+  "SAW": [
+   "Q406"
+  ],
+  "SCL": [
+   "Q2887"
+  ],
+  "SDU": [
+   "Q8678"
+  ],
+  "SEA": [
+   "Q5083"
+  ],
+  "SEN": [
+   "Q203995",
+   "Q21487155",
+   "Q84"
+  ],
+  "SEZ": [
+   "Q3940"
+  ],
+  "SFO": [
+   "Q213205",
+   "Q62"
+  ],
+  "SGN": [
+   "Q1854"
+  ],
+  "SHA": [
+   "Q8686"
+  ],
+  "SID": [
+   "Q111989",
+   "Q498968"
+  ],
+  "SIN": [
+   "Q334"
+  ],
+  "SIR": [
+   "Q68136"
+  ],
+  "SJJ": [
+   "Q11194",
+   "Q147556"
+  ],
+  "SJO": [
+   "Q3070"
+  ],
+  "SKG": [
+   "Q17151"
+  ],
+  "SKP": [
+   "Q384"
+  ],
+  "SLC": [
+   "Q23337"
+  ],
+  "SOF": [
+   "Q4442915",
+   "Q472"
+  ],
+  "SPU": [
+   "Q1663"
+  ],
+  "SSH": [
+   "Q644"
+  ],
+  "STN": [
+   "Q84"
+  ],
+  "STR": [
+   "Q1022"
+  ],
+  "SVO": [
+   "Q649"
+  ],
+  "SVQ": [
+   "Q8717"
+  ],
+  "SYD": [
+   "Q3130"
+  ],
+  "TAS": [
+   "Q269"
+  ],
+  "TBS": [
+   "Q994"
+  ],
+  "TBU": [
+   "Q38834"
+  ],
+  "TFS": [
+   "Q14328",
+   "Q40846"
+  ],
+  "TGD": [
+   "Q23564"
+  ],
+  "TIA": [
+   "Q19689"
+  ],
+  "TIV": [
+   "Q223469"
+  ],
+  "TLL": [
+   "Q1770"
+  ],
+  "TLS": [
+   "Q7880"
+  ],
+  "TLV": [
+   "Q1218",
+   "Q33935"
+  ],
+  "TNG": [
+   "Q126148"
+  ],
+  "TNR": [
+   "Q3915",
+   "Q489821"
+  ],
+  "TOS": [
+   "Q26087"
+  ],
+  "TPE": [
+   "Q1867"
+  ],
+  "TUN": [
+   "Q3572"
+  ],
+  "UIO": [
+   "Q2900"
+  ],
+  "USM": [
+   "Q270375"
+  ],
+  "VCE": [
+   "Q641"
+  ],
+  "VCP": [
+   "Q171617"
+  ],
+  "VFA": [
+   "Q1393804"
+  ],
+  "VIE": [
+   "Q1741"
+  ],
+  "VKO": [
+   "Q649"
+  ],
+  "VLC": [
+   "Q8818"
+  ],
+  "VNO": [
+   "Q216"
+  ],
+  "VVI": [
+   "Q170688"
+  ],
+  "WAW": [
+   "Q270"
+  ],
+  "WDH": [
+   "Q20618929",
+   "Q3935"
+  ],
+  "YOW": [
+   "Q1930",
+   "Q668850"
+  ],
+  "YTZ": [
+   "Q172"
+  ],
+  "YUL": [
+   "Q16551",
+   "Q340",
+   "Q656150"
+  ],
+  "YVR": [
+   "Q1061069",
+   "Q24639"
+  ],
+  "YYC": [
+   "Q36312"
+  ],
+  "YYZ": [
+   "Q1024624",
+   "Q172"
+  ],
+  "ZAD": [
+   "Q26224651",
+   "Q3370"
+  ],
+  "ZAG": [
+   "Q1435"
+  ],
+  "ZNZ": [
+   "Q2222874"
+  ],
+  "ZQN": [
+   "Q613602"
+  ],
+  "ZRH": [
+   "Q72"
+  ]
+ },
+ "cities": {
+  "Q100": {
+   "aliases": {
+    "en": [
+     "Bean Town",
+     "Beantown",
+     "Boston (MA)",
+     "Boston MA, United States",
+     "Boston, MA",
+     "Boston, Mass",
+     "Boston, Mass.",
+     "Boston, Massachusetts, US",
+     "Boston, Massachusetts, United States",
+     "Boston, Massachusetts, United States of America",
+     "Boston, USA",
+     "Boston, United States",
+     "Bostonia",
+     "Capital of Massachusetts",
+     "City of Boston",
+     "Puritan City",
+     "The Athens of America",
+     "The Cradle of Liberty",
+     "The Cradle of Modern America",
+     "The Hub",
+     "The Hub of the Universe",
+     "The Walking City",
+     "The hub of the universe"
+    ],
+    "fr": [
+     "Beantown"
+    ]
+   },
+   "names": {
+    "de": "Boston",
+    "en": "Boston",
+    "fr": "Boston",
+    "it": "Boston",
+    "ru": "Бостон"
+   },
+   "revision": 2585739675
+  },
+  "Q100188": {
+   "aliases": {
+    "de": [
+     "Claudianopolis",
+     "Clausenburg"
+    ],
+    "en": [
+     "Cluj",
+     "Kluyzenburg",
+     "Kluzh",
+     "Kluž",
+     "Kolozhvar",
+     "Kolozvar",
+     "Muang Kone",
+     "Muang Kuan",
+     "Napoca"
+    ],
+    "fr": [
+     "Klausenbourg",
+     "Kolosvar",
+     "Kolosvár"
+    ],
+    "ru": [
+     "Клуж",
+     "Клюж-Напока",
+     "Коложвар",
+     "Колошвар",
+     "Напока"
+    ]
+   },
+   "names": {
+    "de": "Cluj-Napoca",
+    "en": "Cluj-Napoca",
+    "fr": "Cluj-Napoca",
+    "it": "Cluj-Napoca",
+    "ru": "Клуж-Напока"
+   },
+   "revision": 2586361663
+  },
+  "Q1001901": {
+   "aliases": {
+    "fr": [
+     "Marsa-Alam"
+    ],
+    "it": [
+     "Marsá al 'Alam"
+    ],
+    "ru": [
+     "Мерса-Алам"
+    ]
+   },
+   "names": {
+    "de": "Marsa Alam",
+    "en": "Marsa Alam",
+    "fr": "Marsa Alam",
+    "it": "Marsa Alam",
+    "ru": "Марса-Алам"
+   },
+   "revision": 2576862807
+  },
+  "Q1015978": {
+   "aliases": {
+    "de": [
+     "Jabodetabek"
+    ],
+    "en": [
+     "Greater Jakarta",
+     "Jabodetabekpunjur",
+     "Jakarta metropolitan area"
+    ]
+   },
+   "names": {
+    "de": "Jabotabek",
+    "en": "Jabodetabek",
+    "fr": "Jabodetabek",
+    "it": "Area metropolitana di Giacarta",
+    "ru": "Большая Джакарта"
+   },
+   "revision": 2556351199
+  },
+  "Q101625": {
+   "aliases": {
+    "de": [
+     "Marakesch",
+     "Marrakech",
+     "Marrakesh"
+    ],
+    "en": [
+     "Marrakesh"
+    ],
+    "fr": [
+     "Marakech"
+    ],
+    "it": [
+     "Marrakesh",
+     "Marrakush"
+    ],
+    "ru": [
+     "Маракеш",
+     "Марракеш эль Гамра",
+     "Морокко"
+    ]
+   },
+   "names": {
+    "de": "Marrakesch",
+    "en": "Marrakech",
+    "fr": "Marrakech",
+    "it": "Marrakech",
+    "ru": "Марракеш"
+   },
+   "revision": 2582792929
+  },
+  "Q1022": {
+   "aliases": {
+    "de": [
+     "LHS",
+     "Landeshauptstadt Stuttgart",
+     "Schduágórd",
+     "Stadt Stuttgart",
+     "Stadtkreis Stuttgart",
+     "Stuotgarten",
+     "Stutengarten"
+    ],
+    "it": [
+     "Stuttgart"
+    ],
+    "ru": [
+     "Штуттгарт"
+    ]
+   },
+   "names": {
+    "de": "Stuttgart",
+    "en": "Stuttgart",
+    "fr": "Stuttgart",
+    "it": "Stoccarda",
+    "ru": "Штутгарт"
+   },
+   "revision": 2585801533
+  },
+  "Q1024624": {
+   "aliases": {
+    "en": [
+     "GTA",
+     "Greater Toronto",
+     "Toronto area",
+     "Toronto metro area",
+     "Toronto metropolitan area"
+    ],
+    "fr": [
+     "Greater Toronto Area",
+     "Région métropolitaine de Toronto"
+    ],
+    "it": [
+     "Greater Toronto"
+    ]
+   },
+   "names": {
+    "de": "Greater Toronto Area",
+    "en": "Greater Toronto Area",
+    "fr": "Grand Toronto",
+    "it": "Grande Toronto",
+    "ru": "Большой Торонто"
+   },
+   "revision": 2583707228
+  },
+  "Q1024647": {
+   "aliases": {},
+   "names": {
+    "de": "Ikeja",
+    "en": "Ikeja",
+    "fr": "Ikeja",
+    "it": "Ikeja",
+    "ru": "Икеджа"
+   },
+   "revision": 2586733095
+  },
+  "Q1025361": {
+   "aliases": {
+    "de": [
+     "Dar-el-Bey",
+     "Enfidaville"
+    ],
+    "fr": [
+     "Enfidha"
+    ],
+    "it": [
+     "Enfidaville"
+    ],
+    "ru": [
+     "Енфида"
+    ]
+   },
+   "names": {
+    "de": "Enfidha",
+    "en": "Enfidha",
+    "fr": "Enfida",
+    "it": "Enfida",
+    "ru": "Энфида"
+   },
+   "revision": 2576662250
+  },
+  "Q103717": {
+   "aliases": {
+    "en": [
+     "Roavenjarga",
+     "Roavenjárga",
+     "Roavvenjarga",
+     "Ruavinjarga",
+     "Ruávinjargâ",
+     "Ruäʹvnjargg"
+    ],
+    "ru": [
+     "Рованиэми"
+    ]
+   },
+   "names": {
+    "de": "Rovaniemi",
+    "en": "Rovaniemi",
+    "fr": "Rovaniemi",
+    "it": "Rovaniemi",
+    "ru": "Рованиеми"
+   },
+   "revision": 2582136629
+  },
+  "Q1050826": {
+   "aliases": {
+    "de": [
+     "Los Angeles Area",
+     "Los Angeles Metropolitan Area"
+    ],
+    "en": [
+     "Greater Los Angeles Area",
+     "Los Angeles Region"
+    ],
+    "it": [
+     "Area metropolitana di Los Angeles"
+    ]
+   },
+   "names": {
+    "de": "Greater Los Angeles Area",
+    "en": "Greater Los Angeles",
+    "fr": "Grand Los Angeles",
+    "it": "Greater Los Angeles Area",
+    "ru": "Большой Лос-Анджелес"
+   },
+   "revision": 2581686214
+  },
+  "Q1055": {
+   "aliases": {
+    "de": [
+     "DE-HH",
+     "FHH",
+     "Freie und Hansestadt Hamburg",
+     "HH",
+     "Hansestadt Hamburg",
+     "Land Hamburg"
+    ],
+    "en": [
+     "Free and Hanseatic City of Hamburg",
+     "Hamburg, Freie und Hansestadt",
+     "Hamburg, Germany"
+    ],
+    "it": [
+     "Hamburg"
+    ],
+    "ru": [
+     "Hamburg",
+     "Вольный и ганзейский город Гамбург",
+     "Свободный и ганзейский город Гамбург",
+     "Хамбург"
+    ]
+   },
+   "names": {
+    "de": "Hamburg",
+    "en": "Hamburg",
+    "fr": "Hambourg",
+    "it": "Amburgo",
+    "ru": "Гамбург"
+   },
+   "revision": 2582772833
+  },
+  "Q1061069": {
+   "aliases": {
+    "de": [
+     "Greater Vancouver",
+     "Greater Vancouver Regional District",
+     "Metro Vancouver Regional Distric"
+    ],
+    "en": [
+     "GVRD",
+     "Greater Vancouver Regional District",
+     "MVRD",
+     "Metro Vancouver"
+    ],
+    "fr": [
+     "Grand Vancouver",
+     "Metro Vancouver"
+    ],
+    "it": [
+     "Distretto Regionale della Grande Vancouver",
+     "Distretto regionale di Metro Vancouver"
+    ]
+   },
+   "names": {
+    "de": "Metro Vancouver",
+    "en": "Metro Vancouver Regional District",
+    "fr": "district régional du Grand Vancouver",
+    "it": "Metro Vancouver",
+    "ru": "Метро-Ванкувер"
+   },
+   "revision": 2585752943
+  },
+  "Q10717": {
+   "aliases": {
+    "en": [
+     "Garden City of the Caribbean",
+     "Georgetown, British Guiana"
+    ]
+   },
+   "names": {
+    "de": "Georgetown",
+    "en": "Georgetown",
+    "fr": "Georgetown",
+    "it": "Georgetown",
+    "ru": "Джорджтаун"
+   },
+   "revision": 2582777640
+  },
+  "Q1075343": {
+   "aliases": {
+    "it": [
+     "area metropolitana di Cebù"
+    ]
+   },
+   "names": {
+    "de": "Metro Cebu",
+    "en": "Metro Cebu",
+    "fr": "Metro Cebu",
+    "it": "Grande Cebù",
+    "ru": "Агломерация Себу"
+   },
+   "revision": 2460762213
+  },
+  "Q108143": {
+   "aliases": {
+    "en": [
+     "County of San Diego, California",
+     "San Diego County, CA",
+     "San Diego County, California"
+    ],
+    "it": [
+     "San Diego County"
+    ]
+   },
+   "names": {
+    "de": "San Diego County",
+    "en": "San Diego County",
+    "fr": "comté de San Diego",
+    "it": "contea di San Diego",
+    "ru": "Сан-Диего"
+   },
+   "revision": 2578945731
+  },
+  "Q1085": {
+   "aliases": {
+    "en": [
+     "City of Prague",
+     "Hlavní město Praha"
+    ],
+    "it": [
+     "Praag"
+    ]
+   },
+   "names": {
+    "de": "Prag",
+    "en": "Prague",
+    "fr": "Prague",
+    "it": "Praga",
+    "ru": "Прага"
+   },
+   "revision": 2583198528
+  },
+  "Q110440": {
+   "aliases": {
+    "en": [
+     "Boa Vista Island",
+     "Ilha da Boa Vista"
+    ],
+    "ru": [
+     "Боа Вишта",
+     "Боа-Вишта"
+    ]
+   },
+   "names": {
+    "de": "Boa Vista",
+    "en": "Boa Vista",
+    "fr": "Boa Vista",
+    "it": "Boa Vista",
+    "ru": "Боавишта"
+   },
+   "revision": 2575183264
+  },
+  "Q11194": {
+   "aliases": {
+    "de": [
+     "Sarajewo",
+     "Saraybosna"
+    ],
+    "en": [
+     "Bosna-Serai",
+     "City of Sarajevo"
+    ],
+    "ru": [
+     "Балканский Иерусалим",
+     "Европейский Иерусалим"
+    ]
+   },
+   "names": {
+    "de": "Sarajevo",
+    "en": "Sarajevo",
+    "fr": "Sarajevo",
+    "it": "Sarajevo",
+    "ru": "Сараево"
+   },
+   "revision": 2585289772
+  },
+  "Q111989": {
+   "aliases": {
+    "de": [
+     "Ilha do Sal"
+    ],
+    "en": [
+     "Sal Island",
+     "Sal, Cape Verde"
+    ],
+    "it": [
+     "Isola Sal",
+     "Isola del Sale",
+     "Sal"
+    ]
+   },
+   "names": {
+    "de": "Sal",
+    "en": "Sal",
+    "fr": "Sal",
+    "it": "Ilha do Sal",
+    "ru": "Сал"
+   },
+   "revision": 2585258747
+  },
+  "Q1149484": {
+   "aliases": {
+    "en": [
+     "Keihanshin M.M.A.",
+     "Kinki M.M.A.",
+     "Kinki Major Metropolitan Area",
+     "Kyoto-Osaka-Kobe"
+    ],
+    "fr": [
+     "Mégalopole Kobe-Osaka-Kyoto"
+    ],
+    "ru": [
+     "Кейхансин"
+    ]
+   },
+   "names": {
+    "en": "Keihanshin",
+    "fr": "Keihanshin",
+    "it": "Keihanshin",
+    "ru": "Кэйхансин"
+   },
+   "revision": 2582045102
+  },
+  "Q11506": {
+   "aliases": {
+    "en": [
+     "Denpasar City",
+     "Kota Denpasar"
+    ]
+   },
+   "names": {
+    "de": "Denpasar",
+    "en": "Denpasar",
+    "fr": "Denpasar",
+    "it": "Denpasar",
+    "ru": "Денпасар"
+   },
+   "revision": 2586350122
+  },
+  "Q1156": {
+   "aliases": {
+    "en": [
+     "Bombay"
+    ],
+    "fr": [
+     "Mumbai"
+    ],
+    "it": [
+     "Bombay"
+    ],
+    "ru": [
+     "Бомбей",
+     "Мумбай"
+    ]
+   },
+   "names": {
+    "de": "Mumbai",
+    "en": "Mumbai",
+    "fr": "Bombay",
+    "it": "Mumbai",
+    "ru": "Мумбаи"
+   },
+   "revision": 2578855066
+  },
+  "Q11705539": {
+   "aliases": {
+    "en": [
+     "Charlotte metropolitan statistical area",
+     "Charlotte-Concord-Gastonia metropolitan statistical area",
+     "Charlotte-Concord-Gastonia, NC-SC Metro Area",
+     "Charlotte-Concord-Gastonia, NC-SC Metropolitan Statistical Area",
+     "Metrolina"
+    ]
+   },
+   "names": {
+    "de": "Metropolregion Charlotte",
+    "en": "Charlotte metropolitan area",
+    "fr": "Metrolina",
+    "it": "Area metropolitana di Charlotte"
+   },
+   "revision": 2379249446
+  },
+  "Q11739": {
+   "aliases": {
+    "de": [
+     "Lahor",
+     "Lāhaur"
+    ],
+    "en": [
+     "LHR"
+    ]
+   },
+   "names": {
+    "de": "Lahore",
+    "en": "Lahore",
+    "fr": "Lahore",
+    "it": "Lahore",
+    "ru": "Лахор"
+   },
+   "revision": 2582777828
+  },
+  "Q11777995": {
+   "aliases": {},
+   "names": {},
+   "revision": 2252860727
+  },
+  "Q11959": {
+   "aliases": {
+    "en": [
+     "Alacant"
+    ],
+    "fr": [
+     "Alacant"
+    ],
+    "it": [
+     "Alacant",
+     "Alacante"
+    ]
+   },
+   "names": {
+    "de": "Alicante",
+    "en": "Alicante",
+    "fr": "Alicante",
+    "it": "Alicante",
+    "ru": "Аликанте"
+   },
+   "revision": 2586360818
+  },
+  "Q11974": {
+   "aliases": {
+    "de": [
+     "Las Palmas",
+     "Las Palmas, Gran Canaria"
+    ],
+    "en": [
+     "Las Palmas de Gran Canaria"
+    ],
+    "fr": [
+     "Las Palmas de Gran Canaria"
+    ],
+    "it": [
+     "Las Palmas"
+    ],
+    "ru": [
+     "Лас-Пальмас-де-Гран-Канария"
+    ]
+   },
+   "names": {
+    "de": "Las Palmas de Gran Canaria",
+    "en": "Las Palmas",
+    "fr": "Las Palmas de Grande Canarie",
+    "it": "Las Palmas de Gran Canaria",
+    "ru": "Лас-Пальмас"
+   },
+   "revision": 2586350145
+  },
+  "Q120641": {
+   "aliases": {},
+   "names": {
+    "de": "Bitez",
+    "en": "Bitez",
+    "fr": "Bitez",
+    "it": "Bitez"
+   },
+   "revision": 2522636325
+  },
+  "Q1208": {
+   "aliases": {
+    "de": [
+     "BB",
+     "Bramborska",
+     "Brannenborg",
+     "DE-BB",
+     "Kraj Bramborska",
+     "Land Brandenburg",
+     "Land Brannenborg"
+    ],
+    "en": [
+     "Land Brandenburg",
+     "State of Brandenburg"
+    ]
+   },
+   "names": {
+    "de": "Brandenburg",
+    "en": "Brandenburg",
+    "fr": "Brandebourg",
+    "it": "Brandeburgo",
+    "ru": "Бранденбург"
+   },
+   "revision": 2577858120
+  },
+  "Q1210": {
+   "aliases": {
+    "en": [
+     "Lombardia"
+    ],
+    "it": [
+     "Regione Lombardia"
+    ]
+   },
+   "names": {
+    "de": "Lombardei",
+    "en": "Lombardy",
+    "fr": "Lombardie",
+    "it": "Lombardia",
+    "ru": "Ломбардия"
+   },
+   "revision": 2586743639
+  },
+  "Q121378": {
+   "aliases": {
+    "de": [
+     "Corcyra",
+     "Corfu",
+     "Kerkira",
+     "Korkyra",
+     "Kórfu",
+     "Kórkyra"
+    ],
+    "en": [
+     "Corcyra",
+     "Corfu, Korfu, Kerkira",
+     "Kerkira",
+     "Kerkyra",
+     "Korfu"
+    ],
+    "fr": [
+     "Corcyre",
+     "Corfu",
+     "Corfù",
+     "Île de Corfou"
+    ],
+    "it": [
+     "Corfu",
+     "Corfú",
+     "Kerkyra"
+    ],
+    "ru": [
+     "Корфу",
+     "Остров Корфу",
+     "Схерия"
+    ]
+   },
+   "names": {
+    "de": "Korfu",
+    "en": "Corfu",
+    "fr": "Corfou",
+    "it": "Corfù",
+    "ru": "Керкира"
+   },
+   "revision": 2582138375
+  },
+  "Q1218": {
+   "aliases": {
+    "de": [
+     "al-Quds"
+    ],
+    "en": [
+     "Aelia Capitolina",
+     "J'lem",
+     "Mint of Aelia Capitolina"
+    ],
+    "fr": [
+     "Al Quds",
+     "Hiérosolyme",
+     "Salem",
+     "Solyme",
+     "Yerushaláyim",
+     "ville sainte",
+     "ville trois fois sainte"
+    ],
+    "ru": [
+     "Йерушала",
+     "Уршалим",
+     "Уршалим-аль-К̣удс",
+     "аль-К̣удс"
+    ]
+   },
+   "names": {
+    "de": "Jerusalem",
+    "en": "Jerusalem",
+    "fr": "Jérusalem",
+    "it": "Gerusalemme",
+    "ru": "Иерусалим"
+   },
+   "revision": 2585022339
+  },
+  "Q12191": {
+   "aliases": {
+    "de": [
+     "Naoned",
+     "Naunnt"
+    ],
+    "en": [
+     "Naoned",
+     "Naunnt"
+    ],
+    "fr": [
+     "\"cité des ducs de Bretagne\"",
+     "Naoned",
+     "Naunnt"
+    ],
+    "it": [
+     "Naoned",
+     "Naunnt"
+    ]
+   },
+   "names": {
+    "de": "Nantes",
+    "en": "Nantes",
+    "fr": "Nantes",
+    "it": "Nantes",
+    "ru": "Нант"
+   },
+   "revision": 2586538895
+  },
+  "Q1223508": {
+   "aliases": {
+    "de": [
+     "MK-58",
+     "Ochrid"
+    ],
+    "it": [
+     "Achrida",
+     "Lychnidos",
+     "Municipio di Ocrida",
+     "Ochrida",
+     "Ohrid"
+    ],
+    "ru": [
+     "Лихнидос"
+    ]
+   },
+   "names": {
+    "de": "Ohrid",
+    "en": "Ohrid",
+    "fr": "Ohrid",
+    "it": "Ocrida",
+    "ru": "Охрид"
+   },
+   "revision": 2577485353
+  },
+  "Q12439": {
+   "aliases": {
+    "de": [
+     "Detroit (Michigan)",
+     "Motor City",
+     "Stadt Detroit"
+    ],
+    "fr": [
+     "Detroit",
+     "Ville de Détroit",
+     "Ville du Moteur"
+    ],
+    "ru": [
+     "Detroit",
+     "Детройт (Мичиган)",
+     "Детройт (США)",
+     "Детройт (город)"
+    ]
+   },
+   "names": {
+    "de": "Detroit",
+    "en": "Detroit",
+    "fr": "Détroit",
+    "it": "Detroit",
+    "ru": "Детройт"
+   },
+   "revision": 2585993100
+  },
+  "Q126148": {
+   "aliases": {
+    "de": [
+     "Tandscha",
+     "Tingis"
+    ],
+    "en": [
+     "Tanger",
+     "Tangeri",
+     "Tangiers",
+     "Tingi",
+     "Tingis",
+     "Tinigi",
+     "Tánger",
+     "Ṭanja",
+     "Ṭanjah"
+    ],
+    "fr": [
+     "Tingis"
+    ],
+    "it": [
+     "Tanger",
+     "Tingi",
+     "Tingis"
+    ],
+    "ru": [
+     "Тингис"
+    ]
+   },
+   "names": {
+    "de": "Tanger",
+    "en": "Tangier",
+    "fr": "Tanger",
+    "it": "Tangeri",
+    "ru": "Танжер"
+   },
+   "revision": 2582793833
+  },
+  "Q129296": {
+   "aliases": {
+    "de": [
+     "Sandorini",
+     "Santoríni",
+     "Thira",
+     "Thíra"
+    ],
+    "en": [
+     "Santorin",
+     "Santorini Greece",
+     "Thera",
+     "Thira"
+    ],
+    "fr": [
+     "Théra"
+    ],
+    "it": [
+     "Isola di Santorini",
+     "Santorino",
+     "Thera"
+    ],
+    "ru": [
+     "Афроесса",
+     "Санторини",
+     "Фера",
+     "Фира"
+    ]
+   },
+   "names": {
+    "de": "Santorin",
+    "en": "Santorini",
+    "fr": "Santorin",
+    "it": "Santorini",
+    "ru": "Тира"
+   },
+   "revision": 2581089627
+  },
+  "Q1297": {
+   "aliases": {
+    "de": [
+     "Chicago, IL",
+     "Chicago, Ill."
+    ],
+    "en": [
+     "Chi-Raq",
+     "Chi-Town",
+     "Chicago, IL",
+     "Chitown",
+     "City by the Lake",
+     "City of Broad Shoulders",
+     "City of Chicago",
+     "The Queen of the West",
+     "The Second City",
+     "The Windy City"
+    ]
+   },
+   "names": {
+    "de": "Chicago",
+    "en": "Chicago",
+    "fr": "Chicago",
+    "it": "Chicago",
+    "ru": "Чикаго"
+   },
+   "revision": 2582950056
+  },
+  "Q130514": {
+   "aliases": {
+    "fr": [
+     "Louksor",
+     "Louqsor",
+     "Luxor"
+    ]
+   },
+   "names": {
+    "de": "Luxor",
+    "en": "Luxor",
+    "fr": "Louxor",
+    "it": "Luxor",
+    "ru": "Луксор"
+   },
+   "revision": 2576849188
+  },
+  "Q132754": {
+   "aliases": {
+    "de": [
+     "Arbil",
+     "Erbîl",
+     "Irbil"
+    ],
+    "en": [
+     "Arbela",
+     "Arbil",
+     "Hawler",
+     "Hewler",
+     "Irbil"
+    ],
+    "fr": [
+     "Arbelès",
+     "Arbil",
+     "Arbèles",
+     "Irbil"
+    ],
+    "it": [
+     "Arbil",
+     "Hewlêr"
+    ],
+    "ru": [
+     "Арбела",
+     "Ирбиль",
+     "Урбиллум"
+    ]
+   },
+   "names": {
+    "de": "Erbil",
+    "en": "Erbil",
+    "fr": "Erbil",
+    "it": "Erbil",
+    "ru": "Эрбиль"
+   },
+   "revision": 2578322628
+  },
+  "Q1335": {
+   "aliases": {
+    "en": [
+     "Montevideo, Uruguay"
+    ],
+    "fr": [
+     "Montévidéo",
+     "San Felipe y Santiago de Montevideo"
+    ],
+    "ru": [
+     "Сан-Фелипе-и-Сантьяго-де-Монтевидео",
+     "Сьюдад-де-Сан-Фелипе-и-Сантьяго-де-Монтевидео"
+    ]
+   },
+   "names": {
+    "de": "Montevideo",
+    "en": "Montevideo",
+    "fr": "Montevideo",
+    "it": "Montevideo",
+    "ru": "Монтевидео"
+   },
+   "revision": 2582958016
+  },
+  "Q13375": {
+   "aliases": {},
+   "names": {
+    "de": "Pisa",
+    "en": "Pisa",
+    "fr": "Pise",
+    "it": "Pisa",
+    "ru": "Пиза"
+   },
+   "revision": 2585307848
+  },
+  "Q1345": {
+   "aliases": {
+    "en": [
+     "City of Brotherly Love",
+     "City of Philadelphia",
+     "Cradle of Liberty",
+     "Philadelphia, PA",
+     "Philadelphia, Pa"
+    ]
+   },
+   "names": {
+    "de": "Philadelphia",
+    "en": "Philadelphia",
+    "fr": "Philadelphie",
+    "it": "Filadelfia",
+    "ru": "Филадельфия"
+   },
+   "revision": 2587616357
+  },
+  "Q1353": {
+   "aliases": {
+    "de": [
+     "Dehli"
+    ],
+    "fr": [
+     "Deli"
+    ]
+   },
+   "names": {
+    "de": "Delhi",
+    "en": "Delhi",
+    "fr": "Delhi",
+    "it": "Delhi",
+    "ru": "Дели"
+   },
+   "revision": 2583256190
+  },
+  "Q1354": {
+   "aliases": {
+    "de": [
+     "Dakka"
+    ],
+    "en": [
+     "Dacca",
+     "Dhaka City"
+    ],
+    "fr": [
+     "Dhaka"
+    ]
+   },
+   "names": {
+    "de": "Dhaka",
+    "en": "Dhaka",
+    "fr": "Dacca",
+    "it": "Dacca",
+    "ru": "Дакка"
+   },
+   "revision": 2583887121
+  },
+  "Q1355": {
+   "aliases": {
+    "de": [
+     "Bangalore"
+    ],
+    "en": [
+     "Bangalore",
+     "Bendakaaluru",
+     "Silicon Valley of India"
+    ],
+    "fr": [
+     "Beṅgaḷūru",
+     "Beṅgluru",
+     "Bingalourou"
+    ],
+    "it": [
+     "Bengaluru",
+     "Beṅgaḷūru"
+    ],
+    "ru": [
+     "Бенгалуру"
+    ]
+   },
+   "names": {
+    "de": "Bengaluru",
+    "en": "Bengaluru",
+    "fr": "Bengaluru",
+    "it": "Bangalore",
+    "ru": "Бангалор"
+   },
+   "revision": 2586358661
+  },
+  "Q13580": {
+   "aliases": {
+    "en": [
+     "Metropolitan Manila",
+     "NCR",
+     "National Capital Region"
+    ],
+    "fr": [
+     "NCR",
+     "Région capitale nationale"
+    ],
+    "it": [
+     "Regione Capitale Nazionale"
+    ]
+   },
+   "names": {
+    "de": "Metro Manila",
+    "en": "Metro Manila",
+    "fr": "Grand Manille",
+    "it": "Grande Manila",
+    "ru": "Столичный регион"
+   },
+   "revision": 2586332525
+  },
+  "Q1361": {
+   "aliases": {
+    "de": [
+     "Haidrābād"
+    ],
+    "en": [
+     "City of Pearls",
+     "Haidarābād",
+     "Hyd",
+     "Hyderabad, India"
+    ],
+    "ru": [
+     "Хайдерабад",
+     "Хайдрабад"
+    ]
+   },
+   "names": {
+    "de": "Hyderabad",
+    "en": "Hyderabad",
+    "fr": "Hyderabad",
+    "it": "Haidrābād",
+    "ru": "Хайдарабад"
+   },
+   "revision": 2587532405
+  },
+  "Q1362": {
+   "aliases": {},
+   "names": {
+    "de": "Islamabad",
+    "en": "Islamabad",
+    "fr": "Islamabad",
+    "it": "Islamabad",
+    "ru": "Исламабад"
+   },
+   "revision": 2582433218
+  },
+  "Q13630": {
+   "aliases": {
+    "de": [
+     "Terranoa",
+     "Terranova"
+    ],
+    "en": [
+     "Terranoa"
+    ],
+    "fr": [
+     "Terranoa"
+    ],
+    "it": [
+     "Terranoa",
+     "Terranova"
+    ]
+   },
+   "names": {
+    "de": "Olbia",
+    "en": "Olbia",
+    "fr": "Olbia",
+    "it": "Olbia",
+    "ru": "Ольбия"
+   },
+   "revision": 2582111580
+  },
+  "Q1393804": {
+   "aliases": {},
+   "names": {
+    "de": "Victoria Falls",
+    "en": "Victoria Falls",
+    "fr": "Victoria Falls",
+    "it": "Victoria Falls",
+    "ru": "Виктория-Фоллс"
+   },
+   "revision": 2576866400
+  },
+  "Q14328": {
+   "aliases": {
+    "de": [
+     "Santa Cruz"
+    ],
+    "en": [
+     "Santa Cruz",
+     "Santa Cruz, Tenerife"
+    ]
+   },
+   "names": {
+    "de": "Santa Cruz de Tenerife",
+    "en": "Santa Cruz de Tenerife",
+    "fr": "Santa Cruz de Ténérife",
+    "it": "Santa Cruz de Tenerife",
+    "ru": "Санта-Крус-де-Тенерифе"
+   },
+   "revision": 2586360893
+  },
+  "Q1435": {
+   "aliases": {},
+   "names": {
+    "de": "Zagreb",
+    "en": "Zagreb",
+    "fr": "Zagreb",
+    "it": "Zagabria",
+    "ru": "Загреб"
+   },
+   "revision": 2583198888
+  },
+  "Q147556": {
+   "aliases": {
+    "de": [
+     "Istocno Sarajevo",
+     "Ost-Sarajevo",
+     "Serbisches Sarajevo",
+     "Srpsko Sarajevo"
+    ],
+    "en": [
+     "City of East Sarajevo",
+     "East Sarajevo",
+     "Srpsko Sarajevo"
+    ],
+    "it": [
+     "Istočno Sarajevo",
+     "Sarajevo serba",
+     "Srpsko Sarajevo"
+    ],
+    "ru": [
+     "Восточное Сараево",
+     "Источно Сараево",
+     "Сербское Сараево"
+    ]
+   },
+   "names": {
+    "de": "Istočno Sarajevo",
+    "en": "Istočno Sarajevo",
+    "fr": "Istočno Sarajevo",
+    "it": "Sarajevo Est",
+    "ru": "Источно-Сараево"
+   },
+   "revision": 2586799818
+  },
+  "Q1479": {
+   "aliases": {
+    "en": [
+     "Bordele",
+     "Bordeu",
+     "Bordèu",
+     "Burdigala",
+     "Commune-Franklin"
+    ],
+    "fr": [
+     "Bordèu",
+     "Burdigala",
+     "Commune-Franklin"
+    ],
+    "ru": [
+     "Бурдигал"
+    ]
+   },
+   "names": {
+    "de": "Bordeaux",
+    "en": "Bordeaux",
+    "fr": "Bordeaux",
+    "it": "Bordeaux",
+    "ru": "Бордо"
+   },
+   "revision": 2585603775
+  },
+  "Q1486": {
+   "aliases": {
+    "en": [
+     "Ciudad Autonoma de Buenos Aires",
+     "Ciudad de Buenos Aires"
+    ],
+    "ru": [
+     "Автономный город Буэнос-Айрес"
+    ]
+   },
+   "names": {
+    "de": "Buenos Aires",
+    "en": "Buenos Aires",
+    "fr": "Buenos Aires",
+    "it": "Buenos Aires",
+    "ru": "Буэнос-Айрес"
+   },
+   "revision": 2585069739
+  },
+  "Q1489": {
+   "aliases": {
+    "de": [
+     "DF",
+     "Distrito Federal",
+     "Mexico City"
+    ],
+    "en": [
+     "City of Mexico",
+     "Mexico",
+     "Mexico City, Mexico",
+     "Mexico D.F."
+    ],
+    "fr": [
+     "Cité de Mexico",
+     "Cité du Mexique",
+     "Ville du Mexique"
+    ]
+   },
+   "names": {
+    "de": "Mexiko-Stadt",
+    "en": "Mexico City",
+    "fr": "Mexico",
+    "it": "Città del Messico",
+    "ru": "Мехико"
+   },
+   "revision": 2586028024
+  },
+  "Q1490": {
+   "aliases": {
+    "de": [
+     "JP-13",
+     "Stadt Tokio",
+     "Stadt Tokyo"
+    ],
+    "en": [
+     "Edo",
+     "Jedo",
+     "Tokei",
+     "Tokio",
+     "Tokyo (Japan)",
+     "Tokyo Metropolis",
+     "Tokyo Metropolitan prefecture",
+     "Tokyo Prefecture",
+     "Tokyo, Japan",
+     "Tokyo-to",
+     "Tôkyô",
+     "Tôkyô-to",
+     "Tōkyō-to",
+     "Yedo"
+    ],
+    "fr": [
+     "Tokyo Metropolis",
+     "Tokyo-to",
+     "Tôkyô",
+     "Tôkyô-to",
+     "Tōkyō-to",
+     "métropole de Tokyo",
+     "préfecture de Tokyo",
+     "préfecture métropolitaine de Tokyo"
+    ],
+    "it": [
+     "Tochio",
+     "prefettura di Tokyo",
+     "prefettura di Tōkyō"
+    ],
+    "ru": [
+     "Токио-то",
+     "Токё",
+     "Токё-то"
+    ]
+   },
+   "names": {
+    "de": "Tokio",
+    "en": "Tokyo",
+    "fr": "Tokyo",
+    "it": "Tokyo",
+    "ru": "Токио"
+   },
+   "revision": 2585201403
+  },
+  "Q1492": {
+   "aliases": {
+    "de": [
+     "Barcelona Stadt",
+     "Stadt Barcelona"
+    ],
+    "en": [
+     "B'na",
+     "Barcelona City",
+     "Barcelona, Catalonia",
+     "Barcelona, Spain",
+     "City of Barcelona"
+    ],
+    "fr": [
+     "Ville de Barcelone"
+    ],
+    "it": [
+     "Città di Barcellona"
+    ],
+    "ru": [
+     "Барселона (Испания)",
+     "Барселона (Каталония)",
+     "Барселона (город)",
+     "город Барселона"
+    ]
+   },
+   "names": {
+    "de": "Barcelona",
+    "en": "Barcelona",
+    "fr": "Barcelone",
+    "it": "Barcellona",
+    "ru": "Барселона"
+   },
+   "revision": 2582773227
+  },
+  "Q1515": {
+   "aliases": {
+    "de": [
+     "Abidschan"
+    ],
+    "fr": [
+     "Abidjan Nord",
+     "Abidjan nord",
+     "Babi",
+     "La perle des lagunes",
+     "Perle des lagunes"
+    ],
+    "it": [
+     "Abigian"
+    ]
+   },
+   "names": {
+    "de": "Abidjan",
+    "en": "Abidjan",
+    "fr": "Abidjan",
+    "it": "Abidjan",
+    "ru": "Абиджан"
+   },
+   "revision": 2583290377
+  },
+  "Q1519": {
+   "aliases": {
+    "en": [
+     "Abudhabi",
+     "Abū Dhabi"
+    ],
+    "fr": [
+     "Abou Dhabi",
+     "Aboû Dabî",
+     "Abu Dhabi"
+    ],
+    "it": [
+     "Abu Ẓaby"
+    ],
+    "ru": [
+     "Абу-Заби"
+    ]
+   },
+   "names": {
+    "de": "Abu Dhabi",
+    "en": "Abu Dhabi",
+    "fr": "Abou Dabi",
+    "it": "Abu Dhabi",
+    "ru": "Абу-Даби"
+   },
+   "revision": 2583338663
+  },
+  "Q1524": {
+   "aliases": {
+    "en": [
+     "Athenae",
+     "Athens city"
+    ]
+   },
+   "names": {
+    "de": "Athen",
+    "en": "Athens",
+    "fr": "Athènes",
+    "it": "Atene",
+    "ru": "Афины"
+   },
+   "revision": 2583197662
+  },
+  "Q1533": {
+   "aliases": {
+    "de": [
+     "Santiago de León de Caracas"
+    ],
+    "en": [
+     "CCS",
+     "Carracas",
+     "Santiago de León de Caracas"
+    ],
+    "fr": [
+     "Santiago de León de Caracas"
+    ],
+    "ru": [
+     "Сантьяго-де-Леон-де-Каракас"
+    ]
+   },
+   "names": {
+    "de": "Caracas",
+    "en": "Caracas",
+    "fr": "Caracas",
+    "it": "Caracas",
+    "ru": "Каракас"
+   },
+   "revision": 2585942568
+  },
+  "Q1555": {
+   "aliases": {
+    "en": [
+     "City of Guatemala",
+     "Guate",
+     "Guatemala",
+     "Guatemala (Guatemala)",
+     "New Guatemala of Assumption",
+     "Nueva Guatemala de la Asunción"
+    ],
+    "fr": [
+     "Guate",
+     "Ville de Guatemala"
+    ],
+    "ru": [
+     "Guatemala",
+     "Гватемала (город)"
+    ]
+   },
+   "names": {
+    "de": "Guatemala-Stadt",
+    "en": "Guatemala City",
+    "fr": "Guatemala",
+    "it": "Città del Guatemala",
+    "ru": "Гватемала"
+   },
+   "revision": 2582773301
+  },
+  "Q1563": {
+   "aliases": {
+    "de": [
+     "Villa San Cristóbal de La Habana"
+    ],
+    "en": [
+     "Habana",
+     "Havana, Cuba",
+     "La Habana"
+    ],
+    "it": [
+     "Habana",
+     "La Habana"
+    ],
+    "ru": [
+     "Сьюдад де ла Гавана",
+     "Сьюдад-де-ла-Гавана",
+     "столица Кубы"
+    ]
+   },
+   "names": {
+    "de": "Havanna",
+    "en": "Havana",
+    "fr": "La Havane",
+    "it": "L'Avana",
+    "ru": "Гавана"
+   },
+   "revision": 2582951750
+  },
+  "Q1568095": {
+   "aliases": {
+    "ru": [
+     "Пунта Кана"
+    ]
+   },
+   "names": {
+    "de": "Punta Cana",
+    "en": "Punta Cana",
+    "fr": "Punta Cana",
+    "it": "Punta Cana",
+    "ru": "Пунта-Кана"
+   },
+   "revision": 2585232652
+  },
+  "Q159457": {
+   "aliases": {
+    "en": [
+     "Faro Municipality",
+     "Faro, Portugal"
+    ]
+   },
+   "names": {
+    "de": "Faro",
+    "en": "Faro",
+    "fr": "Faro",
+    "it": "Faro",
+    "ru": "Фару"
+   },
+   "revision": 2586336020
+  },
+  "Q160544": {
+   "aliases": {
+    "de": [
+     "Candia",
+     "Hieraklion",
+     "Iraklion",
+     "Iráklion",
+     "Kandiye"
+    ],
+    "en": [
+     "Candia",
+     "Heraclion",
+     "Irakleion",
+     "Iraklion"
+    ],
+    "fr": [
+     "Handax",
+     "Heraklion",
+     "Iraklio",
+     "Iráklio"
+    ],
+    "it": [
+     "Eraklion",
+     "Herakleion",
+     "Heraklio",
+     "Heraklion",
+     "Iraclio",
+     "Irakleio",
+     "Iraklion",
+     "Iráklion"
+    ],
+    "ru": [
+     "Гераклион",
+     "Ираклио",
+     "Мегало Кастро"
+    ]
+   },
+   "names": {
+    "de": "Heraklion",
+    "en": "Heraklion",
+    "fr": "Héraklion",
+    "it": "Candia",
+    "ru": "Ираклион"
+   },
+   "revision": 2586353093
+  },
+  "Q16551": {
+   "aliases": {
+    "de": [
+     "US-VT"
+    ],
+    "en": [
+     "State of Vermont",
+     "The Green Mountain State",
+     "US-VT",
+     "Vermont, United States",
+     "Vt."
+    ],
+    "fr": [
+     "État du Vermont"
+    ],
+    "it": [
+     "Stato del Vermont"
+    ]
+   },
+   "names": {
+    "de": "Vermont",
+    "en": "Vermont",
+    "fr": "Vermont",
+    "it": "Vermont",
+    "ru": "Вермонт"
+   },
+   "revision": 2585739862
+  },
+  "Q16552": {
+   "aliases": {
+    "de": [
+     "San Diego CA"
+    ],
+    "en": [
+     "America's Finest City",
+     "SD",
+     "San Diego, CA",
+     "San Diego, Calif.",
+     "San Diego, California",
+     "Sandi",
+     "the birthplace of California"
+    ],
+    "ru": [
+     "Сан Диего",
+     "Сан-Диего, Калифорния",
+     "Сан-Диего, город"
+    ]
+   },
+   "names": {
+    "de": "San Diego",
+    "en": "San Diego",
+    "fr": "San Diego",
+    "it": "San Diego",
+    "ru": "Сан-Диего"
+   },
+   "revision": 2582779788
+  },
+  "Q16554": {
+   "aliases": {
+    "de": [
+     "Denver, Colorado"
+    ],
+    "en": [
+     "City and County of Denver",
+     "Denver, CO",
+     "Denver, Colorado",
+     "Mile High City",
+     "Queen City of the Plains",
+     "Queen City of the West"
+    ],
+    "fr": [
+     "Municipalité et comté de Denver"
+    ]
+   },
+   "names": {
+    "de": "Denver",
+    "en": "Denver",
+    "fr": "Denver",
+    "it": "Denver",
+    "ru": "Денвер"
+   },
+   "revision": 2585055389
+  },
+  "Q16555": {
+   "aliases": {
+    "en": [
+     "City of Houston",
+     "H-Town",
+     "Houston TX",
+     "Houston, TX",
+     "Petro metro",
+     "Space City",
+     "USHOU"
+    ]
+   },
+   "names": {
+    "de": "Houston",
+    "en": "Houston",
+    "fr": "Houston",
+    "it": "Houston",
+    "ru": "Хьюстон"
+   },
+   "revision": 2582779812
+  },
+  "Q16556": {
+   "aliases": {
+    "de": [
+     "Phoenix, Arizona",
+     "Valley of the Sun"
+    ],
+    "en": [
+     "City of Phoenix",
+     "PHX",
+     "Phoenix, AZ",
+     "Phoenix, Arizona",
+     "Phœnix",
+     "Valley of the Sun"
+    ]
+   },
+   "names": {
+    "de": "Phoenix",
+    "en": "Phoenix",
+    "fr": "Phoenix",
+    "it": "Phoenix",
+    "ru": "Финикс"
+   },
+   "revision": 2585047849
+  },
+  "Q16565": {
+   "aliases": {
+    "en": [
+     "Charlotte, NC",
+     "Charlotte, North Carolina"
+    ]
+   },
+   "names": {
+    "de": "Charlotte",
+    "en": "Charlotte",
+    "fr": "Charlotte",
+    "it": "Charlotte",
+    "ru": "Шарлотт"
+   },
+   "revision": 2585213958
+  },
+  "Q16572": {
+   "aliases": {
+    "en": [
+     "Can-ton",
+     "Canton",
+     "Guang",
+     "Guang Zhou Shi",
+     "Guangzhou Shi",
+     "Kuang",
+     "Kuang-chou",
+     "Kwang",
+     "Kwang-tong",
+     "Kwangchow",
+     "Kwangtong",
+     "Kwongchow",
+     "P'an",
+     "P'an-yu",
+     "P'an-yü",
+     "Pan",
+     "Pan-yu",
+     "Pan-yü",
+     "Panyu",
+     "Pun-yü",
+     "Punyü",
+     "Yang-ch'eng",
+     "Yang-cheng",
+     "Yang-ch’êng",
+     "Yangcheng"
+    ],
+    "fr": [
+     "Cantam"
+    ],
+    "ru": [
+     "Кантон"
+    ]
+   },
+   "names": {
+    "de": "Guangzhou",
+    "en": "Guangzhou",
+    "fr": "Canton",
+    "it": "Canton",
+    "ru": "Гуанчжоу"
+   },
+   "revision": 2586360912
+  },
+  "Q165972": {
+   "aliases": {
+    "de": [
+     "Das Venedig Amerikas",
+     "Ft. Lauderdale",
+     "Venedig Amerikas"
+    ],
+    "en": [
+     "Fort Lauderdale, FL",
+     "Fort Lauderdale, Florida",
+     "Ft. Lauderdale",
+     "Ft. Lauderdale, Florida"
+    ],
+    "fr": [
+     "Fort loderdale",
+     "Ft. Lauderdale"
+    ],
+    "it": [
+     "Ft. Lauderdale"
+    ],
+    "ru": [
+     "Форт Лаудердейл",
+     "Форт Лаудердэйл",
+     "Форт Лодердейл",
+     "Форт Лодердэйл",
+     "Форт-Лодердейл, Флорида"
+    ]
+   },
+   "names": {
+    "de": "Fort Lauderdale",
+    "en": "Fort Lauderdale",
+    "fr": "Fort Lauderdale",
+    "it": "Fort Lauderdale",
+    "ru": "Форт-Лодердейл"
+   },
+   "revision": 2582798233
+  },
+  "Q1663": {
+   "aliases": {
+    "de": [
+     "Spalatum",
+     "Spalatz"
+    ],
+    "en": [
+     "Spalato",
+     "Spalatum",
+     "Split (city)"
+    ],
+    "it": [
+     "Split"
+    ],
+    "ru": [
+     "Спалато",
+     "Спалатро"
+    ]
+   },
+   "names": {
+    "de": "Split",
+    "en": "Split",
+    "fr": "Split",
+    "it": "Spalato",
+    "ru": "Сплит"
+   },
+   "revision": 2587155733
+  },
+  "Q170525": {
+   "aliases": {
+    "it": [
+     "Santa Cruz do Cabo de Gué"
+    ]
+   },
+   "names": {
+    "de": "Agadir",
+    "en": "Agadir",
+    "fr": "Agadir",
+    "it": "Agadir",
+    "ru": "Агадир"
+   },
+   "revision": 2582799050
+  },
+  "Q170688": {
+   "aliases": {
+    "en": [
+     "SCS",
+     "Santa Cruz"
+    ],
+    "fr": [
+     "Santa Cruz"
+    ],
+    "ru": [
+     "Санта-Крус-де-ла-Сиерра"
+    ]
+   },
+   "names": {
+    "de": "Santa Cruz de la Sierra",
+    "en": "Santa Cruz de la Sierra",
+    "fr": "Santa Cruz de la Sierra",
+    "it": "Santa Cruz de la Sierra",
+    "ru": "Санта-Крус-де-ла-Сьерра"
+   },
+   "revision": 2586362259
+  },
+  "Q170693": {
+   "aliases": {
+    "de": [
+     "Keflavik"
+    ],
+    "en": [
+     "Keflavik"
+    ],
+    "fr": [
+     "Keflavik"
+    ],
+    "it": [
+     "Keflavik"
+    ],
+    "ru": [
+     "Кеплавик",
+     "Кефлавик"
+    ]
+   },
+   "names": {
+    "de": "Keflavík",
+    "en": "Keflavík",
+    "fr": "Keflavík",
+    "it": "Keflavík",
+    "ru": "Кеблавик"
+   },
+   "revision": 2584971376
+  },
+  "Q17151": {
+   "aliases": {
+    "de": [
+     "Saloniki"
+    ],
+    "en": [
+     "Salonica",
+     "Saloniki",
+     "Thessalonica"
+    ],
+    "fr": [
+     "Salonique"
+    ],
+    "it": [
+     "Tessalonica"
+    ],
+    "ru": [
+     "Селаник",
+     "Солун",
+     "Солунь",
+     "Терма",
+     "Фессалоники"
+    ]
+   },
+   "names": {
+    "de": "Thessaloniki",
+    "en": "Thessaloniki",
+    "fr": "Thessalonique",
+    "it": "Salonicco",
+    "ru": "Салоники"
+   },
+   "revision": 2587543852
+  },
+  "Q171617": {
+   "aliases": {
+    "de": [
+     "Município de Campinas",
+     "Vila de São Carlos"
+    ],
+    "ru": [
+     "Campinas"
+    ]
+   },
+   "names": {
+    "de": "Campinas",
+    "en": "Campinas",
+    "fr": "Campinas",
+    "it": "Campinas",
+    "ru": "Кампинас"
+   },
+   "revision": 2586337706
+  },
+  "Q1718": {
+   "aliases": {
+    "de": [
+     "DSSD",
+     "DUS",
+     "D’dorf",
+     "LHD",
+     "Landeshauptstadt Düsseldorf",
+     "Stadt Düsseldorf"
+    ],
+    "en": [
+     "Duesseldorf"
+    ],
+    "ru": [
+     "Düsseldorf"
+    ]
+   },
+   "names": {
+    "de": "Düsseldorf",
+    "en": "Düsseldorf",
+    "fr": "Düsseldorf",
+    "it": "Düsseldorf",
+    "ru": "Дюссельдорф"
+   },
+   "revision": 2584939762
+  },
+  "Q171882": {
+   "aliases": {
+    "de": [
+     "Lárnaka"
+    ],
+    "fr": [
+     "Cition",
+     "Citium",
+     "Larnaka"
+    ],
+    "it": [
+     "Cizio",
+     "Kition",
+     "Larnaka"
+    ],
+    "ru": [
+     "Китий",
+     "Китион",
+     "Ларнак (город)"
+    ]
+   },
+   "names": {
+    "de": "Larnaka",
+    "en": "Larnaca",
+    "fr": "Larnaca",
+    "it": "Larnaca",
+    "ru": "Ларнака"
+   },
+   "revision": 2583819730
+  },
+  "Q172": {
+   "aliases": {
+    "de": [
+     "City of Toronto"
+    ],
+    "en": [
+     "City of Toronto",
+     "Hogtown",
+     "T-O",
+     "The 416",
+     "The Six",
+     "Toronto, Canada",
+     "Toronto, ON",
+     "Toronto, Ontario"
+    ]
+   },
+   "names": {
+    "de": "Toronto",
+    "en": "Toronto",
+    "fr": "Toronto",
+    "it": "Toronto",
+    "ru": "Торонто"
+   },
+   "revision": 2585993867
+  },
+  "Q1722": {
+   "aliases": {
+    "de": [
+     "Ragusa"
+    ],
+    "en": [
+     "Ragusa"
+    ],
+    "fr": [
+     "Ragusa",
+     "Raguse"
+    ],
+    "it": [
+     "Dubrovnik",
+     "Ragusa di Dalmazia"
+    ]
+   },
+   "names": {
+    "de": "Dubrovnik",
+    "en": "Dubrovnik",
+    "fr": "Dubrovnik",
+    "it": "Ragusa",
+    "ru": "Дубровник"
+   },
+   "revision": 2582773476
+  },
+  "Q172267": {
+   "aliases": {
+    "en": [
+     "Bodrum, Muğla"
+    ]
+   },
+   "names": {
+    "de": "Bodrum",
+    "en": "Bodrum",
+    "fr": "Bodrum",
+    "it": "Bodrum",
+    "ru": "Бодрум"
+   },
+   "revision": 2582152346
+  },
+  "Q1726": {
+   "aliases": {
+    "de": [
+     "LH München",
+     "LHM",
+     "Landeshauptstadt München",
+     "MUC",
+     "Monachium",
+     "Stadt München"
+    ],
+    "en": [
+     "Monachium",
+     "Muenchen",
+     "Munich, Germany",
+     "Münich"
+    ],
+    "it": [
+     "Monaco"
+    ]
+   },
+   "names": {
+    "de": "München",
+    "en": "Munich",
+    "fr": "Munich",
+    "it": "Monaco di Baviera",
+    "ru": "Мюнхен"
+   },
+   "revision": 2585095746
+  },
+  "Q174": {
+   "aliases": {
+    "de": [
+     "Município de São Paulo"
+    ],
+    "en": [
+     "City of São Paulo",
+     "Saint Paul",
+     "St. Paul"
+    ],
+    "fr": [
+     "Saint-Paul",
+     "ville de São Paulo"
+    ],
+    "it": [
+     "San Paolo del Brasile"
+    ],
+    "ru": [
+     "Сан-Паулу (город)"
+    ]
+   },
+   "names": {
+    "de": "São Paulo",
+    "en": "São Paulo",
+    "fr": "São Paulo",
+    "it": "San Paolo",
+    "ru": "Сан-Паулу"
+   },
+   "revision": 2586364824
+  },
+  "Q1741": {
+   "aliases": {
+    "en": [
+     "Vienna, Austria"
+    ],
+    "ru": [
+     "Виндобона"
+    ]
+   },
+   "names": {
+    "de": "Wien",
+    "en": "Vienna",
+    "fr": "Vienne",
+    "it": "Vienna",
+    "ru": "Вена"
+   },
+   "revision": 2584676888
+  },
+  "Q174257": {
+   "aliases": {
+    "en": [
+     "Beawayes",
+     "Bieuvais",
+     "Duthil-la-Montagne",
+     "La Chaussée-de-la-Montagne"
+    ],
+    "fr": [
+     "Bracheux",
+     "Duthil-la-Montagne",
+     "La Chaussée-de-la-Montagne",
+     "Le Plouy-Louvet",
+     "Marissel",
+     "Notre-Dame-du-Thil",
+     "Notre-Dame-du-Thil (réunie à Beauvais)",
+     "Saint-Just-des-Marais",
+     "Saint-Just-des-Marais (réunie à Beauvais)",
+     "Voisinlieu",
+     "Wagicourt"
+    ],
+    "ru": [
+     "Бовэ",
+     "Цезаромагус"
+    ]
+   },
+   "names": {
+    "de": "Beauvais",
+    "en": "Beauvais",
+    "fr": "Beauvais",
+    "it": "Beauvais",
+    "ru": "Бове"
+   },
+   "revision": 2586619706
+  },
+  "Q1748": {
+   "aliases": {
+    "de": [
+     "Hafnia",
+     "Kobenhaven"
+    ],
+    "en": [
+     "CPH",
+     "Copenhagen, Denmark",
+     "Hafn",
+     "KBH",
+     "Kbh.",
+     "Kobenhavn",
+     "Kopenhagen",
+     "Köbenhavn"
+    ]
+   },
+   "names": {
+    "de": "Kopenhagen",
+    "en": "Copenhagen",
+    "fr": "Copenhague",
+    "it": "Copenaghen",
+    "ru": "Копенгаген"
+   },
+   "revision": 2586724104
+  },
+  "Q1754": {
+   "aliases": {
+    "en": [
+     "STHLM",
+     "Sthlm"
+    ],
+    "fr": [
+     "STHLM"
+    ]
+   },
+   "names": {
+    "de": "Stockholm",
+    "en": "Stockholm",
+    "fr": "Stockholm",
+    "it": "Stoccolma",
+    "ru": "Стокгольм"
+   },
+   "revision": 2582773667
+  },
+  "Q1754965": {
+   "aliases": {
+    "de": [
+     "Chicagoland",
+     "Greater Chicago"
+    ],
+    "en": [
+     "Chicago-Naperville-Elgin, IL-IN-WI Metropolitan Statistical Area",
+     "Chicagoland",
+     "Chicago–Naperville–Elgin metropolitan statistical area",
+     "Greater Chicago"
+    ],
+    "fr": [
+     "Chicago metropolitan area",
+     "Chicagoland"
+    ],
+    "it": [
+     "Chicagoland"
+    ]
+   },
+   "names": {
+    "de": "Metropolregion Chicago",
+    "en": "Chicago metropolitan area",
+    "fr": "aire métropolitaine de Chicago",
+    "it": "area metropolitana di Chicago",
+    "ru": "Большой Чикаго"
+   },
+   "revision": 2547466288
+  },
+  "Q1757": {
+   "aliases": {
+    "en": [
+     "Helsingia",
+     "Helsingin kaupunki",
+     "Hesa",
+     "Stadi"
+    ],
+    "ru": [
+     "Гельсингфорс",
+     "Гельсинки",
+     "Хельсингфорс"
+    ]
+   },
+   "names": {
+    "de": "Helsinki",
+    "en": "Helsinki",
+    "fr": "Helsinki",
+    "it": "Helsinki",
+    "ru": "Хельсинки"
+   },
+   "revision": 2586706613
+  },
+  "Q1761": {
+   "aliases": {
+    "en": [
+     "City of Dublin",
+     "Dublin city",
+     "Dublin, Ireland"
+    ],
+    "fr": [
+     "Duibhlinn"
+    ],
+    "ru": [
+     "столица Ирландии"
+    ]
+   },
+   "names": {
+    "de": "Dublin",
+    "en": "Dublin",
+    "fr": "Dublin",
+    "it": "Dublino",
+    "ru": "Дублин"
+   },
+   "revision": 2582909698
+  },
+  "Q1770": {
+   "aliases": {
+    "en": [
+     "Kolywan",
+     "Lindanäs",
+     "Lyndanisse",
+     "Reuel",
+     "Revel",
+     "Rewel",
+     "Tallinn, Estonia"
+    ],
+    "ru": [
+     "Колывань",
+     "Ревель",
+     "Таллинн"
+    ]
+   },
+   "names": {
+    "de": "Tallinn",
+    "en": "Tallinn",
+    "fr": "Tallinn",
+    "it": "Tallinn",
+    "ru": "Таллин"
+   },
+   "revision": 2584939278
+  },
+  "Q1771398": {
+   "aliases": {},
+   "names": {
+    "de": "Riffa",
+    "en": "Riffa",
+    "fr": "Riffa",
+    "it": "Riffa",
+    "ru": "Риффа"
+   },
+   "revision": 2585419419
+  },
+  "Q1773": {
+   "aliases": {
+    "en": [
+     "Rige",
+     "Riia",
+     "Rija",
+     "Rīgõ"
+    ]
+   },
+   "names": {
+    "de": "Riga",
+    "en": "Riga",
+    "fr": "Riga",
+    "it": "Riga",
+    "ru": "Рига"
+   },
+   "revision": 2587068799
+  },
+  "Q1780": {
+   "aliases": {
+    "de": [
+     "Pressburg",
+     "Preßburg"
+    ],
+    "fr": [
+     "Presbourg"
+    ],
+    "ru": [
+     "Истрополис",
+     "Пожонь",
+     "Пресбург",
+     "Прессбург",
+     "Прешпорек",
+     "Прешпорок"
+    ]
+   },
+   "names": {
+    "de": "Bratislava",
+    "en": "Bratislava",
+    "fr": "Bratislava",
+    "it": "Bratislava",
+    "ru": "Братислава"
+   },
+   "revision": 2584443044
+  },
+  "Q1781": {
+   "aliases": {
+    "de": [
+     "Alt-Ofen",
+     "Ofen"
+    ],
+    "en": [
+     "Alt-Ofen",
+     "Buda",
+     "Buda Pest",
+     "Buda-Pest",
+     "Buda-Pesth",
+     "Budapest, Hungary",
+     "Budapesta",
+     "Budapeszt",
+     "Budapešť",
+     "Budim",
+     "Budon",
+     "Budín",
+     "Ofen",
+     "Pest",
+     "Pešta",
+     "Pešť"
+    ]
+   },
+   "names": {
+    "de": "Budapest",
+    "en": "Budapest",
+    "fr": "Budapest",
+    "it": "Budapest",
+    "ru": "Будапешт"
+   },
+   "revision": 2583197817
+  },
+  "Q1792": {
+   "aliases": {
+    "en": [
+     "Dantzick",
+     "Dantzig",
+     "Gdansk",
+     "Gedanum"
+    ],
+    "fr": [
+     "Dantzig",
+     "Danzig"
+    ],
+    "ru": [
+     "Данциг"
+    ]
+   },
+   "names": {
+    "de": "Danzig",
+    "en": "Gdańsk",
+    "fr": "Gdańsk",
+    "it": "Danzica",
+    "ru": "Гданьск"
+   },
+   "revision": 2582773851
+  },
+  "Q179295": {
+   "aliases": {
+    "en": [
+     "DFW",
+     "Dallas-Fort Worth",
+     "Dallas-Fort Worth Metroplex",
+     "Dallas-Fort Worth-Arlington",
+     "Dallas-Fort Worth-Arlington MSA",
+     "Dallas-Fort Worth-Arlington, TX Metropolitan Statistical Area",
+     "Dallas–Fort Worth metroplex"
+    ],
+    "ru": [
+     "конурбация Даллас — Форт-Уэрт"
+    ]
+   },
+   "names": {
+    "de": "Dallas-Fort-Worth-Metroplex",
+    "en": "Dallas-Fort Worth metroplex",
+    "fr": "Dallas/Fort Worth Metroplex",
+    "it": "Dallas-Fort Worth Metroplex",
+    "ru": "Метроплекс Даллас — Форт-Уэрт"
+   },
+   "revision": 2572378410
+  },
+  "Q1794": {
+   "aliases": {
+    "de": [
+     "FFM",
+     "Ffm",
+     "Ffm.",
+     "Fft.",
+     "Franckfurt am Mayn",
+     "Frankfurt a. M.",
+     "Frankfurt a. Main",
+     "Frankfurt a.M.",
+     "Internationale Messestadt"
+    ],
+    "en": [
+     "Francfort",
+     "Frankfurt am Main",
+     "Frankfurt am Main, Germany",
+     "Frankfurt, Germany",
+     "Kreisfreie Stadt Frankfurt am Main"
+    ],
+    "fr": [
+     "Francfort",
+     "Francfort-sur-le-Mein",
+     "Francfort-sur-le-main"
+    ],
+    "it": [
+     "Francfort"
+    ],
+    "ru": [
+     "Франкфурт",
+     "Франкфурт-ам-Майн"
+    ]
+   },
+   "names": {
+    "de": "Frankfurt am Main",
+    "en": "Frankfurt",
+    "fr": "Francfort-sur-le-Main",
+    "it": "Francoforte sul Meno",
+    "ru": "Франкфурт-на-Майне"
+   },
+   "revision": 2585650091
+  },
+  "Q1800": {
+   "aliases": {
+    "en": [
+     "Cochin",
+     "Kochi, India"
+    ],
+    "fr": [
+     "Cotchin",
+     "Kochi"
+    ],
+    "it": [
+     "Cochin"
+    ],
+    "ru": [
+     "Кочи",
+     "Коччи"
+    ]
+   },
+   "names": {
+    "de": "Kochi",
+    "en": "Kochi",
+    "fr": "Cochin",
+    "it": "Kochi",
+    "ru": "Кочин"
+   },
+   "revision": 2582773903
+  },
+  "Q180918": {
+   "aliases": {
+    "de": [
+     "Nea Paphos",
+     "Pafos"
+    ],
+    "en": [
+     "New Paphos",
+     "Pafos",
+     "Paphos, Cyprus",
+     "Páfos"
+    ],
+    "fr": [
+     "Pafos",
+     "Páfos"
+    ],
+    "it": [
+     "Paphos"
+    ]
+   },
+   "names": {
+    "de": "Paphos",
+    "en": "Paphos",
+    "fr": "Paphos",
+    "it": "Pafo",
+    "ru": "Пафос"
+   },
+   "revision": 2575331852
+  },
+  "Q18094": {
+   "aliases": {
+    "de": [
+     "Urban Honolulu"
+    ],
+    "en": [
+     "Hanarourou",
+     "Honolulu CDP",
+     "Honolulu, HI",
+     "Urban Honolulu"
+    ]
+   },
+   "names": {
+    "de": "Honolulu",
+    "en": "Honolulu",
+    "fr": "Honolulu",
+    "it": "Honolulu",
+    "ru": "Гонолулу"
+   },
+   "revision": 2585111575
+  },
+  "Q18125": {
+   "aliases": {
+    "en": [
+     "Capital of the North",
+     "Cottonopolis",
+     "Madchester",
+     "Manchester, England",
+     "Manchester, Lancashire",
+     "Manchester, UK",
+     "Warehouse City"
+    ],
+    "it": [
+     "Città di Manchester"
+    ]
+   },
+   "names": {
+    "de": "Manchester",
+    "en": "Manchester",
+    "fr": "Manchester",
+    "it": "Manchester",
+    "ru": "Манчестер"
+   },
+   "revision": 2582780055
+  },
+  "Q182299": {
+   "aliases": {
+    "de": [
+     "Chaniá",
+     "Hania",
+     "Kanea"
+    ],
+    "en": [
+     "Canea",
+     "Chaniá",
+     "Haniá",
+     "Hanya"
+    ],
+    "fr": [
+     "Canée",
+     "Chaniá",
+     "La Canee"
+    ],
+    "it": [
+     "Canea",
+     "Chania",
+     "Hania",
+     "Hanià",
+     "Haniá"
+    ],
+    "ru": [
+     "Канеа",
+     "Хания"
+    ]
+   },
+   "names": {
+    "de": "Chania",
+    "en": "Chania",
+    "fr": "La Canée",
+    "it": "La Canea",
+    "ru": "Ханья"
+   },
+   "revision": 2586353714
+  },
+  "Q182565": {
+   "aliases": {
+    "de": [
+     "TH-83"
+    ],
+    "en": [
+     "Phuket Province"
+    ],
+    "fr": [
+     "Djonkseylon",
+     "Salanga",
+     "province de Phuket"
+    ],
+    "it": [
+     "Phuket"
+    ],
+    "ru": [
+     "Бхукет",
+     "Провинция Пхукет",
+     "Пукет"
+    ]
+   },
+   "names": {
+    "de": "Phuket",
+    "en": "Phuket",
+    "fr": "Phuket",
+    "it": "provincia di Phuket",
+    "ru": "Пхукет"
+   },
+   "revision": 2586362519
+  },
+  "Q182625": {
+   "aliases": {
+    "de": [
+     "Windsor, Ontario"
+    ],
+    "en": [
+     "City of Windsor",
+     "Windsor, ON",
+     "Windsor, Ontario"
+    ],
+    "ru": [
+     "Виндзор",
+     "Уиндсор"
+    ]
+   },
+   "names": {
+    "de": "Windsor",
+    "en": "Windsor",
+    "fr": "Windsor",
+    "it": "Windsor",
+    "ru": "Уинсор"
+   },
+   "revision": 2586353733
+  },
+  "Q1842": {
+   "aliases": {
+    "de": [
+     "Luxembourg",
+     "Luxemburg-Stadt",
+     "Stadt Luxemburg"
+    ],
+    "en": [
+     "City of Luxembourg",
+     "Luxembourg City",
+     "Luxemburg"
+    ],
+    "fr": [
+     "Luxembourg-Ville",
+     "Ville de Luxembourg"
+    ],
+    "ru": [
+     "Город Люксембург"
+    ]
+   },
+   "names": {
+    "de": "Luxemburg",
+    "en": "Luxembourg",
+    "fr": "Luxembourg",
+    "it": "Lussemburgo",
+    "ru": "Люксембург"
+   },
+   "revision": 2583322574
+  },
+  "Q184409": {
+   "aliases": {
+    "ru": [
+     "Гуарульос"
+    ]
+   },
+   "names": {
+    "de": "Guarulhos",
+    "en": "Guarulhos",
+    "fr": "Guarulhos",
+    "it": "Guarulhos",
+    "ru": "Гуарульюс"
+   },
+   "revision": 2577830628
+  },
+  "Q1850": {
+   "aliases": {},
+   "names": {
+    "de": "Phnom Penh",
+    "en": "Phnom Penh",
+    "fr": "Phnom Penh",
+    "it": "Phnom Penh",
+    "ru": "Пномпень"
+   },
+   "revision": 2585712035
+  },
+  "Q1854": {
+   "aliases": {
+    "de": [
+     "Saigon"
+    ],
+    "en": [
+     "Gia Định",
+     "HCM City",
+     "HCMC",
+     "Ho Chi Minh",
+     "Hôchiminh Ville",
+     "Prey Nokor",
+     "Sai Gon",
+     "Saigon",
+     "Saïgon",
+     "Sài Gòn",
+     "Thành Phố Hồ Chí Minh",
+     "Thành-Phô Hồ Chí Minh"
+    ],
+    "fr": [
+     "Chợ Lớn",
+     "Gia Định",
+     "Hô Chi Minh Ville",
+     "Hô Chi Minh-ville",
+     "Prey Nokor",
+     "Saigon",
+     "Saïgon",
+     "Sài Thành",
+     "Thành phố Hồ Chí Minh"
+    ],
+    "it": [
+     "Saigon"
+    ],
+    "ru": [
+     "Сайгон"
+    ]
+   },
+   "names": {
+    "de": "Ho-Chi-Minh-Stadt",
+    "en": "Ho Chi Minh City",
+    "fr": "Hô Chi Minh-Ville",
+    "it": "Ho Chi Minh",
+    "ru": "Хошимин"
+   },
+   "revision": 2585739340
+  },
+  "Q1858": {
+   "aliases": {
+    "en": [
+     "Dong Do",
+     "Ha Noi",
+     "Hà Nội",
+     "Thang Long",
+     "Tonkin",
+     "Đại La"
+    ],
+    "fr": [
+     "Hanoi",
+     "Hà Nội"
+    ],
+    "it": [
+     "Hanoï"
+    ]
+   },
+   "names": {
+    "de": "Hanoi",
+    "en": "Hanoi",
+    "fr": "Hanoï",
+    "it": "Hanoi",
+    "ru": "Ханой"
+   },
+   "revision": 2582934684
+  },
+  "Q1861": {
+   "aliases": {
+    "de": [
+     "Krung Thep Mahanakhon Amon Rattanakosin Mahinthara Ayuthaya Mahadilok Phop Noppharat Ratchathani Burirom Udomratchaniwet Mahasathan Amon Piman Awatan Sathit Sakkathattiya Witsanukam Prasit"
+    ],
+    "en": [
+     "Bangkok, Thailand",
+     "Krung Thep",
+     "Krungthepmahanakhon Amonrattanakosin Mahintharayutthaya Mahadilokphop Noppharatratchathaniburirom Udomratchaniwetmahasathan Amonphimanawatansathit Sakkathattiyawitsanukamprasit",
+     "Sia-Yut'hia"
+    ],
+    "fr": [
+     "Krung Thep",
+     "Krungthep mahanakhon amon rattanakosin mahintara ayuthaya mahadilok phop noppharat ratchathani burirom udomratchaniwet mahasathan amon piman awatan sathit sakkathattiya witsanukam prasit",
+     "Krungthepmahanakhon Amonrattanakosin Mahintharayutthaya Mahadilokphop Noppharatratchathaniburirom Udomratchaniwetmahasathan Amonphimanawatansathit Sakkathattiyawitsanukamprasit"
+    ]
+   },
+   "names": {
+    "de": "Bangkok",
+    "en": "Bangkok",
+    "fr": "Bangkok",
+    "it": "Bangkok",
+    "ru": "Бангкок"
+   },
+   "revision": 2582908253
+  },
+  "Q1865": {
+   "aliases": {
+    "de": [
+     "KL"
+    ],
+    "en": [
+     "Federal Territory of Kuala Lumpur",
+     "K.L.",
+     "KL"
+    ],
+    "fr": [
+     "KL"
+    ],
+    "it": [
+     "KL"
+    ]
+   },
+   "names": {
+    "de": "Kuala Lumpur",
+    "en": "Kuala Lumpur",
+    "fr": "Kuala Lumpur",
+    "it": "Kuala Lumpur",
+    "ru": "Куала-Лумпур"
+   },
+   "revision": 2583324163
+  },
+  "Q1867": {
+   "aliases": {
+    "en": [
+     "City of Taipei",
+     "Tai Pei",
+     "Taibei",
+     "Taihoku",
+     "Taipak",
+     "Taipei City",
+     "Tanshoui",
+     "The City of Azaleas",
+     "Thoipet",
+     "Thòi-pet",
+     "Tâi-pak"
+    ],
+    "fr": [
+     "Taibei",
+     "Tanshoui",
+     "Tanshouï"
+    ],
+    "it": [
+     "Tai Pei",
+     "Taipei City"
+    ],
+    "ru": [
+     "Тай-пак",
+     "Тайхоку"
+    ]
+   },
+   "names": {
+    "de": "Taipeh",
+    "en": "Taipei",
+    "fr": "Taipei",
+    "it": "Taipei",
+    "ru": "Тайбэй"
+   },
+   "revision": 2583237921
+  },
+  "Q187027": {
+   "aliases": {
+    "de": [
+     "Kós"
+    ],
+    "en": [
+     "Cos"
+    ],
+    "fr": [
+     "Île de Cos"
+    ],
+    "it": [
+     "Cos",
+     "Kos"
+    ]
+   },
+   "names": {
+    "de": "Kos",
+    "en": "Kos",
+    "fr": "Kos",
+    "it": "Coo",
+    "ru": "Кос"
+   },
+   "revision": 2578612649
+  },
+  "Q187284": {
+   "aliases": {
+    "de": [
+     "Ghurdaqa",
+     "al-Ghardaqa",
+     "al-Ghurdaqa"
+    ],
+    "fr": [
+     "Hourghada"
+    ],
+    "it": [
+     "Hurgada",
+     "Orgada",
+     "Urgada"
+    ]
+   },
+   "names": {
+    "de": "Hurghada",
+    "en": "Hurghada",
+    "fr": "Hurghada",
+    "it": "Hurghada",
+    "ru": "Хургада"
+   },
+   "revision": 2584978515
+  },
+  "Q188938": {
+   "aliases": {
+    "de": [
+     "Dschirba",
+     "Jerba"
+    ],
+    "en": [
+     "Djerba‎ Island",
+     "Jarbah"
+    ],
+    "fr": [
+     "Jerba"
+    ],
+    "it": [
+     "Djerba",
+     "Girba",
+     "Jerba"
+    ]
+   },
+   "names": {
+    "de": "Djerba",
+    "en": "Djerba",
+    "fr": "Djerba",
+    "it": "Gerba",
+    "ru": "Джерба"
+   },
+   "revision": 2581721752
+  },
+  "Q1891": {
+   "aliases": {
+    "en": [
+     "Bologna, Italy"
+    ],
+    "fr": [
+     "Bologna"
+    ],
+    "it": [
+     "La dotta"
+    ]
+   },
+   "names": {
+    "de": "Bologna",
+    "en": "Bologna",
+    "fr": "Bologne",
+    "it": "Bologna",
+    "ru": "Болонья"
+   },
+   "revision": 2582774037
+  },
+  "Q189133": {
+   "aliases": {
+    "en": [
+     "Cairns, Australia",
+     "Cairns, Queensland"
+    ],
+    "ru": [
+     "Норт-Кэрнс"
+    ]
+   },
+   "names": {
+    "de": "Cairns",
+    "en": "Cairns",
+    "fr": "Cairns",
+    "it": "Cairns",
+    "ru": "Кэрнс"
+   },
+   "revision": 2563903874
+  },
+  "Q1897": {
+   "aliases": {
+    "en": [
+     "Caralis",
+     "Casteddu de Càlaris",
+     "Mint of Caralis"
+    ],
+    "fr": [
+     "Casteddu de Càlaris"
+    ]
+   },
+   "names": {
+    "de": "Cagliari",
+    "en": "Cagliari",
+    "fr": "Cagliari",
+    "it": "Cagliari",
+    "ru": "Кальяри"
+   },
+   "revision": 2582110010
+  },
+  "Q190210": {
+   "aliases": {
+    "de": [
+     "Mýkonos"
+    ],
+    "en": [
+     "Mint of Myconos",
+     "Myconos"
+    ],
+    "fr": [
+     "Myconos",
+     "Mýkonos"
+    ],
+    "it": [
+     "Miconio",
+     "Micono",
+     "Mìcono"
+    ]
+   },
+   "names": {
+    "de": "Mykonos",
+    "en": "Mykonos",
+    "fr": "Mykonos",
+    "it": "Mykonos",
+    "ru": "Миконос"
+   },
+   "revision": 2555307345
+  },
+  "Q1903": {
+   "aliases": {},
+   "names": {
+    "de": "Catania",
+    "en": "Catania",
+    "fr": "Catane",
+    "it": "Catania",
+    "ru": "Катания"
+   },
+   "revision": 2582397105
+  },
+  "Q192534": {
+   "aliases": {
+    "de": [
+     "Forteventura"
+    ],
+    "fr": [
+     "Centuria",
+     "Fortaventure"
+    ]
+   },
+   "names": {
+    "de": "Fuerteventura",
+    "en": "Fuerteventura",
+    "fr": "Fuerteventura",
+    "it": "Fuerteventura",
+    "ru": "Фуэртевентура"
+   },
+   "revision": 2573099547
+  },
+  "Q1930": {
+   "aliases": {
+    "de": [
+     "Ottawa, Ontario"
+    ],
+    "en": [
+     "City of Ottawa",
+     "Ottawa, ON",
+     "Ottawa, Ontario"
+    ],
+    "fr": [
+     "Ottawa (Ontario)",
+     "Ville d'Ottawa"
+    ]
+   },
+   "names": {
+    "de": "Ottawa",
+    "en": "Ottawa",
+    "fr": "Ottawa",
+    "it": "Ottawa",
+    "ru": "Оттава"
+   },
+   "revision": 2585827357
+  },
+  "Q1953": {
+   "aliases": {
+    "de": [
+     "Erivan",
+     "Eriwan"
+    ],
+    "en": [
+     "Erivan",
+     "Iravan",
+     "Irevan",
+     "Ravan",
+     "Revan",
+     "The Pink City"
+    ],
+    "fr": [
+     "Iérevan",
+     "Érévan"
+    ],
+    "it": [
+     "Jerevan"
+    ],
+    "ru": [
+     "Эривань"
+    ]
+   },
+   "names": {
+    "de": "Jerewan",
+    "en": "Yerevan",
+    "fr": "Erevan",
+    "it": "Erevan",
+    "ru": "Ереван"
+   },
+   "revision": 2583290864
+  },
+  "Q1960": {
+   "aliases": {
+    "de": [
+     "Dar Es Salaam",
+     "Dar as-Salam",
+     "Mzizima"
+    ],
+    "fr": [
+     "Dar Es Salam",
+     "Dar es Salaam"
+    ]
+   },
+   "names": {
+    "de": "Daressalam",
+    "en": "Dar es Salaam",
+    "fr": "Dar es Salam",
+    "it": "Dar es Salaam",
+    "ru": "Дар-эс-Салам"
+   },
+   "revision": 2582960458
+  },
+  "Q19660": {
+   "aliases": {
+    "de": [
+     "Bucharest",
+     "Bucuresti",
+     "București",
+     "RO-B"
+    ],
+    "en": [
+     "Bucharest, Romania",
+     "Bucuresti",
+     "Bucureşti",
+     "București",
+     "Little Paris",
+     "Paris of the East"
+    ],
+    "fr": [
+     "Bucuresti",
+     "Bucureşti",
+     "Paris des Balkans",
+     "capitale de la Roumanie",
+     "municipalité de Bucarest",
+     "petit Paris",
+     "petit Paris des Balkans"
+    ],
+    "it": [
+     "Bucharest",
+     "Bucuresţi"
+    ],
+    "ru": [
+     "Букурешти"
+    ]
+   },
+   "names": {
+    "de": "Bukarest",
+    "en": "Bucharest",
+    "fr": "Bucarest",
+    "it": "Bucarest",
+    "ru": "Бухарест"
+   },
+   "revision": 2583197791
+  },
+  "Q19689": {
+   "aliases": {
+    "de": [
+     "Tirona"
+    ]
+   },
+   "names": {
+    "de": "Tirana",
+    "en": "Tirana",
+    "fr": "Tirana",
+    "it": "Tirana",
+    "ru": "Тирана"
+   },
+   "revision": 2583290508
+  },
+  "Q19903474": {
+   "aliases": {},
+   "names": {
+    "en": "Beirut III"
+   },
+   "revision": 2563351676
+  },
+  "Q200772": {
+   "aliases": {},
+   "names": {
+    "de": "Baltra",
+    "en": "Baltra Island",
+    "fr": "île Baltra",
+    "ru": "Бальтра"
+   },
+   "revision": 2560976878
+  },
+  "Q201516": {
+   "aliases": {
+    "en": [
+     "Miami Beach, FL",
+     "Miami Beach, Florida"
+    ]
+   },
+   "names": {
+    "de": "Miami Beach",
+    "en": "Miami Beach",
+    "fr": "Miami Beach",
+    "it": "Miami Beach",
+    "ru": "Майами-Бич"
+   },
+   "revision": 2585746036
+  },
+  "Q203995": {
+   "aliases": {
+    "de": [
+     "Southend"
+    ],
+    "en": [
+     "Southend",
+     "Southend on Sea"
+    ],
+    "fr": [
+     "Southend",
+     "Southend-sur-Mer"
+    ],
+    "it": [
+     "Southend on Sea"
+    ],
+    "ru": [
+     "Саутэнд-он-Си"
+    ]
+   },
+   "names": {
+    "de": "Southend-on-Sea",
+    "en": "Southend-on-Sea",
+    "fr": "Southend-on-Sea",
+    "it": "Southend-on-Sea",
+    "ru": "Саутенд-он-Си"
+   },
+   "revision": 2582804138
+  },
+  "Q2044": {
+   "aliases": {
+    "en": [
+     "Florence Municipality",
+     "Florence, Italy",
+     "Florence, Tuscany"
+    ],
+    "fr": [
+     "Florence, Toscane"
+    ],
+    "it": [
+     "Comune di Firenze",
+     "Fiorenza",
+     "Firenze, Italia",
+     "Firenze, Toscana",
+     "Florentia"
+    ]
+   },
+   "names": {
+    "de": "Florenz",
+    "en": "Florence",
+    "fr": "Florence",
+    "it": "Firenze",
+    "ru": "Флоренция"
+   },
+   "revision": 2585290497
+  },
+  "Q205832": {
+   "aliases": {
+    "de": [
+     "Korfu-Stadt"
+    ],
+    "en": [
+     "Kerkyra"
+    ],
+    "fr": [
+     "Corfou-ville",
+     "Kerkyra",
+     "Ville de Corfou"
+    ],
+    "ru": [
+     "Корфу"
+    ]
+   },
+   "names": {
+    "de": "Korfu Stadt",
+    "en": "Corfu",
+    "fr": "Corfou",
+    "it": "Corfù",
+    "ru": "Керкира"
+   },
+   "revision": 2578120352
+  },
+  "Q20618929": {
+   "aliases": {},
+   "names": {},
+   "revision": 1035306622
+  },
+  "Q208715": {
+   "aliases": {
+    "de": [
+     "Munastir"
+    ],
+    "en": [
+     "Mīstīr"
+    ]
+   },
+   "names": {
+    "de": "Monastir",
+    "en": "Monastir",
+    "fr": "Monastir",
+    "it": "Monastir",
+    "ru": "Монастир"
+   },
+   "revision": 2585602662
+  },
+  "Q20934": {
+   "aliases": {
+    "de": [
+     "Inch'ŏn",
+     "Inchon",
+     "Inchŏn",
+     "Intschon",
+     "Intschön"
+    ],
+    "en": [
+     "Chemulpo",
+     "Inch'on",
+     "Inchon",
+     "Jemulpo"
+    ],
+    "fr": [
+     "Inchon",
+     "Ville métropolitaine de Incheon"
+    ],
+    "ru": [
+     "Чемульпо"
+    ]
+   },
+   "names": {
+    "de": "Incheon",
+    "en": "Incheon",
+    "fr": "Incheon",
+    "it": "Incheon",
+    "ru": "Инчхон"
+   },
+   "revision": 2586210293
+  },
+  "Q21197": {
+   "aliases": {
+    "de": [
+     "Chisinau",
+     "Chișinău",
+     "Kischenau",
+     "Kischenew",
+     "Kischineu",
+     "Kischinew",
+     "Kischinjow",
+     "Kishinau"
+    ],
+    "en": [
+     "Chisinau",
+     "Chisnau",
+     "Chişinău",
+     "Keshenev",
+     "Keshinov",
+     "Khisinau",
+     "Kischinew",
+     "Kischiniov",
+     "Kiscinev",
+     "Kishinef",
+     "Kishinev",
+     "Kishinëv",
+     "Kiszyniów",
+     "Kişinev",
+     "Kišinìv",
+     "Kyshyniv"
+    ],
+    "fr": [
+     "Capitale de la Moldavie",
+     "Chisinau",
+     "Chisinău",
+     "Chişinau",
+     "Chişinău",
+     "Kichinev",
+     "Kichiniov",
+     "Kischinev",
+     "Kishinev",
+     "Kishinew",
+     "Kishinyov",
+     "Кишинёв"
+    ],
+    "it": [
+     "Chisinau",
+     "Chişinău",
+     "Kishinev",
+     "Kishinev / Chisinau",
+     "Kišinev"
+    ],
+    "ru": [
+     "Кишинев",
+     "Кишинэу"
+    ]
+   },
+   "names": {
+    "de": "Kischinau",
+    "en": "Chișinău",
+    "fr": "Chișinău",
+    "it": "Chișinău",
+    "ru": "Кишинёв"
+   },
+   "revision": 2583197909
+  },
+  "Q211970": {
+   "aliases": {
+    "en": [
+     "Kibuga mu Uganda",
+     "Mu kyondo",
+     "Ntebe"
+    ]
+   },
+   "names": {
+    "de": "Entebbe",
+    "en": "Entebbe",
+    "fr": "Entebbe",
+    "it": "Entebbe",
+    "ru": "Энтеббе"
+   },
+   "revision": 2585943483
+  },
+  "Q213205": {
+   "aliases": {
+    "en": [
+     "Bay Area, CA",
+     "Bay Area, California",
+     "SF Bay area",
+     "SFBA",
+     "San Francisco Bay Area, CA",
+     "San Francisco Bay Area, California",
+     "San Francisco Bay Region",
+     "San Jose-Sunnyvale-Santa Clara",
+     "The Bay Area"
+    ],
+    "fr": [
+     "Region urbaine de San Francisco",
+     "Région urbaine de san francisco"
+    ]
+   },
+   "names": {
+    "de": "San Francisco Bay Area",
+    "en": "San Francisco Bay Area",
+    "fr": "région de la baie de San Francisco",
+    "it": "San Francisco Bay Area",
+    "ru": "Область залива Сан-Франциско"
+   },
+   "revision": 2580171147
+  },
+  "Q21487155": {
+   "aliases": {
+    "de": [
+     "GB-SOS"
+    ],
+    "en": [
+     "Borough of Southend-on-Sea",
+     "County Borough of Southend-on-Sea"
+    ]
+   },
+   "names": {
+    "de": "Southend-on-Sea",
+    "en": "Southend-on-Sea",
+    "it": "Southend-on-Sea",
+    "ru": "Саутенд-он-Си"
+   },
+   "revision": 2553522657
+  },
+  "Q216": {
+   "aliases": {
+    "de": [
+     "Wilna",
+     "Wilne",
+     "ווילנע"
+    ],
+    "en": [
+     "Vilnia",
+     "Vilno",
+     "Vilnyus",
+     "Vilnė",
+     "Viĺnia",
+     "Viļņa"
+    ],
+    "fr": [
+     "Vilnious",
+     "Vilnė",
+     "Wilne",
+     "Wilnja",
+     "Wilnjus"
+    ],
+    "ru": [
+     "Вильна",
+     "Вильно"
+    ]
+   },
+   "names": {
+    "de": "Vilnius",
+    "en": "Vilnius",
+    "fr": "Vilnius",
+    "it": "Vilnius",
+    "ru": "Вильнюс"
+   },
+   "revision": 2585290902
+  },
+  "Q216065": {
+   "aliases": {
+    "de": [
+     "Austlandet",
+     "Ostland",
+     "Ostlandet",
+     "Östland",
+     "Östlandet",
+     "Østland"
+    ],
+    "fr": [
+     "Austlandet",
+     "Ostlandet"
+    ],
+    "it": [
+     "Ostlandet"
+    ],
+    "ru": [
+     "Восточная Норвегия",
+     "Эстланд"
+    ]
+   },
+   "names": {
+    "de": "Østlandet",
+    "en": "Eastern Norway",
+    "fr": "Østlandet",
+    "it": "Østlandet",
+    "ru": "Эстланн"
+   },
+   "revision": 2516508966
+  },
+  "Q216912": {
+   "aliases": {
+    "en": [
+     "Mugla"
+    ],
+    "fr": [
+     "Mugla"
+    ]
+   },
+   "names": {
+    "de": "Muğla",
+    "en": "Muğla",
+    "fr": "Muğla",
+    "it": "Muğla",
+    "ru": "Мугла"
+   },
+   "revision": 2586355432
+  },
+  "Q217216": {
+   "aliases": {
+    "ru": [
+     "Бульон"
+    ]
+   },
+   "names": {
+    "de": "Bouillon",
+    "en": "Bouillon",
+    "fr": "Bouillon",
+    "it": "Buglione",
+    "ru": "Буйон"
+   },
+   "revision": 2586796996
+  },
+  "Q220": {
+   "aliases": {
+    "de": [
+     "Die Ewige Stadt"
+    ],
+    "en": [
+     "Capital of the World",
+     "City of Marble",
+     "City of Seven Hills",
+     "Eternal City",
+     "Rome, Italy",
+     "The Capital of the World",
+     "The City of Marble",
+     "The Eternal City"
+    ],
+    "fr": [
+     "La ville aux sept collines",
+     "La ville éternelle",
+     "l'Urbs"
+    ],
+    "it": [
+     "Caput Mundi",
+     "Città dei sette colli",
+     "Città di Roma",
+     "Città eterna",
+     "RM",
+     "Urbe"
+    ],
+    "ru": [
+     "Вечный город"
+    ]
+   },
+   "names": {
+    "de": "Rom",
+    "en": "Rome",
+    "fr": "Rome",
+    "it": "Roma",
+    "ru": "Рим"
+   },
+   "revision": 2584863771
+  },
+  "Q221350": {
+   "aliases": {
+    "it": [
+     "Cavtat"
+    ]
+   },
+   "names": {
+    "de": "Cavtat",
+    "en": "Cavtat",
+    "fr": "Cavtat",
+    "it": "Ragusa Vecchia",
+    "ru": "Цавтат"
+   },
+   "revision": 2584451559
+  },
+  "Q2222874": {
+   "aliases": {
+    "de": [
+     "Sansibar-Stadt",
+     "Zanzibar City",
+     "Zanzibar-Stadt"
+    ],
+    "en": [
+     "Zanzibar",
+     "Zanzibar Town"
+    ],
+    "fr": [
+     "Mji Mkongwe",
+     "Zanzibar City",
+     "Zanzibar city"
+    ]
+   },
+   "names": {
+    "de": "Sansibar Stadt",
+    "en": "Zanzibar City",
+    "fr": "Zanzibar",
+    "it": "Zanzibar",
+    "ru": "Занзибар"
+   },
+   "revision": 2582803965
+  },
+  "Q223469": {
+   "aliases": {
+    "de": [
+     "ME-19",
+     "Teodo",
+     "Téodo"
+    ],
+    "en": [
+     "Teodo"
+    ],
+    "fr": [
+     "Teodo"
+    ]
+   },
+   "names": {
+    "de": "Tivat",
+    "en": "Tivat",
+    "fr": "Tivat",
+    "it": "Teodo",
+    "ru": "Тиват"
+   },
+   "revision": 2584143262
+  },
+  "Q225641": {
+   "aliases": {
+    "fr": [
+     "Mombassa"
+    ],
+    "ru": [
+     "Момбас"
+    ]
+   },
+   "names": {
+    "de": "Mombasa",
+    "en": "Mombasa",
+    "fr": "Mombasa",
+    "it": "Mombasa",
+    "ru": "Момбаса"
+   },
+   "revision": 2583414002
+  },
+  "Q23099": {
+   "aliases": {
+    "it": [
+     "Greater Manchester"
+    ]
+   },
+   "names": {
+    "de": "Greater Manchester",
+    "en": "Greater Manchester",
+    "fr": "Grand Manchester",
+    "it": "Grande Manchester",
+    "ru": "Большой Манчестер"
+   },
+   "revision": 2570382712
+  },
+  "Q233": {
+   "aliases": {
+    "en": [
+     "Republic of Malta"
+    ],
+    "fr": [
+     "la République de Malte"
+    ],
+    "it": [
+     "Repubblica di Malta"
+    ],
+    "ru": [
+     "Malta",
+     "Республика Мальта"
+    ]
+   },
+   "names": {
+    "de": "Malta",
+    "en": "Malta",
+    "fr": "Malte",
+    "it": "Malta",
+    "ru": "Мальта"
+   },
+   "revision": 2587510618
+  },
+  "Q23337": {
+   "aliases": {
+    "de": [
+     "Salt Lake",
+     "Salt Lake-Stadt"
+    ],
+    "en": [
+     "SLC",
+     "Salt Lake",
+     "Salt Lake City, UT",
+     "Salt Lake City, Utah"
+    ],
+    "fr": [
+     "Salt Lake"
+    ]
+   },
+   "names": {
+    "de": "Salt Lake City",
+    "en": "Salt Lake City",
+    "fr": "Salt Lake City",
+    "it": "Salt Lake City",
+    "ru": "Солт-Лейк-Сити"
+   },
+   "revision": 2583478858
+  },
+  "Q233588": {
+   "aliases": {
+    "de": [
+     "TH-50"
+    ],
+    "fr": [
+     "province de Chiang Mai"
+    ],
+    "it": [
+     "Chiang Mai"
+    ]
+   },
+   "names": {
+    "de": "Chiang Mai",
+    "en": "Chiang Mai",
+    "fr": "Chiang Mai",
+    "it": "provincia di Chiang Mai",
+    "ru": "Чиангмай"
+   },
+   "revision": 2586363445
+  },
+  "Q23436": {
+   "aliases": {
+    "de": [
+     "City of Edinburgh",
+     "Dun Eideann",
+     "Dùn Éideann",
+     "Edimburgo",
+     "Edinborough",
+     "GB-EDH"
+    ],
+    "en": [
+     "Athens of the North",
+     "Auld Reekie",
+     "City of Edinburgh",
+     "Edina",
+     "Edinburgh, Scotland",
+     "Modern Athens"
+    ],
+    "fr": [
+     "City of Edinburgh",
+     "Dùn Éideann",
+     "Edimbourg"
+    ],
+    "ru": [
+     "Алата-Кастра",
+     "Столица Шотландии"
+    ]
+   },
+   "names": {
+    "de": "Edinburgh",
+    "en": "Edinburgh",
+    "fr": "Édimbourg",
+    "it": "Edimburgo",
+    "ru": "Эдинбург"
+   },
+   "revision": 2585223484
+  },
+  "Q23482": {
+   "aliases": {
+    "de": [
+     "Marseillais",
+     "Massaliotisch",
+     "Massillia"
+    ],
+    "en": [
+     "City of Marseille",
+     "Marsaille",
+     "Marsailles",
+     "Marseille City",
+     "Marseille, France",
+     "Marsielle",
+     "Marsielles",
+     "Massaliotes"
+    ],
+    "fr": [
+     "Cité phocéenne",
+     "Sans-Nom",
+     "Ville-sans-Nom"
+    ],
+    "ru": [
+     "Массалия",
+     "Массилия"
+    ]
+   },
+   "names": {
+    "de": "Marseille",
+    "en": "Marseille",
+    "fr": "Marseille",
+    "it": "Marsiglia",
+    "ru": "Марсель"
+   },
+   "revision": 2584253297
+  },
+  "Q23556": {
+   "aliases": {
+    "de": [
+     "Hotlanta",
+     "The A-T-L"
+    ],
+    "en": [
+     "Atlanta, GA",
+     "Hotlanta",
+     "Marthasville",
+     "Marthasville, Georgia",
+     "Terminus",
+     "The A",
+     "The ATL",
+     "The Big Peach"
+    ]
+   },
+   "names": {
+    "de": "Atlanta",
+    "en": "Atlanta",
+    "fr": "Atlanta",
+    "it": "Atlanta",
+    "ru": "Атланта"
+   },
+   "revision": 2585371436
+  },
+  "Q23564": {
+   "aliases": {
+    "de": [
+     "ME-16"
+    ],
+    "en": [
+     "Burguriçe",
+     "Capital of Montenegro"
+    ],
+    "fr": [
+     "Podgorića",
+     "Pogdorica"
+    ],
+    "ru": [
+     "Титоград"
+    ]
+   },
+   "names": {
+    "de": "Podgorica",
+    "en": "Podgorica",
+    "fr": "Podgorica",
+    "it": "Podgorica",
+    "ru": "Подгорица"
+   },
+   "revision": 2583198492
+  },
+  "Q2367175": {
+   "aliases": {
+    "en": [
+     "D.C. area",
+     "D.C. metro area",
+     "D.C. metropolitan area",
+     "D.C., Maryland, Virginia",
+     "DC area",
+     "DC metro area",
+     "DC metropolitan area",
+     "DC, Maryland, Virginia",
+     "DMV",
+     "District of Columbia, Maryland, Virginia",
+     "Greater Washington",
+     "Greater Washington D.C.",
+     "Greater Washington DC",
+     "Greater Washington, D.C.",
+     "National Capital Region",
+     "Washington D.C. area",
+     "Washington D.C. metro area",
+     "Washington D.C. metropolitan area",
+     "Washington DC area",
+     "Washington DC metro area",
+     "Washington DC metropolitan area",
+     "Washington area",
+     "Washington metro area",
+     "Washington, D.C. area",
+     "Washington, D.C. metro area",
+     "Washington, D.C. metropolitan area",
+     "Washington-Arlington-Alexandria MSA",
+     "Washington-Arlington-Alexandria metropolitan statistical area",
+     "Washington-Arlington-Alexandria, DC–VA–MD–WV metropolitan statistical area",
+     "Washington–Arlington–Alexandria metropolitan area",
+     "Washington–Arlington–Alexandria metropolitan statistical area"
+    ]
+   },
+   "names": {
+    "de": "Metropolregion Washington",
+    "en": "Washington metropolitan area",
+    "fr": "Région métropolitaine de Washington",
+    "it": "area metropolitana di Washington",
+    "ru": "Вашингтонская агломерация"
+   },
+   "revision": 2550769698
+  },
+  "Q23768": {
+   "aliases": {
+    "en": [
+     "City of Las Vegas",
+     "Las Vegas, NV",
+     "Sin City",
+     "The Entertainment Capital of the World",
+     "The Gambling Capital of the World"
+    ],
+    "fr": [
+     "Capitale du jeu",
+     "Sin City",
+     "ville du péché"
+    ],
+    "ru": [
+     "Вегас",
+     "Лас Вегас"
+    ]
+   },
+   "names": {
+    "de": "Las Vegas",
+    "en": "Las Vegas",
+    "fr": "Las Vegas",
+    "it": "Las Vegas",
+    "ru": "Лас-Вегас"
+   },
+   "revision": 2583935386
+  },
+  "Q23800": {
+   "aliases": {
+    "de": [
+     "Citta Umilissima",
+     "Città Umilissima",
+     "Humilissima Civitas Valletta",
+     "Il-Belt Valetta",
+     "MT-60",
+     "Superbissima"
+    ],
+    "en": [
+     "Capital of Malta",
+     "Citta Umilissima",
+     "Città Umilissima",
+     "Il-Belt Valletta",
+     "La Valleta"
+    ],
+    "fr": [
+     "Citta Umilissima",
+     "Citta' Umilissima",
+     "Il-Belt",
+     "La Vallette",
+     "Ville de la Valette"
+    ],
+    "ru": [
+     "Валетта",
+     "Ла Валетта",
+     "Ла Валлетта",
+     "Ла-Валетта",
+     "Ла-Валлетта"
+    ]
+   },
+   "names": {
+    "de": "Valletta",
+    "en": "Valletta",
+    "fr": "La Valette",
+    "it": "La Valletta",
+    "ru": "Валлетта"
+   },
+   "revision": 2583390409
+  },
+  "Q239": {
+   "aliases": {
+    "de": [
+     "Stadt Brüssel"
+    ],
+    "en": [
+     "Brussels (municipality)",
+     "Brussels City",
+     "City of Brussels"
+    ],
+    "fr": [
+     "Bruxelles-Ville",
+     "Ville de Bruxelles"
+    ],
+    "it": [
+     "Brussel-stad",
+     "Brusselle",
+     "Bruxelles-Ville",
+     "Città di Brusselle",
+     "Ville de Bruxelles"
+    ]
+   },
+   "names": {
+    "de": "Brüssel",
+    "en": "Brussels",
+    "fr": "Bruxelles",
+    "it": "Bruxelles",
+    "ru": "Брюссель"
+   },
+   "revision": 2583269290
+  },
+  "Q240": {
+   "aliases": {
+    "de": [
+     "Brüssel-Hauptstadt",
+     "Brüssel-Region"
+    ],
+    "en": [
+     "Brussels Region",
+     "Brussels-Capital",
+     "Region of Brussels-Capital"
+    ],
+    "fr": [
+     "BXL",
+     "Bruxelles-Capitale",
+     "Région bruxelloise"
+    ],
+    "it": [
+     "Regione di Brusselle-Capitale"
+    ]
+   },
+   "names": {
+    "de": "Region Brüssel-Hauptstadt",
+    "en": "Brussels-Capital Region",
+    "fr": "Région de Bruxelles-Capitale",
+    "it": "Regione di Bruxelles-Capitale",
+    "ru": "Брюссельский столичный регион"
+   },
+   "revision": 2586743618
+  },
+  "Q244": {
+   "aliases": {
+    "en": [
+     "BAR",
+     "Barbadoes",
+     "bb"
+    ],
+    "fr": [
+     "bb",
+     "brb",
+     "la Barbade"
+    ]
+   },
+   "names": {
+    "de": "Barbados",
+    "en": "Barbados",
+    "fr": "Barbade",
+    "it": "Barbados",
+    "ru": "Барбадос"
+   },
+   "revision": 2587508672
+  },
+  "Q24639": {
+   "aliases": {
+    "de": [
+     "Vancouver (Britisch-Kolumbien)"
+    ],
+    "en": [
+     "City of Vancouver",
+     "Vancouver, BC",
+     "Vancouver, British Columbia"
+    ],
+    "fr": [
+     "Ville de Vancouver"
+    ],
+    "ru": [
+     "Vancouver"
+    ]
+   },
+   "names": {
+    "de": "Vancouver",
+    "en": "Vancouver",
+    "fr": "Vancouver",
+    "it": "Vancouver",
+    "ru": "Ванкувер"
+   },
+   "revision": 2586360971
+  },
+  "Q2467": {
+   "aliases": {
+    "en": [
+     "City of Nassau"
+    ],
+    "fr": [
+     "ville de Nassau"
+    ]
+   },
+   "names": {
+    "de": "Nassau",
+    "en": "Nassau",
+    "fr": "Nassau",
+    "it": "Nassau",
+    "ru": "Нассау"
+   },
+   "revision": 2582954280
+  },
+  "Q25270": {
+   "aliases": {
+    "de": [
+     "Prischtina",
+     "Prishtina",
+     "Prishtine",
+     "Prishtinë"
+    ],
+    "en": [
+     "Prishtina",
+     "Prishtinë",
+     "Priştina",
+     "Priština"
+    ],
+    "fr": [
+     "Prishtina",
+     "Prishtinë",
+     "Priština",
+     "Quartier de Dardania"
+    ],
+    "it": [
+     "Prishtina",
+     "Prishtinë",
+     "Pristina"
+    ],
+    "ru": [
+     "Приштина (город)"
+    ]
+   },
+   "names": {
+    "de": "Pristina",
+    "en": "Pristina",
+    "fr": "Pristina",
+    "it": "Priština",
+    "ru": "Приштина"
+   },
+   "revision": 2587506623
+  },
+  "Q25282": {
+   "aliases": {
+    "de": [
+     "Danang",
+     "Tourane"
+    ],
+    "en": [
+     "Da Nang City",
+     "Tourane",
+     "Turon"
+    ],
+    "fr": [
+     "Quang Tri-Dà Nang",
+     "Tourane",
+     "Đa Nẵng"
+    ],
+    "it": [
+     "Danang"
+    ],
+    "ru": [
+     "Туран"
+    ]
+   },
+   "names": {
+    "de": "Đà Nẵng",
+    "en": "Da Nang",
+    "fr": "Đà Nẵng",
+    "it": "Đà Nẵng",
+    "ru": "Дананг"
+   },
+   "revision": 2585223231
+  },
+  "Q25286": {
+   "aliases": {
+    "de": [
+     "Upsal"
+    ],
+    "en": [
+     "Upsala"
+    ],
+    "fr": [
+     "Upsal"
+    ],
+    "ru": [
+     "Упсала"
+    ]
+   },
+   "names": {
+    "de": "Uppsala",
+    "en": "Uppsala",
+    "fr": "Uppsala",
+    "it": "Uppsala",
+    "ru": "Уппсала"
+   },
+   "revision": 2586350481
+  },
+  "Q25395": {
+   "aliases": {
+    "de": [
+     "Brick City",
+     "Newark, Essex",
+     "The Brick City",
+     "Youngs Point"
+    ],
+    "en": [
+     "Brick City",
+     "City of Newark",
+     "Newark, NJ"
+    ],
+    "ru": [
+     "Нью-Арк",
+     "Ньюарк, штат Нью-Джерси"
+    ]
+   },
+   "names": {
+    "de": "Newark",
+    "en": "Newark",
+    "fr": "Newark",
+    "it": "Newark",
+    "ru": "Ньюарк"
+   },
+   "revision": 2582783913
+  },
+  "Q25444": {
+   "aliases": {
+    "de": [
+     "Gemeinde Funchal"
+    ],
+    "en": [
+     "Funchal Municipality"
+    ],
+    "fr": [
+     "Peyrot de Monluc"
+    ]
+   },
+   "names": {
+    "de": "Funchal",
+    "en": "Funchal",
+    "fr": "Funchal",
+    "it": "Funchal",
+    "ru": "Фуншал"
+   },
+   "revision": 2586350634
+  },
+  "Q26087": {
+   "aliases": {
+    "de": [
+     "Tromssa"
+    ],
+    "en": [
+     "Tromssa"
+    ],
+    "fr": [
+     "Tromsoe"
+    ],
+    "it": [
+     "Tromsoe"
+    ],
+    "ru": [
+     "Тромсе",
+     "Тромсо",
+     "Трумсе",
+     "Трумсё",
+     "муниципалитет Тромсё"
+    ]
+   },
+   "names": {
+    "de": "Gemeinde Tromsø",
+    "en": "Tromsø Municipality",
+    "fr": "Tromsø",
+    "it": "Tromsø",
+    "ru": "Тромсё"
+   },
+   "revision": 2586359492
+  },
+  "Q26224651": {
+   "aliases": {
+    "en": [
+     "Zadar harbour"
+    ]
+   },
+   "names": {
+    "de": "Hafen von Zadar",
+    "en": "Zadar Port"
+   },
+   "revision": 2183813559
+  },
+  "Q2624848": {
+   "aliases": {
+    "de": [
+     "Metropolregion Las Vegas–Henderson–North Las Vegas"
+    ],
+    "en": [
+     "Las Vegas metropolitan area",
+     "Las Vegas metropolitan statistical area"
+    ]
+   },
+   "names": {
+    "de": "Las Vegas Valley",
+    "en": "Las Vegas Valley",
+    "fr": "vallée de Las Vegas",
+    "it": "area metropolitana di Las Vegas",
+    "ru": "Агломерация Лас-Вегаса"
+   },
+   "revision": 2547466706
+  },
+  "Q26253": {
+   "aliases": {
+    "en": [
+     "Autonomous Region of Madeira",
+     "Madeira Autonomous Region",
+     "Pearl of the Atlantic"
+    ],
+    "fr": [
+     "région autonome de Madère",
+     "région de Madère"
+    ],
+    "it": [
+     "Isola di Madera",
+     "Isole Madeira",
+     "Isole Madera",
+     "Madeira"
+    ]
+   },
+   "names": {
+    "de": "Madeira",
+    "en": "Madeira",
+    "fr": "Madère",
+    "it": "Madera",
+    "ru": "Мадейра"
+   },
+   "revision": 2583483556
+  },
+  "Q2634": {
+   "aliases": {
+    "de": [
+     "Naples"
+    ]
+   },
+   "names": {
+    "de": "Neapel",
+    "en": "Naples",
+    "fr": "Naples",
+    "it": "Napoli",
+    "ru": "Неаполь"
+   },
+   "revision": 2584447361
+  },
+  "Q2656": {
+   "aliases": {
+    "en": [
+     "Palermo, Italy"
+    ],
+    "fr": [
+     "Panormos",
+     "Panormus",
+     "παν-όρμος"
+    ],
+    "it": [
+     "Palermo (PA)"
+    ]
+   },
+   "names": {
+    "de": "Palermo",
+    "en": "Palermo",
+    "fr": "Palerme",
+    "it": "Palermo",
+    "ru": "Палермо"
+   },
+   "revision": 2585750467
+  },
+  "Q269": {
+   "aliases": {
+    "en": [
+     "Binkath",
+     "Chach",
+     "Choch",
+     "Shash",
+     "Shosh",
+     "Tashkand",
+     "Toshkent"
+    ],
+    "ru": [
+     "Тошкент",
+     "Хлебный город"
+    ]
+   },
+   "names": {
+    "de": "Taschkent",
+    "en": "Tashkent",
+    "fr": "Tachkent",
+    "it": "Tashkent",
+    "ru": "Ташкент"
+   },
+   "revision": 2583200524
+  },
+  "Q270": {
+   "aliases": {},
+   "names": {
+    "de": "Warschau",
+    "en": "Warsaw",
+    "fr": "Varsovie",
+    "it": "Varsavia",
+    "ru": "Варшава"
+   },
+   "revision": 2584877318
+  },
+  "Q270375": {
+   "aliases": {
+    "en": [
+     "Koh Samui",
+     "Samui island"
+    ],
+    "fr": [
+     "Koh samui"
+    ],
+    "it": [
+     "Koh Samui"
+    ],
+    "ru": [
+     "Самуй"
+    ]
+   },
+   "names": {
+    "de": "Ko Samui",
+    "en": "Ko Samui",
+    "fr": "Ko Samui",
+    "it": "Ko Samui",
+    "ru": "Самуи"
+   },
+   "revision": 2580794777
+  },
+  "Q271529": {
+   "aliases": {
+    "de": [
+     "TH-11"
+    ],
+    "fr": [
+     "province de Samut Prakan"
+    ],
+    "it": [
+     "Samut Prakan"
+    ]
+   },
+   "names": {
+    "de": "Samut Prakan",
+    "en": "Samut Prakan",
+    "fr": "Samut Prakan",
+    "it": "provincia di Samut Prakan",
+    "ru": "Самутпракан"
+   },
+   "revision": 2586363563
+  },
+  "Q2721025": {
+   "aliases": {
+    "en": [
+     "Boa Vista Municipality",
+     "Concelho da Boa Vista"
+    ]
+   },
+   "names": {
+    "de": "Boa Vista",
+    "en": "Boa Vista",
+    "fr": "Boa Vista",
+    "it": "contea di Boa Vista",
+    "ru": "Боа-Виста"
+   },
+   "revision": 2572077874
+  },
+  "Q2807": {
+   "aliases": {
+    "de": [
+     "Madrid, Spanien"
+    ],
+    "fr": [
+     "Madrid (Espagne)"
+    ]
+   },
+   "names": {
+    "de": "Madrid",
+    "en": "Madrid",
+    "fr": "Madrid",
+    "it": "Madrid",
+    "ru": "Мадрид"
+   },
+   "revision": 2585761836
+  },
+  "Q2833": {
+   "aliases": {
+    "de": [
+     "Freiburg",
+     "Freiburg i. B.",
+     "Freiburg i. Br.",
+     "Freiburg i.B.",
+     "Freiburg i.Br.",
+     "Freiburg, Br.",
+     "Freiburg/Breisgau",
+     "Stadt Freiburg"
+    ],
+    "en": [
+     "Freiburg",
+     "Freiburg i. B.",
+     "Freiburg i. Br.",
+     "Freiburg/Breisgau",
+     "Stadt Freiburg"
+    ],
+    "fr": [
+     "Freiburg im Breisgau",
+     "Fribourg en Brisgau"
+    ],
+    "it": [
+     "Freiburg im Breisgau"
+    ],
+    "ru": [
+     "Фрайбург"
+    ]
+   },
+   "names": {
+    "de": "Freiburg im Breisgau",
+    "en": "Freiburg im Breisgau",
+    "fr": "Fribourg-en-Brisgau",
+    "it": "Friburgo in Brisgovia",
+    "ru": "Фрайбург-им-Брайсгау"
+   },
+   "revision": 2582774564
+  },
+  "Q2841": {
+   "aliases": {
+    "de": [
+     "Santafe de Bogota"
+    ],
+    "en": [
+     "Bogota, Colombia",
+     "Bogotá, D.C.",
+     "Santafé de Bogotá"
+    ],
+    "fr": [
+     "Bogotá D.C."
+    ],
+    "ru": [
+     "Санта-Фе-де-Богота"
+    ]
+   },
+   "names": {
+    "de": "Bogotá",
+    "en": "Bogotá",
+    "fr": "Bogota",
+    "it": "Bogotà",
+    "ru": "Богота"
+   },
+   "revision": 2586597407
+  },
+  "Q2860219": {
+   "aliases": {
+    "fr": [
+     "Santorin (archipel)"
+    ]
+   },
+   "names": {
+    "en": "Santorini archipelago",
+    "fr": "archipel de Santorin"
+   },
+   "revision": 2574361921
+  },
+  "Q2868": {
+   "aliases": {
+    "en": [
+     "City of the Kings"
+    ]
+   },
+   "names": {
+    "de": "Lima",
+    "en": "Lima",
+    "fr": "Lima",
+    "it": "Lima",
+    "ru": "Лима"
+   },
+   "revision": 2582957845
+  },
+  "Q28848": {
+   "aliases": {
+    "de": [
+     "Pig's Eye",
+     "Shots Paul",
+     "St. Paul",
+     "The Capital City",
+     "The STP",
+     "The Saintly City"
+    ],
+    "en": [
+     "Saint Paul, MN",
+     "Saint Paul, Minnesota",
+     "Saint Paul, Ramsey, Minnesota, United States",
+     "St Paul",
+     "St Paul, Minnesota",
+     "St. Paul",
+     "St. Paul, MN",
+     "St. Paul, Minnesota"
+    ],
+    "fr": [
+     "Saint-Paul",
+     "Saint-Paul-du-Minesota",
+     "St. Paul"
+    ],
+    "it": [
+     "St. Paul"
+    ]
+   },
+   "names": {
+    "de": "Saint Paul",
+    "en": "Saint Paul",
+    "fr": "Saint Paul",
+    "it": "Saint Paul",
+    "ru": "Сент-Пол"
+   },
+   "revision": 2578747722
+  },
+  "Q2887": {
+   "aliases": {
+    "en": [
+     "Greater Santiago",
+     "Santiago, Chile"
+    ],
+    "fr": [
+     "Saint-Jacques du Chili",
+     "Santiago du Chili"
+    ]
+   },
+   "names": {
+    "de": "Santiago de Chile",
+    "en": "Santiago",
+    "fr": "Santiago",
+    "it": "Santiago del Cile",
+    "ru": "Сантьяго"
+   },
+   "revision": 2582774614
+  },
+  "Q2900": {
+   "aliases": {
+    "de": [
+     "Quito/Ecuador"
+    ],
+    "en": [
+     "Kitu",
+     "Quito, Ecuador"
+    ]
+   },
+   "names": {
+    "de": "Quito",
+    "en": "Quito",
+    "fr": "Quito",
+    "it": "Quito",
+    "ru": "Кито"
+   },
+   "revision": 2582774623
+  },
+  "Q2915506": {
+   "aliases": {
+    "en": [
+     "Gold Coast",
+     "Greater Miami Area",
+     "Miami-Fort Lauderdale-Pompano Beach, FL Metropolitan Statistical Area",
+     "Miami-Fort Lauderdale-West Palm Beach",
+     "Miami-Fort Lauderdale-West Palm Beach, FL Metropolitan Statistical Area",
+     "Miami–Fort Lauderdale–West Palm Beach metropolitan statistical area",
+     "South Florida"
+    ],
+    "fr": [
+     "South Florida",
+     "South Florida metropolitan area"
+    ]
+   },
+   "names": {
+    "de": "Metropolregion Miami",
+    "en": "Miami metropolitan area",
+    "fr": "Sud de la Floride",
+    "it": "area metropolitana di Miami"
+   },
+   "revision": 2579031138
+  },
+  "Q2933": {
+   "aliases": {
+    "en": [
+     "Assumption",
+     "Asu",
+     "Asuncion"
+    ],
+    "fr": [
+     "Assomption",
+     "Asunción",
+     "La Muy Noble y Leal Ciudad de Nuestra Señora Santa María de la Asunción"
+    ],
+    "it": [
+     "Muy Noble y Leal Ciudad de Nuestra Señora Santa María de la Asunción",
+     "Nuestra Señora Santa María de la Asunción",
+     "Nuestra Señora de la Asunción"
+    ]
+   },
+   "names": {
+    "de": "Asunción",
+    "en": "Asunción",
+    "fr": "Asuncion",
+    "it": "Asunción",
+    "ru": "Асунсьон"
+   },
+   "revision": 2585196874
+  },
+  "Q3001": {
+   "aliases": {
+    "en": [
+     "Parbo"
+    ],
+    "fr": [
+     "Parbo"
+    ]
+   },
+   "names": {
+    "de": "Paramaribo",
+    "en": "Paramaribo",
+    "fr": "Paramaribo",
+    "it": "Paramaribo",
+    "ru": "Парамарибо"
+   },
+   "revision": 2582909926
+  },
+  "Q3037": {
+   "aliases": {
+    "en": [
+     "Cadmendu",
+     "Catmandir",
+     "Catmeduour",
+     "City of Temples",
+     "Kadmendu",
+     "Kantipur",
+     "Kasthamandap",
+     "Kathmandu Metropolitan City",
+     "Kathmandu Valley",
+     "Katmandir",
+     "Katmandou",
+     "Katmandu",
+     "Khatmandu",
+     "Káthmándú",
+     "Yambu",
+     "Yen"
+    ]
+   },
+   "names": {
+    "de": "Kathmandu",
+    "en": "Kathmandu",
+    "fr": "Katmandou",
+    "it": "Katmandu",
+    "ru": "Катманду"
+   },
+   "revision": 2583256091
+  },
+  "Q3070": {
+   "aliases": {
+    "de": [
+     "San José (Costa Rica)"
+    ]
+   },
+   "names": {
+    "de": "San José",
+    "en": "San José",
+    "fr": "San José",
+    "it": "San José",
+    "ru": "Сан-Хосе"
+   },
+   "revision": 2584939663
+  },
+  "Q30918979": {
+   "aliases": {},
+   "names": {
+    "de": "HTMS Phuket",
+    "en": "HTMS Phuket",
+    "fr": "HTMS Phuket",
+    "it": "HTMS Phuket"
+   },
+   "revision": 2290975106
+  },
+  "Q3125978": {
+   "aliases": {
+    "en": [
+     "Bali Province",
+     "Province of Bali"
+    ],
+    "fr": [
+     "Provinsi Bali"
+    ],
+    "it": [
+     "provincia di Bali"
+    ]
+   },
+   "names": {
+    "de": "Provinz Bali",
+    "en": "Bali",
+    "fr": "province de Bali",
+    "it": "Bali",
+    "ru": "Бали"
+   },
+   "revision": 2586259496
+  },
+  "Q3130": {
+   "aliases": {
+    "de": [
+     "Sydney, Australien"
+    ],
+    "en": [
+     "Emerald City",
+     "Eora",
+     "Gadi",
+     "Gadigal",
+     "Greater Sydney",
+     "Harbour City",
+     "Port Jackson",
+     "Sydney, Australia",
+     "Sydney, N. S. W.",
+     "Sydney, N.S.W.",
+     "Sydney, NSW",
+     "Sydney, NSW, Australia",
+     "Sydney, New South Wales",
+     "Sydney, New South Wales, Australia",
+     "Warrane"
+    ],
+    "fr": [
+     "Port-Jackson"
+    ],
+    "ru": [
+     "Сидни"
+    ]
+   },
+   "names": {
+    "de": "Sydney",
+    "en": "Sydney",
+    "fr": "Sydney",
+    "it": "Sydney",
+    "ru": "Сидней"
+   },
+   "revision": 2584475981
+  },
+  "Q3141": {
+   "aliases": {
+    "en": [
+     "Greater Melbourne",
+     "Melbourne, AUS",
+     "Melbourne, Australia",
+     "Melbourne, VIC",
+     "Melbourne, VIC, Australia",
+     "Melbourne, Victoria",
+     "Melbourne, Victoria, Australia",
+     "Melbs",
+     "Naarm",
+     "Narrm"
+    ],
+    "it": [
+     "Grande Melbourne"
+    ]
+   },
+   "names": {
+    "de": "Melbourne",
+    "en": "Melbourne",
+    "fr": "Melbourne",
+    "it": "Melbourne",
+    "ru": "Мельбурн"
+   },
+   "revision": 2587597161
+  },
+  "Q31487": {
+   "aliases": {
+    "en": [
+     "Cracovie",
+     "Krakiv",
+     "Krakkó",
+     "Krako",
+     "Krakov",
+     "Krakova",
+     "Krakoy",
+     "Krakuv",
+     "Kroke",
+     "Royal Capital City of Kraków",
+     "Royal City of Kraków"
+    ],
+    "fr": [
+     "Kracovie",
+     "Ville de Cracovie"
+    ]
+   },
+   "names": {
+    "de": "Krakau",
+    "en": "Kraków",
+    "fr": "Cracovie",
+    "it": "Cracovia",
+    "ru": "Краков"
+   },
+   "revision": 2586616199
+  },
+  "Q3183": {
+   "aliases": {
+    "en": [
+     "Boorloo",
+     "Boorloo, Western Australia",
+     "Perth, AUS",
+     "Perth, Australia",
+     "Perth, W.A.",
+     "Perth, Western Australia"
+    ],
+    "fr": [
+     "Perth (Australie-Occidentale)"
+    ],
+    "ru": [
+     "Perth",
+     "Перт, Австралия"
+    ]
+   },
+   "names": {
+    "de": "Perth",
+    "en": "Perth",
+    "fr": "Perth",
+    "it": "Perth",
+    "ru": "Перт"
+   },
+   "revision": 2582948206
+  },
+  "Q3306": {
+   "aliases": {
+    "de": [
+     "Panama City",
+     "Panamá"
+    ],
+    "en": [
+     "Ciudad de Panama",
+     "Ciudad de Panamá",
+     "Panama",
+     "Panamá"
+    ],
+    "fr": [
+     "Panamá",
+     "Ville de Panama"
+    ],
+    "it": [
+     "Panama City",
+     "Panamá"
+    ],
+    "ru": [
+     "Панама-Сити"
+    ]
+   },
+   "names": {
+    "de": "Panama-Stadt",
+    "en": "Panama City",
+    "fr": "Panama",
+    "it": "Panama",
+    "ru": "Панама"
+   },
+   "revision": 2582774927
+  },
+  "Q3306139": {
+   "aliases": {},
+   "names": {
+    "en": "Menzel (Djerba)",
+    "fr": "menzel"
+   },
+   "revision": 2431822601
+  },
+  "Q334": {
+   "aliases": {
+    "de": [
+     "Republik Singapur"
+    ],
+    "en": [
+     "Garden City",
+     "Lion City",
+     "Republic of Singapore",
+     "S'pore",
+     "Singapore City",
+     "sg"
+    ],
+    "fr": [
+     "République de Singapour"
+    ],
+    "it": [
+     "Repubblica di Singapore"
+    ],
+    "ru": [
+     "Азия в миниатюре",
+     "Европа на экваторе",
+     "Республика Сингапур"
+    ]
+   },
+   "names": {
+    "de": "Singapur",
+    "en": "Singapore",
+    "fr": "Singapour",
+    "it": "Singapore",
+    "ru": "Сингапур"
+   },
+   "revision": 2587511708
+  },
+  "Q3342356": {
+   "aliases": {
+    "fr": [
+     "Njardvik"
+    ]
+   },
+   "names": {
+    "de": "Njarðvík",
+    "en": "Njarðvík",
+    "fr": "Njarðvík",
+    "ru": "Ньярдвик"
+   },
+   "revision": 2584981021
+  },
+  "Q3370": {
+   "aliases": {
+    "en": [
+     "City of Zadar",
+     "Zara"
+    ],
+    "ru": [
+     "Зара"
+    ]
+   },
+   "names": {
+    "de": "Zadar",
+    "en": "Zadar",
+    "fr": "Zadar",
+    "it": "Zara",
+    "ru": "Задар"
+   },
+   "revision": 2586360395
+  },
+  "Q3390948": {
+   "aliases": {
+    "fr": [
+     "Plaisance"
+    ]
+   },
+   "names": {
+    "en": "Plaine Magnien",
+    "fr": "Plaine Magnien"
+   },
+   "revision": 2573943613
+  },
+  "Q33935": {
+   "aliases": {
+    "de": [
+     "Achuzat Bayit",
+     "Ahuzat Bayit",
+     "Jaffa",
+     "Jafo",
+     "Tel Aviv",
+     "Tel Aviv-Yafo"
+    ],
+    "en": [
+     "TLV",
+     "Tel Aviv City",
+     "Tel Aviv Jaffa",
+     "Tel Aviv, Israel",
+     "Tel Aviv-Jaffa",
+     "Tel Aviv-Jafo",
+     "Tel Aviv-Yaffo",
+     "Tel Aviv-Yafo",
+     "Tel aviv",
+     "Tel-Aviv",
+     "Tel-Aviv Jaffa",
+     "Tel-Aviv Yafo",
+     "Tel-aviv"
+    ],
+    "fr": [
+     "Tel Aviv City",
+     "Tel Aviv Jaffa",
+     "Tel Aviv-Jaffa",
+     "Tel Aviv-Jafo",
+     "Tel Aviv-Yafo",
+     "Tel-Aviv Jaffa",
+     "Tel-Aviv-Jaffa",
+     "Tel-aviv"
+    ],
+    "it": [
+     "Tel Aviv-Giaffa",
+     "Tel Aviv-Yafo",
+     "Tel-Aviv"
+    ],
+    "ru": [
+     "Тель-Авив — Яффо",
+     "Тель-Авив-Яффо"
+    ]
+   },
+   "names": {
+    "de": "Tel Aviv-Jaffa",
+    "en": "Tel Aviv",
+    "fr": "Tel Aviv",
+    "it": "Tel Aviv",
+    "ru": "Тель-Авив"
+   },
+   "revision": 2586361029
+  },
+  "Q33959": {
+   "aliases": {
+    "de": [
+     "Nice",
+     "Niça"
+    ],
+    "en": [
+     "Nice, Côte d'Azur",
+     "Nice, French Riviera",
+     "Nissa",
+     "Niça"
+    ],
+    "fr": [
+     "Nicaea",
+     "Nikaia",
+     "Nissa",
+     "Nizza",
+     "Niça"
+    ],
+    "it": [
+     "Nice",
+     "Nizza Marittima"
+    ]
+   },
+   "names": {
+    "de": "Nizza",
+    "en": "Nice",
+    "fr": "Nice",
+    "it": "Nizza",
+    "ru": "Ницца"
+   },
+   "revision": 2585362028
+  },
+  "Q340": {
+   "aliases": {
+    "en": [
+     "City of Montreal",
+     "Montreal, Canada",
+     "Montreal, Quebec",
+     "Montreal/Tiohtia:ke",
+     "Tiohtia:ke/Montreal",
+     "Ville de Montreal",
+     "Ville de Montréal"
+    ],
+    "fr": [
+     "MTL",
+     "Mourrial",
+     "Notre-Dame-de-Montréal",
+     "Ville de Montréal",
+     "mtl"
+    ]
+   },
+   "names": {
+    "de": "Montreal",
+    "en": "Montreal",
+    "fr": "Montréal",
+    "it": "Montréal",
+    "ru": "Монреаль"
+   },
+   "revision": 2585994034
+  },
+  "Q34647": {
+   "aliases": {
+    "de": [
+     "EGoli",
+     "IRhawutini"
+    ],
+    "en": [
+     "Jo'burg",
+     "Johannesburg, Gauteng",
+     "Johannesburg, Gauteng, South Africa",
+     "Johannesburg, South Africa",
+     "ZAJNB",
+     "eGoli",
+     "joburg"
+    ],
+    "fr": [
+     "Jo'burg",
+     "Johanesburg"
+    ],
+    "ru": [
+     "Иоганнесбург",
+     "Иоханнесбург",
+     "Йоханесбург"
+    ]
+   },
+   "names": {
+    "de": "Johannesburg",
+    "en": "Johannesburg",
+    "fr": "Johannesbourg",
+    "it": "Johannesburg",
+    "ru": "Йоханнесбург"
+   },
+   "revision": 2584410827
+  },
+  "Q34932": {
+   "aliases": {
+    "en": [
+     "Brisbane, QLD",
+     "Brisbane, Queensland",
+     "Magandjin",
+     "Maganjin",
+     "Meaanjin",
+     "Meanjin"
+    ]
+   },
+   "names": {
+    "de": "Brisbane",
+    "en": "Brisbane",
+    "fr": "Brisbane",
+    "it": "Brisbane",
+    "ru": "Брисбен"
+   },
+   "revision": 2583284876
+  },
+  "Q3502890": {
+   "aliases": {
+    "ru": [
+     "Юго-Западное Онтарио"
+    ]
+   },
+   "names": {
+    "en": "Southwestern Ontario",
+    "fr": "Sud-ouest de l'Ontario",
+    "it": "Ontario del sudovest",
+    "ru": "Юго-западное Онтарио"
+   },
+   "revision": 2519237364
+  },
+  "Q35178": {
+   "aliases": {
+    "de": [
+     "Kuwai-Stadt",
+     "Kuwait City",
+     "Kuweit"
+    ],
+    "en": [
+     "Al Kuwait",
+     "Kuwait",
+     "al-Kuwait"
+    ],
+    "fr": [
+     "Koweit",
+     "Koweit City",
+     "Koweït City",
+     "Kuwait City",
+     "Ville de Koweït"
+    ],
+    "it": [
+     "Al-Kuwait",
+     "Città del Kuwait",
+     "Madinat al-Kuwait"
+    ],
+    "ru": [
+     "Кувейт"
+    ]
+   },
+   "names": {
+    "de": "Kuweit-Stadt",
+    "en": "Kuwait City",
+    "fr": "Koweït",
+    "it": "Al Kuwait",
+    "ru": "Эль-Кувейт"
+   },
+   "revision": 2583738224
+  },
+  "Q3519": {
+   "aliases": {
+    "en": [
+     "Bare"
+    ]
+   },
+   "names": {
+    "de": "Bari",
+    "en": "Bari",
+    "fr": "Bari",
+    "it": "Bari",
+    "ru": "Бари"
+   },
+   "revision": 2582774978
+  },
+  "Q35381": {
+   "aliases": {
+    "de": [
+     "Kolamba",
+     "Kolombo"
+    ]
+   },
+   "names": {
+    "de": "Colombo",
+    "en": "Colombo",
+    "fr": "Colombo",
+    "it": "Colombo",
+    "ru": "Коломбо"
+   },
+   "revision": 2583200651
+  },
+  "Q35493": {
+   "aliases": {
+    "de": [
+     "KZ-ALA",
+     "Wjernoje"
+    ],
+    "en": [
+     "Almati",
+     "Almáti",
+     "City of Almaty",
+     "Fort Vernoe",
+     "Fort Verny",
+     "Fort Vernyi",
+     "Fort Zailiyskoe",
+     "Gurban Almatu",
+     "Gurban-almatu",
+     "Vernoe",
+     "Vernoye",
+     "Verny",
+     "Vernyy",
+     "Vyernoe",
+     "Vyernoye",
+     "Vyernyi",
+     "V́ernîy",
+     "Zailiyskoe"
+    ],
+    "fr": [
+     "Alma-ata",
+     "Vernoë"
+    ],
+    "it": [
+     "Verni",
+     "Vernyi"
+    ],
+    "ru": [
+     "Алма-Аты",
+     "Алмата",
+     "Алматы",
+     "Ве́рное",
+     "Верное",
+     "Верный",
+     "Гурбан Алматы",
+     "Заилийское",
+     "Южная столица Казахстана"
+    ]
+   },
+   "names": {
+    "de": "Almaty",
+    "en": "Almaty",
+    "fr": "Almaty",
+    "it": "Almaty",
+    "ru": "Алма-Ата"
+   },
+   "revision": 2583319362
+  },
+  "Q3561": {
+   "aliases": {
+    "ru": [
+     "Алжир (город)",
+     "Эль-Джазаир"
+    ]
+   },
+   "names": {
+    "de": "Algier",
+    "en": "Algiers",
+    "fr": "Alger",
+    "it": "Algeri",
+    "ru": "Алжир"
+   },
+   "revision": 2583290675
+  },
+  "Q3572": {
+   "aliases": {},
+   "names": {
+    "de": "Tunis",
+    "en": "Tunis",
+    "fr": "Tunis",
+    "it": "Tunisi",
+    "ru": "Тунис"
+   },
+   "revision": 2585140329
+  },
+  "Q35765": {
+   "aliases": {
+    "en": [
+     "Osaka City",
+     "Ōsaka City"
+    ],
+    "fr": [
+     "Naniwa",
+     "ville d'Osaka"
+    ]
+   },
+   "names": {
+    "de": "Osaka",
+    "en": "Osaka",
+    "fr": "Osaka",
+    "it": "Osaka",
+    "ru": "Осака"
+   },
+   "revision": 2586361230
+  },
+  "Q35997": {
+   "aliases": {
+    "de": [
+     "Smyrni"
+    ],
+    "en": [
+     "Izmir",
+     "Smyrna"
+    ],
+    "fr": [
+     "Smyrne",
+     "İzmir"
+    ],
+    "it": [
+     "Izmir"
+    ],
+    "ru": [
+     "Смирна"
+    ]
+   },
+   "names": {
+    "de": "Izmir",
+    "en": "İzmir",
+    "fr": "Izmir",
+    "it": "Smirne",
+    "ru": "Измир"
+   },
+   "revision": 2581538189
+  },
+  "Q36091": {
+   "aliases": {
+    "en": [
+     "Minneapolis, MN",
+     "Minneapolis, Minnesota"
+    ],
+    "it": [
+     "Minneapolis, MN"
+    ],
+    "ru": [
+     "Minneapolis",
+     "Минеаполис"
+    ]
+   },
+   "names": {
+    "de": "Minneapolis",
+    "en": "Minneapolis",
+    "fr": "Minneapolis",
+    "it": "Minneapolis",
+    "ru": "Миннеаполис"
+   },
+   "revision": 2582785495
+  },
+  "Q3616": {
+   "aliases": {
+    "en": [
+     "Ṭihrán"
+    ],
+    "ru": [
+     "Техран"
+    ]
+   },
+   "names": {
+    "de": "Teheran",
+    "en": "Tehran",
+    "fr": "Téhéran",
+    "it": "Teheran",
+    "ru": "Тегеран"
+   },
+   "revision": 2583200734
+  },
+  "Q36168": {
+   "aliases": {},
+   "names": {
+    "de": "Bridgetown",
+    "en": "Bridgetown",
+    "fr": "Bridgetown",
+    "it": "Bridgetown",
+    "ru": "Бриджтаун"
+   },
+   "revision": 2582785508
+  },
+  "Q3624": {
+   "aliases": {
+    "en": [
+     "Addis Abäba",
+     "Finfinne"
+    ],
+    "fr": [
+     "Addis Abäba",
+     "Finfinne"
+    ]
+   },
+   "names": {
+    "de": "Addis Abeba",
+    "en": "Addis Ababa",
+    "fr": "Addis-Abeba",
+    "it": "Addis Abeba",
+    "ru": "Аддис-Абеба"
+   },
+   "revision": 2587445680
+  },
+  "Q36260": {
+   "aliases": {
+    "fr": [
+     "Faleolo"
+    ]
+   },
+   "names": {
+    "de": "Apia",
+    "en": "Apia",
+    "fr": "Apia",
+    "it": "Apia",
+    "ru": "Апиа"
+   },
+   "revision": 2582962924
+  },
+  "Q3630": {
+   "aliases": {
+    "de": [
+     "Hauptstadtregion Jakarta"
+    ],
+    "en": [
+     "Jakarta Province",
+     "Jakarta Specific Region",
+     "Jakarta, Indonesia",
+     "Specific Capital Region of Jakarta",
+     "Specific Region of Jakarta"
+    ],
+    "ru": [
+     "Батавия",
+     "Особый столичный округ Джакарта",
+     "Сунда Келапа"
+    ]
+   },
+   "names": {
+    "de": "Jakarta",
+    "en": "Jakarta",
+    "fr": "Jakarta",
+    "it": "Giacarta",
+    "ru": "Джакарта"
+   },
+   "revision": 2586259548
+  },
+  "Q36312": {
+   "aliases": {
+    "en": [
+     "Calgary, AB",
+     "Calgary, Alberta",
+     "Calgary, Canada",
+     "City of Calgary"
+    ]
+   },
+   "names": {
+    "de": "Calgary",
+    "en": "Calgary",
+    "fr": "Calgary",
+    "it": "Calgary",
+    "ru": "Калгари"
+   },
+   "revision": 2586361254
+  },
+  "Q3640": {
+   "aliases": {},
+   "names": {
+    "de": "Ankara",
+    "en": "Ankara",
+    "fr": "Ankara",
+    "it": "Ankara",
+    "ru": "Анкара"
+   },
+   "revision": 2583879653
+  },
+  "Q36433": {
+   "aliases": {
+    "en": [
+     "Porto Municipality"
+    ],
+    "ru": [
+     "Опорто"
+    ]
+   },
+   "names": {
+    "de": "Porto",
+    "en": "Porto",
+    "fr": "Porto",
+    "it": "Porto",
+    "ru": "Порту"
+   },
+   "revision": 2586560307
+  },
+  "Q365": {
+   "aliases": {
+    "de": [
+     "CCAA",
+     "Coeln",
+     "Colonia",
+     "Colonia Claudia Ara Agrippinensium",
+     "Cöln",
+     "Cöln am Rhein",
+     "Kölle",
+     "Köln (Deutschland)",
+     "Köln am Rhein",
+     "Köln, Deutschland"
+    ],
+    "en": [
+     "Cologne (Germany)",
+     "Cologne, Germany",
+     "Colonia Claudia Ara Agrippinensium - in Laitn",
+     "Kreisfreie Stadt Köln",
+     "Kölle"
+    ],
+    "fr": [
+     "Cologne (Allemagne)",
+     "Cologne, Allemagne",
+     "Keulen"
+    ],
+    "it": [
+     "Colonia (Germania)",
+     "Colonia, Germania"
+    ]
+   },
+   "names": {
+    "de": "Köln",
+    "en": "Cologne",
+    "fr": "Cologne",
+    "it": "Colonia",
+    "ru": "Кёльн"
+   },
+   "revision": 2582772233
+  },
+  "Q3692": {
+   "aliases": {
+    "en": [
+     "Al Riyadh",
+     "Al-Riyadh",
+     "AlRiyadh",
+     "Ar-Riyadh",
+     "Reyadh"
+    ],
+    "fr": [
+     "ar-Riyāḍ"
+    ],
+    "it": [
+     "Riadh",
+     "Riyad",
+     "al-Riyāḍ"
+    ]
+   },
+   "names": {
+    "de": "Riad",
+    "en": "Riyadh",
+    "fr": "Riyad",
+    "it": "Riad",
+    "ru": "Эр-Рияд"
+   },
+   "revision": 2583200151
+  },
+  "Q37100": {
+   "aliases": {
+    "de": [
+     "City of sails",
+     "NZ-AUK"
+    ],
+    "en": [
+     "Auckland, New Zealand"
+    ],
+    "fr": [
+     "Auckland City",
+     "District d'Auckland"
+    ],
+    "it": [
+     "Greater Auckland"
+    ],
+    "ru": [
+     "Новая Зеландия Окленд",
+     "Окленд (Новая Зеландия)",
+     "Окленд, Новая Зеландия",
+     "Тамаки Макаурау"
+    ]
+   },
+   "names": {
+    "de": "Auckland",
+    "en": "Auckland",
+    "fr": "Auckland",
+    "it": "Auckland",
+    "ru": "Окленд"
+   },
+   "revision": 2584351437
+  },
+  "Q3711": {
+   "aliases": {
+    "de": [
+     "Belgrad, Serbien",
+     "Stadt Belgrad"
+    ],
+    "en": [
+     "Belgrade, Serbia",
+     "City of Belgrade"
+    ],
+    "ru": [
+     "Београд"
+    ]
+   },
+   "names": {
+    "de": "Belgrad",
+    "en": "Belgrade",
+    "fr": "Belgrade",
+    "it": "Belgrado",
+    "ru": "Белград"
+   },
+   "revision": 2583197700
+  },
+  "Q3718": {
+   "aliases": {},
+   "names": {
+    "de": "Dakar",
+    "en": "Dakar",
+    "fr": "Dakar",
+    "it": "Dakar",
+    "ru": "Дакар"
+   },
+   "revision": 2582960418
+  },
+  "Q3726": {
+   "aliases": {
+    "de": [
+     "Bathurst (alter Name bis 1973)"
+    ],
+    "en": [
+     "Bathurst",
+     "City of Banjul"
+    ],
+    "fr": [
+     "Bathurst"
+    ]
+   },
+   "names": {
+    "de": "Banjul",
+    "en": "Banjul",
+    "fr": "Banjul",
+    "it": "Banjul",
+    "ru": "Банжул"
+   },
+   "revision": 2582959826
+  },
+  "Q374365": {
+   "aliases": {
+    "en": [
+     "Jeddah City",
+     "Jidda"
+    ],
+    "fr": [
+     "Djedda"
+    ]
+   },
+   "names": {
+    "de": "Dschidda",
+    "en": "Jeddah",
+    "fr": "Djeddah",
+    "it": "Gedda",
+    "ru": "Джидда"
+   },
+   "revision": 2584412163
+  },
+  "Q3761": {
+   "aliases": {
+    "en": [
+     "Akra"
+    ],
+    "fr": [
+     "Akra"
+    ]
+   },
+   "names": {
+    "de": "Accra",
+    "en": "Accra",
+    "fr": "Accra",
+    "it": "Accra",
+    "ru": "Аккра"
+   },
+   "revision": 2585595215
+  },
+  "Q3805": {
+   "aliases": {
+    "en": [
+     "Aman",
+     "Amman, Jordan",
+     "Ammon",
+     "Mint of Philadelphia",
+     "Philadelphia",
+     "ʿAmmān"
+    ],
+    "ru": [
+     "Филадельфия"
+    ]
+   },
+   "names": {
+    "de": "Amman",
+    "en": "Amman",
+    "fr": "Amman",
+    "it": "Amman",
+    "ru": "Амман"
+   },
+   "revision": 2583199725
+  },
+  "Q3820": {
+   "aliases": {
+    "de": [
+     "Beyrut"
+    ],
+    "en": [
+     "Beyrout"
+    ],
+    "ru": [
+     "Вирит"
+    ]
+   },
+   "names": {
+    "de": "Beirut",
+    "en": "Beirut",
+    "fr": "Beyrouth",
+    "it": "Beirut",
+    "ru": "Бейрут"
+   },
+   "revision": 2583473274
+  },
+  "Q3826": {
+   "aliases": {
+    "en": [
+     "Maskat",
+     "Muskat"
+    ],
+    "fr": [
+     "Masqat",
+     "Muscat"
+    ],
+    "it": [
+     "Muscat"
+    ]
+   },
+   "names": {
+    "de": "Maskat",
+    "en": "Muscat",
+    "fr": "Mascate",
+    "it": "Mascate",
+    "ru": "Маскат"
+   },
+   "revision": 2583200047
+  },
+  "Q384": {
+   "aliases": {
+    "de": [
+     "Skoplje",
+     "Uesküb",
+     "Üsküb",
+     "Скопје"
+    ],
+    "en": [
+     "Escópia",
+     "Shkup",
+     "Shkupi",
+     "Skoplje",
+     "Üsküb"
+    ],
+    "fr": [
+     "Scopie"
+    ],
+    "it": [
+     "Scopia",
+     "Scupi"
+    ],
+    "ru": [
+     "Скопле"
+    ]
+   },
+   "names": {
+    "de": "Skopje",
+    "en": "Skopje",
+    "fr": "Skopje",
+    "it": "Skopje",
+    "ru": "Скопье"
+   },
+   "revision": 2583198687
+  },
+  "Q3859": {
+   "aliases": {
+    "en": [
+     "City of Kigali",
+     "Kigali City"
+    ],
+    "fr": [
+     "Kigali Ville",
+     "Ville de Kigali"
+    ]
+   },
+   "names": {
+    "de": "Kigali",
+    "en": "Kigali",
+    "fr": "Kigali",
+    "it": "Kigali",
+    "ru": "Кигали"
+   },
+   "revision": 2582961129
+  },
+  "Q3861": {
+   "aliases": {
+    "ru": [
+     "Ад-Доха",
+     "Эд-Доха"
+    ]
+   },
+   "names": {
+    "de": "Doha",
+    "en": "Doha",
+    "fr": "Doha",
+    "it": "Doha",
+    "ru": "Доха"
+   },
+   "revision": 2583319000
+  },
+  "Q3870": {
+   "aliases": {
+    "en": [
+     "Kenya capital",
+     "Kenya capital city",
+     "Kenya's capital",
+     "Kenyan capital",
+     "Nairobi, Kenya"
+    ]
+   },
+   "names": {
+    "de": "Nairobi",
+    "en": "Nairobi",
+    "fr": "Nairobi",
+    "it": "Nairobi",
+    "ru": "Найроби"
+   },
+   "revision": 2584406840
+  },
+  "Q3882": {
+   "aliases": {
+    "en": [
+     "al-Manāmah"
+    ]
+   },
+   "names": {
+    "de": "Manama",
+    "en": "Manama",
+    "fr": "Manama",
+    "it": "Manama",
+    "ru": "Манама"
+   },
+   "revision": 2583787709
+  },
+  "Q38834": {
+   "aliases": {
+    "de": [
+     "Nuku'alofa",
+     "Nukualofa"
+    ],
+    "en": [
+     "Nuku'alofa"
+    ],
+    "fr": [
+     "Nuku'alofa",
+     "Nukualofa",
+     "Nuku’alofa"
+    ],
+    "it": [
+     "Nuku'alofa"
+    ],
+    "ru": [
+     "Нуку Алофа",
+     "Нуку'Алофа",
+     "Нуку-алофа"
+    ]
+   },
+   "names": {
+    "de": "Nukuʻalofa",
+    "en": "Nukuʻalofa",
+    "fr": "Nukuʻalofa",
+    "it": "Nukuʻalofa",
+    "ru": "Нукуалофа"
+   },
+   "revision": 2582447481
+  },
+  "Q3889": {
+   "aliases": {
+    "en": [
+     "Cam Phumo",
+     "Lourenço Marques"
+    ],
+    "fr": [
+     "Lourenço Marques"
+    ],
+    "ru": [
+     "Кам-Фумо",
+     "Лоренсу-Маркиш"
+    ]
+   },
+   "names": {
+    "de": "Maputo",
+    "en": "Maputo",
+    "fr": "Maputo",
+    "it": "Maputo",
+    "ru": "Мапуту"
+   },
+   "revision": 2582961592
+  },
+  "Q3894": {
+   "aliases": {},
+   "names": {
+    "de": "Kampala",
+    "en": "Kampala",
+    "fr": "Kampala",
+    "it": "Kampala",
+    "ru": "Кампала"
+   },
+   "revision": 2582960782
+  },
+  "Q3897": {
+   "aliases": {
+    "de": [
+     "Loanda"
+    ],
+    "en": [
+     "Loanda",
+     "Loanda, Angola",
+     "Luanda, Angola",
+     "Saint Paul of Loanda",
+     "Saint Paul of Luanda",
+     "Sao Paulo de Loanda",
+     "Sao Paulo, Angola",
+     "St Paul of Loanda",
+     "St Paul of Luanda",
+     "St. Paul of Loanda",
+     "St. Paul of Luanda",
+     "São Paulo da Assunção de Loanda",
+     "São Paulo de Loanda",
+     "São Paulo, Angola"
+    ],
+    "it": [
+     "Loanda"
+    ]
+   },
+   "names": {
+    "de": "Luanda",
+    "en": "Luanda",
+    "fr": "Luanda",
+    "it": "Luanda",
+    "ru": "Луанда"
+   },
+   "revision": 2583287459
+  },
+  "Q3915": {
+   "aliases": {
+    "en": [
+     "Analamanga",
+     "Iarivo",
+     "Tananarive"
+    ],
+    "fr": [
+     "Iarivo",
+     "Tananarive"
+    ],
+    "it": [
+     "Tananarive"
+    ]
+   },
+   "names": {
+    "de": "Antananarivo",
+    "en": "Antananarivo",
+    "fr": "Antananarivo",
+    "it": "Antananarivo",
+    "ru": "Антананариву"
+   },
+   "revision": 2583323884
+  },
+  "Q39178": {
+   "aliases": {
+    "de": [
+     "PoS",
+     "Port-of-Spain"
+    ],
+    "en": [
+     "Cumucurapo",
+     "Port-of-Spain",
+     "Puerto España"
+    ],
+    "fr": [
+     "Port d'Espagne",
+     "Port of Spain",
+     "Port-of-Spain",
+     "TTPP"
+    ],
+    "it": [
+     "Porto di Spagna"
+    ]
+   },
+   "names": {
+    "de": "Port of Spain",
+    "en": "Port of Spain",
+    "fr": "Port-d'Espagne",
+    "it": "Port of Spain",
+    "ru": "Порт-оф-Спейн"
+   },
+   "revision": 2583297958
+  },
+  "Q3935": {
+   "aliases": {
+    "de": [
+     "Windhuk"
+    ],
+    "en": [
+     "Otjomuise",
+     "Windhuk",
+     "Windhök",
+     "ǀAi-ǁGams"
+    ],
+    "fr": [
+     "ߣߊߡߓߌ߫ ߞߎߓߋߛߏ"
+    ]
+   },
+   "names": {
+    "de": "Windhoek",
+    "en": "Windhoek",
+    "fr": "Windhoek",
+    "it": "Windhoek",
+    "ru": "Виндхук"
+   },
+   "revision": 2582962146
+  },
+  "Q3940": {
+   "aliases": {
+    "de": [
+     "Port Victoria"
+    ],
+    "en": [
+     "Port Victoria",
+     "Victoria, Seychelles"
+    ],
+    "fr": [
+     "L'Établissement"
+    ]
+   },
+   "names": {
+    "de": "Victoria",
+    "en": "Victoria",
+    "fr": "Victoria",
+    "it": "Victoria",
+    "ru": "Виктория"
+   },
+   "revision": 2582668595
+  },
+  "Q398": {
+   "aliases": {
+    "de": [
+     "Königreich Bahrain"
+    ],
+    "en": [
+     "Bahrein Islands",
+     "Dawlat al-Bahrain",
+     "ISO 3166-1:BH",
+     "Kingdom of Bahrain",
+     "Mamlakat al-Baḥrayn",
+     "bh"
+    ],
+    "fr": [
+     "Royaume de Bahreïn",
+     "le Royaume de Bahreïn"
+    ],
+    "it": [
+     "Bahrain",
+     "Regno del Bahrain"
+    ],
+    "ru": [
+     "Королевство Бахрейн"
+    ]
+   },
+   "names": {
+    "de": "Bahrain",
+    "en": "Bahrain",
+    "fr": "Bahreïn",
+    "it": "Bahrein",
+    "ru": "Бахрейн"
+   },
+   "revision": 2587508575
+  },
+  "Q406": {
+   "aliases": {
+    "fr": [
+     "Istamboul",
+     "Istambul",
+     "Stamboul"
+    ],
+    "it": [
+     "Costantinopoli"
+    ]
+   },
+   "names": {
+    "de": "Istanbul",
+    "en": "Istanbul",
+    "fr": "Istanbul",
+    "it": "Istanbul",
+    "ru": "Стамбул"
+   },
+   "revision": 2584646580
+  },
+  "Q40626": {
+   "aliases": {
+    "en": [
+     "City of Tacloban",
+     "Tacloban City",
+     "Tacloban, Leyte"
+    ],
+    "ru": [
+     "Канкабаток"
+    ]
+   },
+   "names": {
+    "de": "Tacloban",
+    "en": "Tacloban",
+    "fr": "Tacloban",
+    "it": "Tacloban",
+    "ru": "Таклобан"
+   },
+   "revision": 2580880087
+  },
+  "Q40846": {
+   "aliases": {
+    "de": [
+     "Insel des ewigen Frühlings",
+     "Tenerife"
+    ],
+    "en": [
+     "Island of Tenerife",
+     "Island of Teneriffe",
+     "Nivaria",
+     "Teneriffe"
+    ],
+    "fr": [
+     "Nivaria",
+     "Pluitalia",
+     "Tenerife",
+     "Teneriffe",
+     "Ténériffe",
+     "Île de Ténérife"
+    ],
+    "ru": [
+     "Тенериф"
+    ]
+   },
+   "names": {
+    "de": "Teneriffa",
+    "en": "Tenerife",
+    "fr": "Ténérife",
+    "it": "Tenerife",
+    "ru": "Тенерифе"
+   },
+   "revision": 2576861773
+  },
+  "Q42000": {
+   "aliases": {
+    "de": [
+     "Otaheite"
+    ],
+    "en": [
+     "Otaheitee"
+    ],
+    "fr": [
+     "Otahiti",
+     "Île de Tahiti"
+    ]
+   },
+   "names": {
+    "de": "Tahiti",
+    "en": "Tahiti",
+    "fr": "Tahiti",
+    "it": "Tahiti",
+    "ru": "Таити"
+   },
+   "revision": 2582964399
+  },
+  "Q4301": {
+   "aliases": {
+    "en": [
+     "Arusha, Tanzania"
+    ]
+   },
+   "names": {
+    "de": "Arusha",
+    "en": "Arusha",
+    "fr": "Arusha",
+    "it": "Arusha",
+    "ru": "Аруша"
+   },
+   "revision": 2582807839
+  },
+  "Q43048": {
+   "aliases": {
+    "de": [
+     "Rhodier",
+     "Rhódos",
+     "Rodos",
+     "Ryodier",
+     "Ryodos"
+    ],
+    "en": [
+     "Rhodos",
+     "Rodos",
+     "Rodou",
+     "Ρόδος"
+    ],
+    "it": [
+     "Isola di Rodi",
+     "Rodensi",
+     "Rodos"
+    ]
+   },
+   "names": {
+    "de": "Rhodos",
+    "en": "Rhodes",
+    "fr": "Rhodes",
+    "it": "Rodi",
+    "ru": "Родос"
+   },
+   "revision": 2577462246
+  },
+  "Q437": {
+   "aliases": {
+    "en": [
+     "Labacum",
+     "Ljubljana, Slovenia",
+     "Lublana"
+    ],
+    "fr": [
+     "Laybach",
+     "Lioubiana",
+     "Lioubliana",
+     "Loubiana"
+    ],
+    "ru": [
+     "Лайбах"
+    ]
+   },
+   "names": {
+    "de": "Ljubljana",
+    "en": "Ljubljana",
+    "fr": "Ljubljana",
+    "it": "Lubiana",
+    "ru": "Любляна"
+   },
+   "revision": 2585809167
+  },
+  "Q44210": {
+   "aliases": {
+    "de": [
+     "Cordoba"
+    ],
+    "en": [
+     "Cordoba, Argentina",
+     "Córdoba capital",
+     "Córdoba, Argentina"
+    ],
+    "it": [
+     "Cordoba (Argentina)",
+     "Córdoba (Argentina)"
+    ]
+   },
+   "names": {
+    "de": "Córdoba",
+    "en": "Córdoba",
+    "fr": "Córdoba",
+    "it": "Córdoba",
+    "ru": "Кордова"
+   },
+   "revision": 2582957117
+  },
+  "Q44237": {
+   "aliases": {
+    "en": [
+     "Mendoza City",
+     "Mendoza, Argentina"
+    ]
+   },
+   "names": {
+    "de": "Mendoza",
+    "en": "Mendoza",
+    "fr": "Mendoza",
+    "it": "Mendoza",
+    "ru": "Мендоса"
+   },
+   "revision": 2584581474
+  },
+  "Q4442915": {
+   "aliases": {
+    "de": [
+     "Sofia",
+     "Stolitschna obschtina"
+    ],
+    "en": [
+     "Stolichna",
+     "Stolichna municipality"
+    ],
+    "fr": [
+     "Municipalité de Sofia capitale"
+    ],
+    "it": [
+     "Sofia Capitale",
+     "comune di Sofia Capitale"
+    ],
+    "ru": [
+     "Община Столична",
+     "Столична (община)"
+    ]
+   },
+   "names": {
+    "de": "Hauptstadtgemeinde Sofia",
+    "en": "Stolichna Municipality",
+    "fr": "Stolitchna obchtina",
+    "it": "comune della capitale",
+    "ru": "Столична"
+   },
+   "revision": 2578260062
+  },
+  "Q456": {
+   "aliases": {
+    "de": [
+     "Leyden",
+     "Lion",
+     "Welsch-Leyden"
+    ],
+    "en": [
+     "City of Lyon",
+     "Commune-Affranchie"
+    ],
+    "fr": [
+     "Commune-Affranchie",
+     "capitale des Gaules"
+    ]
+   },
+   "names": {
+    "de": "Lyon",
+    "en": "Lyon",
+    "fr": "Lyon",
+    "it": "Lione",
+    "ru": "Лион"
+   },
+   "revision": 2584253324
+  },
+  "Q4656": {
+   "aliases": {
+    "en": [
+     "Pola"
+    ]
+   },
+   "names": {
+    "de": "Pula",
+    "en": "Pula",
+    "fr": "Pula",
+    "it": "Pola",
+    "ru": "Пула"
+   },
+   "revision": 2586360459
+  },
+  "Q47005": {
+   "aliases": {
+    "en": [
+     "Gran Asuncion"
+    ],
+    "it": [
+     "Gran Asunción"
+    ]
+   },
+   "names": {
+    "de": "Gran Asunción",
+    "en": "Gran Asunción",
+    "fr": "Grand Asuncion",
+    "it": "Grande Asunción",
+    "ru": "Большой Асунсьон"
+   },
+   "revision": 2516791365
+  },
+  "Q47045": {
+   "aliases": {
+    "de": [
+     "Saint-Denis de La Réunion"
+    ],
+    "en": [
+     "Saint Denis, Réunion",
+     "Saint-Denis de La Réunion",
+     "Saint-Denis-de-la-Réunion"
+    ],
+    "fr": [
+     "97400",
+     "Saint-Denis de La Réunion",
+     "Saint-Denis-de-la-Réunion",
+     "Saint-Denis-la-Réunion",
+     "St Denis de la Réunion"
+    ],
+    "it": [
+     "Saint-Denis-de-La Réunion"
+    ]
+   },
+   "names": {
+    "de": "Saint-Denis",
+    "en": "Saint-Denis",
+    "fr": "Saint-Denis",
+    "it": "Saint-Denis",
+    "ru": "Сен-Дени"
+   },
+   "revision": 2586811738
+  },
+  "Q472": {
+   "aliases": {
+    "de": [
+     "Serdica",
+     "Sredez"
+    ],
+    "en": [
+     "Serdica",
+     "Sofija",
+     "Sredets",
+     "Sredez"
+    ],
+    "ru": [
+     "Средец"
+    ]
+   },
+   "names": {
+    "de": "Sofia",
+    "en": "Sofia",
+    "fr": "Sofia",
+    "it": "Sofia",
+    "ru": "София"
+   },
+   "revision": 2583198710
+  },
+  "Q48278": {
+   "aliases": {
+    "en": [
+     "City ​​of Eternal Spring",
+     "Medellín, Special District of Science, Technology and Innovation",
+     "Municipality of Medellín",
+     "Special District of Science, Technology and Innovation of Medellín",
+     "Town of Our Lady of Candelaria of Medellín"
+    ],
+    "fr": [
+     "Capitale mondiale du livre",
+     "La ville du printemps éternel"
+    ]
+   },
+   "names": {
+    "de": "Medellín",
+    "en": "Medellín",
+    "fr": "Medellín",
+    "it": "Medellín",
+    "ru": "Медельин"
+   },
+   "revision": 2582787652
+  },
+  "Q485172": {
+   "aliases": {
+    "de": [
+     "Ace Deuce",
+     "Tree Town"
+    ],
+    "en": [
+     "Ann Arbor, MI",
+     "Ann Arbor, Michigan",
+     "City of Ann Arbor"
+    ],
+    "ru": [
+     "Ann Arbor",
+     "Ann Arbor, Michigan",
+     "Анн Арбор",
+     "Энн Арбор",
+     "Энн Эрбор",
+     "Энн-Арбор"
+    ]
+   },
+   "names": {
+    "de": "Ann Arbor",
+    "en": "Ann Arbor",
+    "fr": "Ann Arbor",
+    "it": "Ann Arbor",
+    "ru": "Анн-Арбор"
+   },
+   "revision": 2582818038
+  },
+  "Q4852987": {
+   "aliases": {
+    "de": [
+     "Baltimore–Columbia–Towson Metropolitan Statistical Area"
+    ],
+    "en": [
+     "Baltimore metro area",
+     "Baltimore-Columbia-Towson, MD Metro Area",
+     "Baltimore-Columbia-Towson, MD Metropolitan Statistical Area",
+     "Baltimore–Columbia–Towson MSA",
+     "Baltimore–Columbia–Towson Metropolitan Statistical Area",
+     "Baltimore–Columbia–Towson metro area",
+     "Central Maryland",
+     "Greater Baltimore"
+    ]
+   },
+   "names": {
+    "de": "Metropolregion Baltimore",
+    "en": "Baltimore metropolitan area",
+    "it": "Maryland centrale"
+   },
+   "revision": 2576966512
+  },
+  "Q489821": {
+   "aliases": {
+    "de": [
+     "Tana"
+    ],
+    "fr": [
+     "Province de Tananarive",
+     "Tananarive"
+    ]
+   },
+   "names": {
+    "de": "Antananarivo",
+    "en": "Antananarivo Province",
+    "fr": "province d'Antananarivo",
+    "it": "provincia di Antananarivo",
+    "ru": "Антананариву"
+   },
+   "revision": 2584763690
+  },
+  "Q490": {
+   "aliases": {
+    "en": [
+     "Mailand",
+     "Milan, Italy",
+     "Milan, Lombardy",
+     "Milano, Italy"
+    ]
+   },
+   "names": {
+    "de": "Mailand",
+    "en": "Milan",
+    "fr": "Milan",
+    "it": "Milano",
+    "ru": "Милан"
+   },
+   "revision": 2586956269
+  },
+  "Q49233": {
+   "aliases": {
+    "de": [
+     "Orlando (Florida)"
+    ],
+    "en": [
+     "City of Orlando",
+     "Orlando, FL",
+     "Orlando, Fla.",
+     "Orlando, Florida",
+     "The Beautiful city",
+     "Theme Park Capital of the World"
+    ]
+   },
+   "names": {
+    "de": "Orlando",
+    "en": "Orlando",
+    "fr": "Orlando",
+    "it": "Orlando",
+    "ru": "Орландо"
+   },
+   "revision": 2582788231
+  },
+  "Q49239": {
+   "aliases": {
+    "en": [
+     "City of Toledo",
+     "Toledo city",
+     "Toledo, OH",
+     "Toledo, Ohio"
+    ]
+   },
+   "names": {
+    "de": "Toledo",
+    "en": "Toledo",
+    "fr": "Toledo",
+    "it": "Toledo",
+    "ru": "Толидо"
+   },
+   "revision": 2587596940
+  },
+  "Q498968": {
+   "aliases": {
+    "ru": [
+     "Эшпаргош"
+    ]
+   },
+   "names": {
+    "de": "Espargos",
+    "en": "Espargos",
+    "fr": "Espargos",
+    "it": "Espargos",
+    "ru": "Эшпаргуш"
+   },
+   "revision": 2571571733
+  },
+  "Q501656": {
+   "aliases": {},
+   "names": {
+    "de": "Sal Rei",
+    "en": "Sal Rei",
+    "fr": "Sal Rei",
+    "it": "Sal Rei"
+   },
+   "revision": 2568991507
+  },
+  "Q5083": {
+   "aliases": {
+    "de": [
+     "Seattle, WA",
+     "Seattle, Washington"
+    ],
+    "en": [
+     "Duwamps",
+     "Emerald City",
+     "New York Alki",
+     "Seattle, WA",
+     "Seattle, Washington"
+    ],
+    "it": [
+     "Emerald City"
+    ],
+    "ru": [
+     "Нью-Йорк Алки",
+     "Сиетл"
+    ]
+   },
+   "names": {
+    "de": "Seattle",
+    "en": "Seattle",
+    "fr": "Seattle",
+    "it": "Seattle",
+    "ru": "Сиэтл"
+   },
+   "revision": 2585991441
+  },
+  "Q5092": {
+   "aliases": {
+    "en": [
+     "B more",
+     "B'more",
+     "BAL",
+     "Balt.",
+     "Baltimore (Md.)",
+     "Baltimore City",
+     "Baltimore, MD",
+     "Bmore",
+     "Charm City",
+     "City of Baltimore"
+    ],
+    "fr": [
+     "municipalité de Baltimore City"
+    ]
+   },
+   "names": {
+    "de": "Baltimore",
+    "en": "Baltimore",
+    "fr": "Baltimore",
+    "it": "Baltimora",
+    "ru": "Балтимор"
+   },
+   "revision": 2584473365
+  },
+  "Q5112": {
+   "aliases": {
+    "en": [
+     "Adelaide, Australia",
+     "Adelaide, S. Aust.",
+     "Adelaide, SA",
+     "Adelaide, South Australia"
+    ]
+   },
+   "names": {
+    "de": "Adelaide",
+    "en": "Adelaide",
+    "fr": "Adélaïde",
+    "it": "Adelaide",
+    "ru": "Аделаида"
+   },
+   "revision": 2583201132
+  },
+  "Q52028": {
+   "aliases": {
+    "en": [
+     "Chiang Mai City Municipality",
+     "Chiang-Mai"
+    ]
+   },
+   "names": {
+    "de": "Chiang Mai",
+    "en": "Chiang Mai",
+    "fr": "Chiang Mai",
+    "it": "Chiang Mai",
+    "ru": "Чиангмай"
+   },
+   "revision": 2586351613
+  },
+  "Q52631": {
+   "aliases": {
+    "en": [
+     "Eivissa",
+     "Iviza"
+    ],
+    "it": [
+     "Iviza"
+    ],
+    "ru": [
+     "Ибица"
+    ]
+   },
+   "names": {
+    "de": "Ibiza",
+    "en": "Ibiza",
+    "fr": "Ibiza",
+    "it": "Ibiza",
+    "ru": "Ивиса"
+   },
+   "revision": 2573820430
+  },
+  "Q5465": {
+   "aliases": {
+    "de": [
+     "Cape",
+     "Capstadt",
+     "Kaap",
+     "Kap"
+    ],
+    "en": [
+     "Cape",
+     "Cape Town, South Africa",
+     "Kaap",
+     "Mother City",
+     "Tavern of the Seas",
+     "West side",
+     "iKapa"
+    ],
+    "fr": [
+     "Cité du Cap"
+    ]
+   },
+   "names": {
+    "de": "Kapstadt",
+    "en": "Cape Town",
+    "fr": "Le Cap",
+    "it": "Città del Capo",
+    "ru": "Кейптаун"
+   },
+   "revision": 2582776045
+  },
+  "Q55378": {
+   "aliases": {
+    "en": [
+     "Puerto Iguazu"
+    ]
+   },
+   "names": {
+    "de": "Puerto Iguazú",
+    "en": "Puerto Iguazú",
+    "fr": "Puerto Iguazú",
+    "it": "Puerto Iguazú",
+    "ru": "Пуэрто-Игуасу"
+   },
+   "revision": 2582943948
+  },
+  "Q5582862": {
+   "aliases": {
+    "en": [
+     "Capital ​​of the Inca empire",
+     "City of Cusco",
+     "City of Cuzco",
+     "Cultural heritage city of Peru",
+     "Cusco World Heritage Site",
+     "Cuzco World Heritage Site",
+     "Empire city of Cusco",
+     "Empire city of Cuzco",
+     "Imperial City of the Cusco",
+     "Imperial City of the Cuzco",
+     "Imperial city of Cusco",
+     "Imperial city of Cuzco",
+     "Rome of America",
+     "Rome of the Americas"
+    ],
+    "fr": [
+     "Site du patrimoine mondial de Cuzco",
+     "Ville de Cuzco"
+    ],
+    "ru": [
+     "Город Куско"
+    ]
+   },
+   "names": {
+    "de": "Cusco",
+    "en": "Cusco",
+    "fr": "Cuzco",
+    "it": "Cusco",
+    "ru": "Куско"
+   },
+   "revision": 2572843877
+  },
+  "Q56295224": {
+   "aliases": {},
+   "names": {
+    "de": "Pyramiden von Plaine Magnien"
+   },
+   "revision": 2491543161
+  },
+  "Q56611904": {
+   "aliases": {},
+   "names": {
+    "en": "Tortuga Bay"
+   },
+   "revision": 1791270545
+  },
+  "Q574903": {
+   "aliases": {
+    "en": [
+     "City of Lapu-Lapu",
+     "Lapu-Lapu City",
+     "Lapu-Lapu, Cebu",
+     "Opon",
+     "Opon, Cebu"
+    ]
+   },
+   "names": {
+    "de": "Lapu-Lapu City",
+    "en": "Lapu-Lapu",
+    "fr": "Lapu-Lapu City",
+    "it": "Lapu-Lapu",
+    "ru": "Лапу-Лапу"
+   },
+   "revision": 2580935623
+  },
+  "Q580487": {
+   "aliases": {
+    "en": [
+     "West Chicago, IL",
+     "West Chicago, Illinois"
+    ]
+   },
+   "names": {
+    "de": "West Chicago",
+    "en": "West Chicago",
+    "fr": "West Chicago",
+    "it": "West Chicago"
+   },
+   "revision": 2575438604
+  },
+  "Q585": {
+   "aliases": {
+    "de": [
+     "Kristiania",
+     "Uschlo"
+    ],
+    "en": [
+     "NOOSL",
+     "Oslo, Norway"
+    ],
+    "ru": [
+     "Кристиания",
+     "Христиания"
+    ]
+   },
+   "names": {
+    "de": "Oslo",
+    "en": "Oslo",
+    "fr": "Oslo",
+    "it": "Oslo",
+    "ru": "Осло"
+   },
+   "revision": 2583198443
+  },
+  "Q586": {
+   "aliases": {
+    "de": [
+     "Bundesstadt Bonn"
+    ],
+    "en": [
+     "Bonn, Germany",
+     "Bonn, West Germany",
+     "Federal City of Bonn"
+    ],
+    "fr": [
+     "Ville fédérale de Bonn"
+    ]
+   },
+   "names": {
+    "de": "Bonn",
+    "en": "Bonn",
+    "fr": "Bonn",
+    "it": "Bonn",
+    "ru": "Бонн"
+   },
+   "revision": 2585553670
+  },
+  "Q59133": {
+   "aliases": {
+    "de": [
+     "CY-06"
+    ],
+    "fr": [
+     "CY-06",
+     "district de Pafos"
+    ],
+    "it": [
+     "Distretto di Paphos"
+    ]
+   },
+   "names": {
+    "de": "Bezirk Paphos",
+    "en": "Paphos District",
+    "fr": "district de Paphos",
+    "it": "distretto di Pafo",
+    "ru": "Пафос"
+   },
+   "revision": 2585263345
+  },
+  "Q597": {
+   "aliases": {
+    "ru": [
+     "Лисабон",
+     "Лисбоа",
+     "Лишбоа"
+    ]
+   },
+   "names": {
+    "de": "Lissabon",
+    "en": "Lisbon",
+    "fr": "Lisbonne",
+    "it": "Lisbona",
+    "ru": "Лиссабон"
+   },
+   "revision": 2586556213
+  },
+  "Q60": {
+   "aliases": {
+    "de": [
+     "Die Stadt, die niemals schläft",
+     "Neu York, New York",
+     "Neu-Amsterdam",
+     "Neuyork",
+     "Newyork",
+     "Stadt, die niemals schläft"
+    ],
+    "en": [
+     "Capital of the World",
+     "Center of the Universe",
+     "City of New York",
+     "Empire City",
+     "N. Y., N. Y.",
+     "NY City",
+     "NY, NY",
+     "New York (NY)",
+     "New York (city)",
+     "New York City (NYC)",
+     "New York City, NY",
+     "New York City, New York",
+     "New York City, New York, United States",
+     "New York City, USA",
+     "New York City, United States",
+     "New York City, United States of America",
+     "New York, N.Y.",
+     "New York, NY",
+     "New York, New York, USA",
+     "city of New York",
+     "the five boroughs"
+    ],
+    "fr": [
+     "La Grosse Pomme",
+     "New-York",
+     "Ville de New York",
+     "Ville de New-York"
+    ],
+    "it": [
+     "Città di New York",
+     "La grande mela",
+     "New York (New York)",
+     "New York City, New York",
+     "New York, NY",
+     "Nuova York",
+     "The City of New York"
+    ],
+    "ru": [
+     "Большое яблоко",
+     "Город большого яблока",
+     "Новый Амстердам",
+     "Нью-Йорк Сити",
+     "Нью-Йорк-Сити",
+     "Столица мира",
+     "город Нью-Йорк"
+    ]
+   },
+   "names": {
+    "de": "New York City",
+    "en": "New York City",
+    "fr": "New York",
+    "it": "New York",
+    "ru": "Нью-Йорк"
+   },
+   "revision": 2583334587
+  },
+  "Q61": {
+   "aliases": {
+    "en": [
+     "City of Washington, D.C.",
+     "D.C. Washington",
+     "Federal City (D.C.)",
+     "Nation's Capital (D.C.)",
+     "The District",
+     "Washington City, D.C."
+    ],
+    "fr": [
+     "Washington, District de Columbia",
+     "Washington, district de Columbia"
+    ],
+    "it": [
+     "Distretto di Columbia",
+     "Washington (Distretto di Columbia)"
+    ],
+    "ru": [
+     "Округ Колумбия"
+    ]
+   },
+   "names": {
+    "de": "Washington, D.C.",
+    "en": "Washington, D.C.",
+    "fr": "Washington",
+    "it": "Washington D.C.",
+    "ru": "Вашингтон"
+   },
+   "revision": 2585691262
+  },
+  "Q612": {
+   "aliases": {
+    "de": [
+     "Dubai-Stadt",
+     "Gemeinde Dubai",
+     "Stadt Dubai"
+    ],
+    "en": [
+     "Dubai (city)",
+     "Dubai city",
+     "Dubai, Emirate of Dubai",
+     "Dubai, UAE",
+     "Dubai, United Arab Emirates"
+    ],
+    "fr": [
+     "Doubaï"
+    ],
+    "ru": [
+     "Дубаи",
+     "Дубай (город)",
+     "Дубайск"
+    ]
+   },
+   "names": {
+    "de": "Dubai",
+    "en": "Dubai",
+    "fr": "Dubaï",
+    "it": "Dubai",
+    "ru": "Дубай"
+   },
+   "revision": 2586933160
+  },
+  "Q613602": {
+   "aliases": {
+    "en": [
+     "Queenstown, New Zealand",
+     "Tāhuna"
+    ]
+   },
+   "names": {
+    "de": "Queenstown",
+    "en": "Queenstown",
+    "fr": "Queenstown",
+    "it": "Queenstown",
+    "ru": "Куинстаун"
+   },
+   "revision": 2575387810
+  },
+  "Q619443": {
+   "aliases": {
+    "en": [
+     "Nandi"
+    ]
+   },
+   "names": {
+    "de": "Nadi",
+    "en": "Nadi",
+    "fr": "Nadi",
+    "it": "Nadi",
+    "ru": "Нанди"
+   },
+   "revision": 2584520453
+  },
+  "Q62": {
+   "aliases": {
+    "en": [
+     "Baghdad by the Bay",
+     "City and County of San Francisco",
+     "Frisco",
+     "Paris of the West",
+     "SF",
+     "SFO",
+     "San Fran",
+     "San Francisco County",
+     "San Francisco County, California",
+     "San Francisco, CA",
+     "San Francisco, Calif.",
+     "San Francisco, California",
+     "The City by the Bay",
+     "The Golden City"
+    ],
+    "fr": [
+     "City and County of San Francisco",
+     "Frisco",
+     "SF",
+     "San Fran",
+     "The City by the Bay",
+     "The Golden City"
+    ],
+    "ru": [
+     "Сан-Франциско, Калифорния"
+    ]
+   },
+   "names": {
+    "de": "San Francisco",
+    "en": "San Francisco",
+    "fr": "San Francisco",
+    "it": "San Francisco",
+    "ru": "Сан-Франциско"
+   },
+   "revision": 2583336002
+  },
+  "Q628": {
+   "aliases": {
+    "en": [
+     "City of Bergamo"
+    ],
+    "ru": [
+     "Бергамум"
+    ]
+   },
+   "names": {
+    "de": "Bergamo",
+    "en": "Bergamo",
+    "fr": "Bergame",
+    "it": "Bergamo",
+    "ru": "Бергамо"
+   },
+   "revision": 2582088445
+  },
+  "Q637555": {
+   "aliases": {},
+   "names": {
+    "de": "Montego Bay",
+    "en": "Montego Bay",
+    "fr": "Montego Bay",
+    "it": "Montego Bay",
+    "ru": "Монтего-Бей"
+   },
+   "revision": 2582834090
+  },
+  "Q64": {
+   "aliases": {
+    "de": [
+     "BE",
+     "Berlin (Deutschland)",
+     "Berlin, Deutschland",
+     "Bln",
+     "Bln.",
+     "Bundeshauptstadt Berlin",
+     "DE-BE",
+     "Land Berlin",
+     "Stadt Berlin"
+    ],
+    "en": [
+     "Berlin, Germany",
+     "DE-BE"
+    ],
+    "it": [
+     "Berlin"
+    ]
+   },
+   "names": {
+    "de": "Berlin",
+    "en": "Berlin",
+    "fr": "Berlin",
+    "it": "Berlino",
+    "ru": "Берлин"
+   },
+   "revision": 2584438113
+  },
+  "Q6406944": {
+   "aliases": {},
+   "names": {
+    "de": "Kilimandscharo (Moshi)",
+    "en": "Kilimanjaro",
+    "it": "Kilimanjaro"
+   },
+   "revision": 2543967593
+  },
+  "Q641": {
+   "aliases": {
+    "en": [
+     "Serenissima",
+     "Venetia",
+     "Venexia",
+     "Venice, Italy"
+    ],
+    "fr": [
+     "Cité des Doges",
+     "Sérénissime"
+    ],
+    "it": [
+     "Serenissima",
+     "Vinegia"
+    ],
+    "ru": [
+     "Venetia"
+    ]
+   },
+   "names": {
+    "de": "Venedig",
+    "en": "Venice",
+    "fr": "Venise",
+    "it": "Venezia",
+    "ru": "Венеция"
+   },
+   "revision": 2582124268
+  },
+  "Q644": {
+   "aliases": {
+    "de": [
+     "Scharm el-Scheich",
+     "Sharm el Sheikh"
+    ],
+    "en": [
+     "Sharm",
+     "Sharm El Sheikh",
+     "Sharm el-Cheikh",
+     "Sharm el-Sheik",
+     "Sharm esh Sheikh"
+    ],
+    "ru": [
+     "Шарм эл шейх",
+     "Шарм эль шейх",
+     "Шарм-аш-Шейх",
+     "Шарм-эль-шейх"
+    ]
+   },
+   "names": {
+    "de": "Scharm asch-Schaich",
+    "en": "Sharm el-Sheikh",
+    "fr": "Charm el-Cheikh",
+    "it": "Sharm el-Sheikh",
+    "ru": "Шарм-эш-Шейх"
+   },
+   "revision": 2576849019
+  },
+  "Q647543": {
+   "aliases": {
+    "en": [
+     "Lanzarote Arrecife"
+    ]
+   },
+   "names": {
+    "de": "Arrecife",
+    "en": "Arrecife",
+    "fr": "Arrecife",
+    "it": "Arrecife",
+    "ru": "Арресифе"
+   },
+   "revision": 2587548951
+  },
+  "Q6487": {
+   "aliases": {
+    "en": [
+     "ANT",
+     "AYT",
+     "Adalia",
+     "Attalia"
+    ],
+    "fr": [
+     "Adalia",
+     "Adalya",
+     "Satalia",
+     "Satalieh"
+    ],
+    "ru": [
+     "Анталия",
+     "Анталия (город)",
+     "Анталья (город)"
+    ]
+   },
+   "names": {
+    "de": "Antalya",
+    "en": "Antalya",
+    "fr": "Antalya",
+    "it": "Adalia",
+    "ru": "Анталья"
+   },
+   "revision": 2586349723
+  },
+  "Q649": {
+   "aliases": {
+    "en": [
+     "City of Moscow",
+     "Moscow, Russia",
+     "Moscow, Russian Federation",
+     "Moscow, Russian SFSR",
+     "Moscow, Soviet Union",
+     "Moscow, USSR",
+     "Moskovĭ",
+     "Moskva Federal City, Russia",
+     "Moskva, Rossiya",
+     "Moskva, Russia",
+     "Moskve",
+     "Moskvi",
+     "Moskvë",
+     "Mosky",
+     "Москва"
+    ],
+    "ru": [
+     "Белокаменная",
+     "Златоглавая",
+     "МСК",
+     "Москва (Россия)",
+     "Москва (город)",
+     "Москва, Россия",
+     "Нерезиновая",
+     "Первопрестольная",
+     "Порт пяти морей",
+     "Третий Рим"
+    ]
+   },
+   "names": {
+    "de": "Moskau",
+    "en": "Moscow",
+    "fr": "Moscou",
+    "it": "Mosca",
+    "ru": "Москва"
+   },
+   "revision": 2583332475
+  },
+  "Q65": {
+   "aliases": {
+    "de": [
+     "Stadt der Engel"
+    ],
+    "en": [
+     "City of Angels",
+     "City of Los Angeles",
+     "Double Dubuque",
+     "LA, California",
+     "La La Land",
+     "Los Angeles, CA",
+     "Pink City",
+     "The town of Our Lady the Queen of the Angels of the Little Portion",
+     "Tinsel Town"
+    ],
+    "fr": [
+     "City of Angels",
+     "Cité des Anges",
+     "Los Ángeles"
+    ]
+   },
+   "names": {
+    "de": "Los Angeles",
+    "en": "Los Angeles",
+    "fr": "Los Angeles",
+    "it": "Los Angeles",
+    "ru": "Лос-Анджелес"
+   },
+   "revision": 2585990736
+  },
+  "Q656": {
+   "aliases": {
+    "en": [
+     "Petersburg",
+     "Sankt-Peterburg",
+     "St Petersburg",
+     "St.Petersburg"
+    ],
+    "fr": [
+     "Léningrad",
+     "St Petersbourg"
+    ],
+    "it": [
+     "Leningrado",
+     "Pietrogrado"
+    ],
+    "ru": [
+     "Город белых ночей",
+     "Город на Неве",
+     "Город трёх революций",
+     "Град Петров",
+     "Колыбель революции",
+     "Культурная столица России",
+     "Окно в Европу",
+     "Петербург",
+     "Петра творенье",
+     "Петрополь",
+     "Питер",
+     "С-Петербург",
+     "С.Петербург",
+     "СПб",
+     "Северная Венеция",
+     "Северная столица России",
+     "город Петра"
+    ]
+   },
+   "names": {
+    "de": "Sankt Petersburg",
+    "en": "Saint Petersburg",
+    "fr": "Saint-Pétersbourg",
+    "it": "San Pietroburgo",
+    "ru": "Санкт-Петербург"
+   },
+   "revision": 2583896837
+  },
+  "Q656150": {
+   "aliases": {
+    "en": [
+     "CMM",
+     "Communauté métropolitaine de Montréal",
+     "Grand Montréal",
+     "MMC",
+     "Montreal Metropolitan Community",
+     "Montreal metropolitan area"
+    ],
+    "fr": [
+     "CMM"
+    ]
+   },
+   "names": {
+    "de": "Communauté métropolitaine de Montréal",
+    "en": "Greater Montreal",
+    "fr": "Communauté métropolitaine de Montréal",
+    "ru": "Большой Монреаль"
+   },
+   "revision": 2502367822
+  },
+  "Q657461": {
+   "aliases": {
+    "en": [
+     "Cartagena de Indias",
+     "Cartagena of the Indies",
+     "Cartagena, Colombia"
+    ]
+   },
+   "names": {
+    "de": "Cartagena",
+    "en": "Cartagena",
+    "fr": "Carthagène des Indes",
+    "it": "Cartagena de Indias",
+    "ru": "Картахена"
+   },
+   "revision": 2585236463
+  },
+  "Q668850": {
+   "aliases": {
+    "en": [
+     "Canada's Capital Region",
+     "Capital Region",
+     "NCR",
+     "Ottawa area",
+     "Ottawa metro area",
+     "Ottawa metro region",
+     "Ottawa metropolitan area",
+     "Ottawa metropolitan region",
+     "Ottawa region",
+     "Ottawa-Gatineau",
+     "Ottawa-Hull",
+     "Ottawa–Gatineau",
+     "Ottawa–Hull"
+    ]
+   },
+   "names": {
+    "de": "National Capital Region",
+    "en": "National Capital Region",
+    "fr": "Région de la capitale nationale",
+    "ru": "Национальная столичная область"
+   },
+   "revision": 2429422077
+  },
+  "Q68136": {
+   "aliases": {
+    "de": [
+     "Bramois",
+     "Brämis",
+     "Sedunum",
+     "Sion",
+     "Sion VS",
+     "Sitten VS",
+     "Sittu"
+    ],
+    "en": [
+     "Sion VS",
+     "Sitten"
+    ],
+    "fr": [
+     "Sedunum",
+     "Sitten"
+    ],
+    "it": [
+     "Sitten",
+     "Uvrier"
+    ],
+    "ru": [
+     "Зиттен"
+    ]
+   },
+   "names": {
+    "de": "Sitten",
+    "en": "Sion",
+    "fr": "Sion",
+    "it": "Sion",
+    "ru": "Сьон"
+   },
+   "revision": 2582281891
+  },
+  "Q683705": {
+   "aliases": {
+    "de": [
+     "Tri States Area",
+     "Tri States Region"
+    ],
+    "en": [
+     "Greater New York",
+     "New York-Newark-Jersey City metro area",
+     "New York-Newark-Jersey City metropolitan area",
+     "New York-Newark-Jersey City metropolitan statistical area",
+     "New York-Newark-Jersey City, NY-NJ MSA",
+     "New York-Newark-Jersey City, NY-NJ Metro Area",
+     "New York-Newark-Jersey City, NY-NJ Metropolitan Statistical Area",
+     "New York-Newark-Jersey City, NY-NJ-PA Metro Area",
+     "New York-Newark-Jersey City, NY-NJ-PA Metropolitan Statistical Area",
+     "Tri-state area"
+    ],
+    "it": [
+     "Grande New York"
+    ],
+    "ru": [
+     "Большой Нью-Йорк",
+     "Нью-Йоркский метрополитенский статистический ареал"
+    ]
+   },
+   "names": {
+    "de": "Metropolregion New York",
+    "en": "New York metropolitan area",
+    "fr": "Grand New York",
+    "it": "area metropolitana di New York",
+    "ru": "Нью-Йоркская агломерация"
+   },
+   "revision": 2585192914
+  },
+  "Q70": {
+   "aliases": {
+    "de": [
+     "Stadt Bern"
+    ],
+    "en": [
+     "Berna",
+     "Berne",
+     "city of Bern"
+    ]
+   },
+   "names": {
+    "de": "Bern",
+    "en": "Bern",
+    "fr": "Berne",
+    "it": "Berna",
+    "ru": "Берн"
+   },
+   "revision": 2584439721
+  },
+  "Q7024": {
+   "aliases": {
+    "de": [
+     "Davesco",
+     "Lauis",
+     "Lugano TI",
+     "Lügann",
+     "Soragno"
+    ],
+    "en": [
+     "Lugano TI"
+    ],
+    "it": [
+     "Lügàn"
+    ]
+   },
+   "names": {
+    "de": "Lugano",
+    "en": "Lugano",
+    "fr": "Lugano",
+    "it": "Lugano",
+    "ru": "Лугано"
+   },
+   "revision": 2577458979
+  },
+  "Q707278": {
+   "aliases": {
+    "de": [
+     "Metropolregion Frankfurt Rhein-Main",
+     "Metropolregion Rhein-Main",
+     "Rhein-Main"
+    ],
+    "en": [
+     "Rhine-Main Region"
+    ],
+    "fr": [
+     "Region Rhin-Main"
+    ]
+   },
+   "names": {
+    "de": "Rhein-Main-Gebiet",
+    "en": "Frankfurt Rhine-Main Metropolitan Region",
+    "fr": "Région Rhin-Main",
+    "it": "regione metropolitana Reno-Meno",
+    "ru": "столичный регион Франкфурт-Рейн-Майн"
+   },
+   "revision": 2551210722
+  },
+  "Q71": {
+   "aliases": {
+    "de": [
+     "Stadt Genf",
+     "Ville de Genève"
+    ],
+    "en": [
+     "Geneva GE",
+     "Genf"
+    ],
+    "fr": [
+     "Cité de Calvin",
+     "GE",
+     "Ville de Genève"
+    ]
+   },
+   "names": {
+    "de": "Genf",
+    "en": "Geneva",
+    "fr": "Genève",
+    "it": "Ginevra",
+    "ru": "Женева"
+   },
+   "revision": 2582772088
+  },
+  "Q72": {
+   "aliases": {
+    "de": [
+     "Stadt Zürich",
+     "Zuerich"
+    ],
+    "en": [
+     "City of Zurich",
+     "Stadt Zürich",
+     "Zurich, Switzerland",
+     "Zürich"
+    ],
+    "fr": [
+     "Zuerich",
+     "Zürich",
+     "ville de Zurich"
+    ]
+   },
+   "names": {
+    "de": "Zürich",
+    "en": "Zurich",
+    "fr": "Zurich",
+    "it": "Zurigo",
+    "ru": "Цюрих"
+   },
+   "revision": 2583337173
+  },
+  "Q727": {
+   "aliases": {
+    "en": [
+     "A'dam",
+     "Amsterdam, NL",
+     "Amsterdam, Netherlands",
+     "Amsterdam, North Holland",
+     "Mokum"
+    ],
+    "fr": [
+     "A'dam"
+    ]
+   },
+   "names": {
+    "de": "Amsterdam",
+    "en": "Amsterdam",
+    "fr": "Amsterdam",
+    "it": "Amsterdam",
+    "ru": "Амстердам"
+   },
+   "revision": 2583197624
+  },
+  "Q7296": {
+   "aliases": {
+    "de": [
+     "Kilima-Ndscharo",
+     "Kilimanjaro"
+    ],
+    "en": [
+     "Kilima-Njaro",
+     "Kilimanjaro",
+     "Mount Kilimawn",
+     "Mt Kilimanjaro",
+     "Mt. Kilimanjaro"
+    ],
+    "fr": [
+     "Kilimanjaro"
+    ],
+    "it": [
+     "Chilimangiaro"
+    ]
+   },
+   "names": {
+    "de": "Kilimandscharo",
+    "en": "Mount Kilimanjaro",
+    "fr": "Kilimandjaro",
+    "it": "Kilimangiaro",
+    "ru": "Килиманджаро"
+   },
+   "revision": 2586345335
+  },
+  "Q732001": {
+   "aliases": {
+    "de": [
+     "Tricity",
+     "Trojmiasto",
+     "Trzëgard",
+     "Trójmiasto"
+    ],
+    "en": [
+     "Tricity, Poland"
+    ],
+    "fr": [
+     "Tri-Ville",
+     "Triville",
+     "Trojmiasto",
+     "Trójmiasto"
+    ],
+    "it": [
+     "Trójmiasto"
+    ],
+    "ru": [
+     "Trójmiasto",
+     "Троймясто"
+    ]
+   },
+   "names": {
+    "de": "Dreistadt",
+    "en": "Tricity",
+    "fr": "Tricité",
+    "it": "Tripla Città",
+    "ru": "Труймясто"
+   },
+   "revision": 2547467449
+  },
+  "Q733": {
+   "aliases": {
+    "en": [
+     "Heart of South America",
+     "Republic of Paraguay"
+    ],
+    "fr": [
+     "Cœur de l’Amérique du Sud",
+     "République du Paraguay",
+     "la République du Paraguay"
+    ],
+    "ru": [
+     "Республика Парагвай"
+    ]
+   },
+   "names": {
+    "de": "Paraguay",
+    "en": "Paraguay",
+    "fr": "Paraguay",
+    "it": "Paraguay",
+    "ru": "Парагвай"
+   },
+   "revision": 2587511430
+  },
+  "Q7473516": {
+   "aliases": {
+    "de": [
+     "Stadt Tokio",
+     "Tokyo"
+    ],
+    "en": [
+     "City of Tokyo",
+     "Eastern Tokyo",
+     "Tōkyō"
+    ],
+    "fr": [
+     "Tōkyō"
+    ],
+    "it": [
+     "Tōkyō"
+    ]
+   },
+   "names": {
+    "de": "Tokio",
+    "en": "Tokyo",
+    "fr": "Tokyo",
+    "it": "Tokyo",
+    "ru": "Токио"
+   },
+   "revision": 2585696731
+  },
+  "Q75653": {
+   "aliases": {
+    "it": [
+     "Sotto Ceneri"
+    ]
+   },
+   "names": {
+    "de": "Sottoceneri",
+    "en": "Sottoceneri",
+    "fr": "Sottoceneri",
+    "it": "Sottoceneri"
+   },
+   "revision": 2550085360
+  },
+  "Q78": {
+   "aliases": {
+    "en": [
+     "Basel BS",
+     "Basle"
+    ]
+   },
+   "names": {
+    "de": "Basel",
+    "en": "Basel",
+    "fr": "Bâle",
+    "it": "Basilea",
+    "ru": "Базель"
+   },
+   "revision": 2587322522
+  },
+  "Q7880": {
+   "aliases": {
+    "de": [
+     "Tholosen",
+     "Ville rose"
+    ],
+    "en": [
+     "Pink City",
+     "Toulouse, France",
+     "Toulouse, Occitania"
+    ],
+    "fr": [
+     "Ville rose"
+    ]
+   },
+   "names": {
+    "de": "Toulouse",
+    "en": "Toulouse",
+    "fr": "Toulouse",
+    "it": "Tolosa",
+    "ru": "Тулуза"
+   },
+   "revision": 2585591455
+  },
+  "Q7903": {
+   "aliases": {
+    "de": [
+     "Ad-Dar-el-Beida",
+     "Al-Dār al-bayḍāʾ",
+     "Anfa",
+     "Ed Dar el Beida"
+    ],
+    "en": [
+     "Anfa",
+     "Bedawa",
+     "Dar el-Beida",
+     "White House",
+     "ad-Dār al-Bayḍāʾ",
+     "الدار البيضاء"
+    ],
+    "fr": [
+     "Ad-dar Al Bayda",
+     "Anfa",
+     "Commune de Casablanca",
+     "Maison Blanche",
+     "Ville de Casablanca",
+     "ad-Dār al-Bayḍāʾ"
+    ]
+   },
+   "names": {
+    "de": "Casablanca",
+    "en": "Casablanca",
+    "fr": "Casablanca",
+    "it": "Casablanca",
+    "ru": "Касабланка"
+   },
+   "revision": 2582960046
+  },
+  "Q792": {
+   "aliases": {
+    "de": [
+     "Republik El Salvador",
+     "sv"
+    ],
+    "en": [
+     "ESA",
+     "Republic of El Salvador",
+     "Salvador",
+     "sv"
+    ],
+    "fr": [
+     "El Salvador",
+     "la République du Salvador"
+    ],
+    "ru": [
+     "Республика Эль-Сальвадор",
+     "Эль-Сальвадор"
+    ]
+   },
+   "names": {
+    "de": "El Salvador",
+    "en": "El Salvador",
+    "fr": "Salvador",
+    "it": "El Salvador",
+    "ru": "Сальвадор"
+   },
+   "revision": 2587511805
+  },
+  "Q79815": {
+   "aliases": {
+    "de": [
+     "Mulhouse",
+     "Mìlhüüsa",
+     "Mülhausen im Elsass"
+    ],
+    "en": [
+     "Milhüsa",
+     "Mìlhüüsa",
+     "Mülhausen",
+     "Mülhausen im Elsass"
+    ],
+    "fr": [
+     "Mìlhüüsa",
+     "Mülhausen",
+     "Mülhausen im Elsass"
+    ],
+    "it": [
+     "Mìlhüüsa",
+     "Mülhausen"
+    ],
+    "ru": [
+     "Мюльхаузен"
+    ]
+   },
+   "names": {
+    "de": "Mülhausen",
+    "en": "Mulhouse",
+    "fr": "Mulhouse",
+    "it": "Mulhouse",
+    "ru": "Мюлуз"
+   },
+   "revision": 2586670549
+  },
+  "Q79990": {
+   "aliases": {
+    "en": [
+     "Christchurch, New Zealand",
+     "Garden City"
+    ],
+    "fr": [
+     "Chch",
+     "Christchurch District",
+     "District de Christchurch"
+    ],
+    "ru": [
+     "Крайстчёрч",
+     "Крайсчёрч"
+    ]
+   },
+   "names": {
+    "de": "Christchurch",
+    "en": "Christchurch",
+    "fr": "Christchurch",
+    "it": "Christchurch",
+    "ru": "Крайстчерч"
+   },
+   "revision": 2584351938
+  },
+  "Q806484": {
+   "aliases": {
+    "de": [
+     "BMR",
+     "Bangkok Metropolitan Region"
+    ],
+    "en": [
+     "BMR"
+    ]
+   },
+   "names": {
+    "de": "Metropolregion Bangkok",
+    "en": "Bangkok Metropolitan Region",
+    "fr": "région métropolitaine de Bangkok",
+    "it": "regione metropolitana di Bangkok",
+    "ru": "Большой Бангкок"
+   },
+   "revision": 2558652555
+  },
+  "Q817": {
+   "aliases": {
+    "de": [
+     "Kuweit"
+    ],
+    "en": [
+     "State of Kuwait",
+     "kw"
+    ],
+    "fr": [
+     "Koweit",
+     "Kuwait",
+     "État du Koweït"
+    ],
+    "ru": [
+     "Государство Кувейт"
+    ]
+   },
+   "names": {
+    "de": "Kuwait",
+    "en": "Kuwait",
+    "fr": "Koweït",
+    "it": "Kuwait",
+    "ru": "Кувейт"
+   },
+   "revision": 2587510294
+  },
+  "Q833754": {
+   "aliases": {
+    "ru": [
+     "Региональная агломерация Копенгагена"
+    ]
+   },
+   "names": {
+    "de": "Hovedstadsområdet",
+    "en": "Copenhagen metropolitan area",
+    "fr": "communauté urbaine de Copenhague",
+    "ru": "Метрополитенский ареал Копенгагена"
+   },
+   "revision": 2564188336
+  },
+  "Q84": {
+   "aliases": {
+    "en": [
+     "Augusta",
+     "Big Smoke",
+     "Kaerlud",
+     "Karelundein",
+     "LDN",
+     "Llan Dian",
+     "Llyn Dain",
+     "Lon.",
+     "Lond.",
+     "Londini",
+     "Londiniensium",
+     "Londinio",
+     "Londinion",
+     "Londinium",
+     "London U.K.",
+     "London UK",
+     "London, England",
+     "London, UK",
+     "London, United Kingdom",
+     "Loniniensi",
+     "Loñ",
+     "Loñ.",
+     "Lunden",
+     "Lundenburgh",
+     "Lundenburh",
+     "Lundenwic",
+     "Trinovantum",
+     "the Big Smoke"
+    ],
+    "fr": [
+     "Londres, Angleterre"
+    ]
+   },
+   "names": {
+    "de": "London",
+    "en": "London",
+    "fr": "Londres",
+    "it": "Londra",
+    "ru": "Лондон"
+   },
+   "revision": 2583292397
+  },
+  "Q846": {
+   "aliases": {
+    "de": [
+     "Qatar",
+     "Staat Katar"
+    ],
+    "en": [
+     "State of Qatar",
+     "qa",
+     "qat"
+    ],
+    "fr": [
+     "Katar",
+     "Qa.",
+     "l’État du Qatar"
+    ],
+    "ru": [
+     "Государство Катар"
+    ]
+   },
+   "names": {
+    "de": "Katar",
+    "en": "Qatar",
+    "fr": "Qatar",
+    "it": "Qatar",
+    "ru": "Катар"
+   },
+   "revision": 2587511456
+  },
+  "Q847295": {
+   "aliases": {},
+   "names": {
+    "de": "Dalaman",
+    "en": "Dalaman",
+    "fr": "Dalaman",
+    "it": "Dalaman",
+    "ru": "Даламан"
+   },
+   "revision": 2569438217
+  },
+  "Q848613": {
+   "aliases": {
+    "de": [
+     "Islamabad Hauptstadtterritorium",
+     "PK-IS"
+    ],
+    "en": [
+     "Federal Capital Territory of Islamabad",
+     "ICT",
+     "Islamabad CT"
+    ],
+    "it": [
+     "Islamabad Capital Territory"
+    ],
+    "ru": [
+     "Федеральная столичная территория"
+    ]
+   },
+   "names": {
+    "de": "Hauptstadtterritorium Islamabad",
+    "en": "Islamabad Capital Territory",
+    "fr": "Territoire fédéral d'Islamabad",
+    "it": "Territorio della capitale Islamabad",
+    "ru": "Столичная территория Исламабад"
+   },
+   "revision": 2578281063
+  },
+  "Q85": {
+   "aliases": {
+    "en": [
+     "Cairo, Egypt",
+     "Qahira"
+    ],
+    "fr": [
+     "Caire",
+     "Cairo"
+    ],
+    "it": [
+     "Cairo"
+    ],
+    "ru": [
+     "Эль-Кахира"
+    ]
+   },
+   "names": {
+    "de": "Kairo",
+    "en": "Cairo",
+    "fr": "Le Caire",
+    "it": "Il Cairo",
+    "ru": "Каир"
+   },
+   "revision": 2584440028
+  },
+  "Q8646": {
+   "aliases": {
+    "de": [
+     "CN-91",
+     "Hong Kong Special Administrative Region of the People's Republic of China",
+     "Sonderverwaltungszone Hongkong"
+    ],
+    "en": [
+     "HKSAR",
+     "Hong Kong SAR",
+     "Hong Kong SAR, China",
+     "Hong Kong Special Administrative Region",
+     "Hong Kong Special Administrative Region of the People's Republic of China",
+     "Hong Kong, China",
+     "Hongkong"
+    ],
+    "fr": [
+     "H. K.",
+     "H.-K.",
+     "HK.",
+     "Hong-kong",
+     "RAS de Hong Kong",
+     "RAS de Hong Kong, Chine",
+     "hk"
+    ],
+    "ru": [
+     "Специальный административный район Гонконг",
+     "Сянган",
+     "Хёнкон"
+    ]
+   },
+   "names": {
+    "de": "Hongkong",
+    "en": "Hong Kong",
+    "fr": "Hong Kong",
+    "it": "Hong Kong",
+    "ru": "Гонконг"
+   },
+   "revision": 2585156548
+  },
+  "Q8652": {
+   "aliases": {
+    "de": [
+     "Miami, Florida"
+    ],
+    "en": [
+     "City of Miami",
+     "Miami, FL",
+     "Miami, Florida",
+     "The Magic City"
+    ],
+    "ru": [
+     "Майями",
+     "Маями"
+    ]
+   },
+   "names": {
+    "de": "Miami",
+    "en": "Miami",
+    "fr": "Miami",
+    "it": "Miami",
+    "ru": "Майами"
+   },
+   "revision": 2585992797
+  },
+  "Q8660": {
+   "aliases": {
+    "de": [
+     "Kurrache"
+    ],
+    "en": [
+     "Crotchey",
+     "Heart of Pakistan",
+     "Karatchi",
+     "Kurrachee",
+     "The Lighting City"
+    ]
+   },
+   "names": {
+    "de": "Karatschi",
+    "en": "Karachi",
+    "fr": "Karachi",
+    "it": "Karachi",
+    "ru": "Карачи"
+   },
+   "revision": 2583943746
+  },
+  "Q8673": {
+   "aliases": {
+    "en": [
+     "Lagos City"
+    ],
+    "fr": [
+     "Ibadan Lagos Kano"
+    ]
+   },
+   "names": {
+    "de": "Lagos",
+    "en": "Lagos",
+    "fr": "Lagos",
+    "it": "Lagos",
+    "ru": "Лагос"
+   },
+   "revision": 2583887269
+  },
+  "Q8678": {
+   "aliases": {
+    "de": [
+     "Município de Rio de Janeiro",
+     "Rio Janeiro"
+    ],
+    "en": [
+     "City of Río de Janeiro",
+     "Rio de Janeiro city",
+     "Río de Janeiro City"
+    ],
+    "fr": [
+     "Río de Janeiro"
+    ],
+    "ru": [
+     "Риу-де-Жанейру"
+    ]
+   },
+   "names": {
+    "de": "Rio de Janeiro",
+    "en": "Rio de Janeiro",
+    "fr": "Rio de Janeiro",
+    "it": "Rio de Janeiro",
+    "ru": "Рио-де-Жанейро"
+   },
+   "revision": 2585028675
+  },
+  "Q8684": {
+   "aliases": {
+    "de": [
+     "Gyeongseong",
+     "Hanseong",
+     "Hansŏng",
+     "Hanyang",
+     "Keijō",
+     "Kyŏngsŏng",
+     "Soul",
+     "Söul",
+     "Sŏul"
+    ],
+    "en": [
+     "Gyeongseong",
+     "Hanseong",
+     "Hanyang",
+     "Keijou",
+     "Keijō",
+     "Namgyeong",
+     "Seoul Special City",
+     "Sŏul T'ŭkpyŏlsi",
+     "Wiryeseong"
+    ],
+    "fr": [
+     "Gyeongseong",
+     "Hanseong",
+     "Kenghi",
+     "Sŏul",
+     "Ville spéciale de Séoul",
+     "Wiryeseong"
+    ],
+    "it": [
+     "Città Speciale di Seoul",
+     "Città Speciale di Seul"
+    ],
+    "ru": [
+     "Кэйдзё"
+    ]
+   },
+   "names": {
+    "de": "Seoul",
+    "en": "Seoul",
+    "fr": "Séoul",
+    "it": "Seul",
+    "ru": "Сеул"
+   },
+   "revision": 2585657844
+  },
+  "Q8686": {
+   "aliases": {
+    "de": [
+     "Schang-hai",
+     "Schanghai"
+    ],
+    "en": [
+     "Hu",
+     "Municipality of Shanghai",
+     "Pearl of the Orient",
+     "Shang Hai",
+     "Shang Hai Shi",
+     "Shang-hai",
+     "Shanghae",
+     "Shanghai City",
+     "Shanghai Municipality",
+     "Shanghai, China",
+     "Shen",
+     "Xanghae",
+     "Zanghae"
+    ],
+    "fr": [
+     "Chang-hai",
+     "Chang-haï",
+     "Changhai",
+     "Changhaï",
+     "La Perle d'Orient"
+    ]
+   },
+   "names": {
+    "de": "Shanghai",
+    "en": "Shanghai",
+    "fr": "Shanghaï",
+    "it": "Shanghai",
+    "ru": "Шанхай"
+   },
+   "revision": 2586878605
+  },
+  "Q8692": {
+   "aliases": {
+    "de": [
+     "Abando",
+     "Otxarkoaga Txurdinaga",
+     "Rekalde"
+    ]
+   },
+   "names": {
+    "de": "Bilbao",
+    "en": "Bilbao",
+    "fr": "Bilbao",
+    "it": "Bilbao",
+    "ru": "Бильбао"
+   },
+   "revision": 2582881915
+  },
+  "Q8717": {
+   "aliases": {
+    "de": [
+     "Hispalis"
+    ],
+    "en": [
+     "Ishbiliya",
+     "Ixbiliya",
+     "Seville, Spain"
+    ]
+   },
+   "names": {
+    "de": "Sevilla",
+    "en": "Seville",
+    "fr": "Séville",
+    "it": "Siviglia",
+    "ru": "Севилья"
+   },
+   "revision": 2584533629
+  },
+  "Q8818": {
+   "aliases": {
+    "en": [
+     "City of Valencia",
+     "Valencia, Spain"
+    ],
+    "fr": [
+     "Ville de Valence"
+    ],
+    "it": [
+     "Valenza"
+    ]
+   },
+   "names": {
+    "de": "Valencia",
+    "en": "Valencia",
+    "fr": "Valence",
+    "it": "Valencia",
+    "ru": "Валенсия"
+   },
+   "revision": 2586360618
+  },
+  "Q8826": {
+   "aliases": {
+    "de": [
+     "Palma de Mallorca"
+    ],
+    "en": [
+     "Palma"
+    ],
+    "fr": [
+     "Palma de Majorque",
+     "Palma de Mallorca"
+    ],
+    "it": [
+     "Palma",
+     "Palma de Mallorca"
+    ],
+    "ru": [
+     "Пальма-де-Майорка"
+    ]
+   },
+   "names": {
+    "de": "Palma",
+    "en": "Palma de Mallorca",
+    "fr": "Palma",
+    "it": "Palma di Maiorca",
+    "ru": "Пальма"
+   },
+   "revision": 2586349929
+  },
+  "Q8828": {
+   "aliases": {
+    "de": [
+     "17. Bundesland",
+     "Balearis maior",
+     "Balearis major",
+     "Malle"
+    ],
+    "en": [
+     "Majorca"
+    ],
+    "fr": [
+     "Mallorca"
+    ],
+    "it": [
+     "Mallorca"
+    ]
+   },
+   "names": {
+    "de": "Mallorca",
+    "en": "Mallorca",
+    "fr": "Majorque",
+    "it": "Maiorca",
+    "ru": "Мальорка"
+   },
+   "revision": 2573449687
+  },
+  "Q8851": {
+   "aliases": {
+    "de": [
+     "Malacitanum"
+    ],
+    "en": [
+     "Malaga"
+    ],
+    "fr": [
+     "Málaga"
+    ],
+    "it": [
+     "Málaga"
+    ]
+   },
+   "names": {
+    "de": "Málaga",
+    "en": "Málaga",
+    "fr": "Malaga",
+    "it": "Malaga",
+    "ru": "Малага"
+   },
+   "revision": 2586349950
+  },
+  "Q8969": {
+   "aliases": {
+    "de": [
+     "Cancun"
+    ],
+    "en": [
+     "Cancoon",
+     "Cancun, Mexico",
+     "Cancun, Quintana Roo",
+     "Cancún"
+    ]
+   },
+   "names": {
+    "de": "Cancún",
+    "en": "Cancún",
+    "fr": "Cancún",
+    "it": "Cancún",
+    "ru": "Канкун"
+   },
+   "revision": 2586360640
+  },
+  "Q90": {
+   "aliases": {
+    "en": [
+     "City of Light",
+     "City of Love",
+     "Lutetia"
+    ],
+    "fr": [
+     "FR-75",
+     "Lutèce",
+     "Paname",
+     "Pantruche",
+     "Ville de Paris",
+     "Ville de l'Amour",
+     "Ville-Lumière"
+    ],
+    "it": [
+     "Lutezia",
+     "Ville de Paris"
+    ],
+    "ru": [
+     "Париж (Франция)",
+     "Париж (столица)",
+     "Париж, Франция"
+    ]
+   },
+   "names": {
+    "de": "Paris",
+    "en": "Paris",
+    "fr": "Paris",
+    "it": "Parigi",
+    "ru": "Париж"
+   },
+   "revision": 2584876723
+  },
+  "Q9022": {
+   "aliases": {
+    "en": [
+     "GDL",
+     "Guadalajara, Jalisco",
+     "Guadalajara, Jalisco, Mexico",
+     "Guadalajara, Mexico",
+     "Guadalajara, México"
+    ],
+    "fr": [
+     "GDL",
+     "La Perla del Occidente"
+    ]
+   },
+   "names": {
+    "de": "Guadalajara",
+    "en": "Guadalajara",
+    "fr": "Guadalajara",
+    "it": "Guadalajara",
+    "ru": "Гвадалахара"
+   },
+   "revision": 2586359847
+  },
+  "Q9248": {
+   "aliases": {
+    "en": [
+     "Baki",
+     "Baky",
+     "City of Winds"
+    ],
+    "ru": [
+     "Город Ветров"
+    ]
+   },
+   "names": {
+    "de": "Baku",
+    "en": "Baku",
+    "fr": "Bakou",
+    "it": "Baku",
+    "ru": "Баку"
+   },
+   "revision": 2583290983
+  },
+  "Q9347": {
+   "aliases": {
+    "en": [
+     "Malé City"
+    ],
+    "it": [
+     "Malé"
+    ]
+   },
+   "names": {
+    "de": "Malé",
+    "en": "Malé",
+    "fr": "Malé",
+    "it": "Male",
+    "ru": "Мале"
+   },
+   "revision": 2583322704
+  },
+  "Q955990": {
+   "aliases": {
+    "de": [
+     "Chennai Metropolitan Area"
+    ]
+   },
+   "names": {
+    "de": "Metropolregion Chennai",
+    "en": "Chennai metropolitan area"
+   },
+   "revision": 2569141164
+  },
+  "Q956": {
+   "aliases": {
+    "en": [
+     "BJ",
+     "Beeijing",
+     "Bei Jing Shi",
+     "Beijing Shi",
+     "Beiping",
+     "Bākgīng",
+     "Chi",
+     "Chi-ch'eng",
+     "Chi-cheng",
+     "Chi-ch’êng",
+     "Chung-tu",
+     "Chungtu",
+     "Ji",
+     "Jicheng",
+     "Khanbalik",
+     "Khanbaliq",
+     "Pak-kiann",
+     "Pe-king",
+     "Pei-ching",
+     "Pei-p'ing",
+     "Pei-ping",
+     "Peip'ing",
+     "Peiping",
+     "Pekin",
+     "Peking Shi",
+     "Poh-cin",
+     "Shun-t'ien",
+     "Shun-tien",
+     "Shuntian",
+     "Shuntian Fu",
+     "Shuntianfu",
+     "Yan-ching",
+     "Yanjing",
+     "Yanking",
+     "Zhongdu"
+    ],
+    "fr": [
+     "Beiping",
+     "Pe-king",
+     "Pé-king",
+     "Péking"
+    ],
+    "ru": [
+     "Бэйпин",
+     "Бэйцзин"
+    ]
+   },
+   "names": {
+    "de": "Peking",
+    "en": "Beijing",
+    "fr": "Pékin",
+    "it": "Pechino",
+    "ru": "Пекин"
+   },
+   "revision": 2584660991
+  },
+  "Q962773": {
+   "aliases": {},
+   "names": {
+    "de": "San Bartolomé",
+    "en": "San Bartolomé",
+    "fr": "San Bartolomé",
+    "it": "San Bartolomé",
+    "ru": "Сан-Бартоломе"
+   },
+   "revision": 2587009597
+  },
+  "Q9733": {
+   "aliases": {
+    "de": [
+     "Numea"
+    ],
+    "en": [
+     "Noumea"
+    ],
+    "fr": [
+     "COMMUNE DE NOUMEA"
+    ],
+    "it": [
+     "Nouméa"
+    ]
+   },
+   "names": {
+    "de": "Nouméa",
+    "en": "Nouméa",
+    "fr": "Nouméa",
+    "it": "Numea",
+    "ru": "Нумеа"
+   },
+   "revision": 2586155129
+  },
+  "Q974040": {
+   "aliases": {
+    "en": [
+     "Mansfield, TX",
+     "Mansfield, Texas",
+     "Mansfield, USA"
+    ]
+   },
+   "names": {
+    "de": "Mansfield",
+    "en": "Mansfield",
+    "fr": "Mansfield",
+    "it": "Mansfield",
+    "ru": "Мансфилд"
+   },
+   "revision": 2530094176
+  },
+  "Q987": {
+   "aliases": {
+    "de": [
+     "Neu Delhi"
+    ],
+    "en": [
+     "NDMC area",
+     "Nai Dilli",
+     "Nayi Dilli",
+     "New Delhi Municipal Council Area"
+    ],
+    "it": [
+     "nuova Dilli"
+    ],
+    "ru": [
+     "Новый Дели"
+    ]
+   },
+   "names": {
+    "de": "Neu-Delhi",
+    "en": "New Delhi",
+    "fr": "New Delhi",
+    "it": "Nuova Delhi",
+    "ru": "Нью-Дели"
+   },
+   "revision": 2582772766
+  },
+  "Q994": {
+   "aliases": {
+    "de": [
+     "Tbilissi"
+    ],
+    "en": [
+     "Tbilisi, Georgia",
+     "Tbilissi",
+     "Tblisi",
+     "Tiflis",
+     "Tpilisi",
+     "Tpilissi"
+    ],
+    "fr": [
+     "Tiflis"
+    ],
+    "it": [
+     "Tibilisi",
+     "Tiflis"
+    ],
+    "ru": [
+     "Тифлис"
+    ]
+   },
+   "names": {
+    "de": "Tiflis",
+    "en": "Tbilisi",
+    "fr": "Tbilissi",
+    "it": "Tbilisi",
+    "ru": "Тбилиси"
+   },
+   "revision": 2583317886
+  },
+  "Q995360": {
+   "aliases": {
+    "de": [
+     "Houmt-Souk",
+     "Humat as-Suq"
+    ],
+    "fr": [
+     "Houmt-Souk"
+    ]
+   },
+   "names": {
+    "de": "Houmt Souk",
+    "en": "Houmt Souk",
+    "fr": "Houmt Souk",
+    "it": "Houmt Souk",
+    "ru": "Хумт-Сук"
+   },
+   "revision": 2576662596
+  }
+ },
+ "retrieved_at": "2026-12-25",
+ "schema_version": 1,
+ "source": "Wikidata (CC0 1.0): labels and aliases of the cities in P931"
+}

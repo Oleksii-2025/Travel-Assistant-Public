@@ -229,7 +229,7 @@ def test_airport_search_by_code(client: TestClient, db: FakeDatabase) -> None:
     assert response.json()["items"][0]["country"] == "CH"
 
 
-@pytest.mark.parametrize("query", ["Atlantis", "XXX", "Pari", "Genfx", "   ", "!!!", "BRN"])
+@pytest.mark.parametrize("query", ["Atlantis", "XXX", "Parix", "Genfx", "   ", "!!!", "BRN"])
 def test_no_match_is_an_empty_list_without_approximations(
     client: TestClient, db: FakeDatabase, query: str
 ) -> None:

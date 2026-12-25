@@ -154,6 +154,8 @@ def test_swiss_airports_are_exactly_zrh_gva_bsl_in_this_order(
 
 
 def test_swiss_order_matches_selection_and_catalog() -> None:
+    """The order constant is the decision recorded in selection.json (read here,
+    in the test only; the service reads places.json alone)."""
     selection_path = DEFAULT_CATALOG_PATH.with_name("selection.json")
     selection = json.loads(selection_path.read_text(encoding="utf-8"))
     main = [e["code"] for e in selection["swiss_departure"] if e["tier"] == "main"]
@@ -225,8 +227,8 @@ def test_project_aliases_are_exactly_one_and_not_in_the_catalog() -> None:
     assert "Женева" not in catalog_texts  # the catalog itself is unchanged
 
 
-def test_the_approved_alias_matches_whole_words_only(service: PlacesService) -> None:
-    assert service.find("Женев", "ru") == []
+def test_the_approved_alias_has_no_other_forms(service: PlacesService) -> None:
+    assert _codes(service.find("Женев", "ru")) == ["GVA"]  # the beginning of the name
     assert service.find("Женевы", "ru") == []  # no stemming
 
 
@@ -360,8 +362,10 @@ def test_catalog_aliases_are_searched(service: PlacesService, query: str) -> Non
     assert _codes(service.find(query, "de")) == ["GVA"]
 
 
-def test_words_must_match_whole_and_in_order(service: PlacesService) -> None:
-    assert service.find("Gen", "en") == []
+def test_words_must_match_in_order_and_only_the_last_may_be_incomplete(
+    service: PlacesService,
+) -> None:
+    assert service.find("Char de Gaulle", "en") == []
     assert service.find("Genfer", "en") == []  # no fuzzy matching
     assert _codes(service.find("Charles de Gaulle", "en")) == ["CDG"]
     assert "CDG" not in _codes(service.find("Gaulle de Charles", "en"))

@@ -3,12 +3,14 @@
 ``SessionAuthMiddleware`` requires a valid session before routing; the endpoints get the
 user through ``Caller`` and show names in the user's language (``users.language``, a website
 guest's ``Accept-Language``; fallback en → fr → de → it, as in the bot). Data come only from
-the local catalog. ``/places`` uses ``PlacesService.find``: ``/places/swiss-departures``
-uses ``PlacesService.swiss_airports`` — the same list and order as the bot's search dialog
-(ZRH, GVA, BSL), so the Mini App has one source of truth and never decides by ``country``
-(BSL is in France). Both answer with the same item format. The catalog is loaded once when
-the app is built; if it is missing or invalid the app still starts and these endpoints
-answer 503.
+the local catalog. ``/places`` uses ``PlacesService.find``: IATA code, name or alias in any
+of the five languages (also of the cities an airport serves), then whole consecutive words,
+Latin spellings of Russian names and the beginning of a name; nothing invented.
+``/places/swiss-departures`` uses ``PlacesService.swiss_airports`` — the same list and order
+as the bot's search dialog (ZRH, GVA, BSL), so the Mini App has one source of truth and
+never decides by ``country`` (BSL is in France). Both answer with the same item format. The
+catalog is loaded once when the app is built; if it is missing or invalid the app still
+starts and these endpoints answer 503.
 """
 
 from __future__ import annotations

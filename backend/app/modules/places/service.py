@@ -1,18 +1,35 @@
-"""``PlacesService``: localized lookup in the local places catalog. Only available places
-are returned (see ``Place.is_available``).
+"""``PlacesService``: localized lookup in the local places catalog. Search is deterministic.
+The query and every searched text are normalized the same way (case, diacritics,
+``ё``/``е``, punctuation, spaces; see ``search_text``) and names of all five languages are
+searched whatever the interface language is. An airport is searched by its own names and by
+the names of the cities it serves (``cities``). In this order of rank: 0. the query is the
+IATA code of a place; 1. the query equals a name or alias, also with German digraphs
+("Zuerich"); 2. the query's words appear, consecutively and as whole words, in a name or in
+an alias of an airport, or the query equals an alias of a city the airport serves. Words
+inside the aliases of cities do not count here: these are nicknames such as "New Amsterdam".
+Only when nothing is found so far: 3. the same as 1 and 2 for Latin spellings of the Russian
+names ("Parizh", "Stambul"), and words inside the aliases of a catalog city; 4. the query is
+the beginning of a name ("Пари", "Stamb", "New Yo"), then 5. of a word inside a name. The
+code of a catalog place that is not offered (BRN) is not matched this way. Ranks 2-5 need at
+least ``MIN_WORD_QUERY`` characters. There is no other fuzzy matching. Results are ordered
+by rank, then cities before airports, then code; a city is followed by its linked airports
+(catalog links); every place appears once. Only available places are returned (see
+``Place.is_available``). Each result is shown in one language: the user's, else English,
+French, German, Italian — never translated, transliterated or invented; the city names and
+spellings above are for search only, like ``PROJECT_SEARCH_ALIASES``.
 """
 
 from __future__ import annotations
 
 import re
-import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final
 
 from app.modules.places.catalog import Catalog, load_catalog
+from app.modules.places.cities import CityTexts, load_city_texts
 from app.modules.places.models import (
     DISPLAY_FALLBACK,
     SWISS_DEPARTURE_ORDER,
@@ -20,51 +37,45 @@ from app.modules.places.models import (
     Place,
     PlaceKind,
 )
+from app.modules.places.search_text import fold, spellings, transliterations
 
 MAX_RESULTS: Final = 20  # bound on one lookup; callers may show fewer
 
+# It is searched in every interface language but never displayed: display_name /
+# display_lang come from the catalog names. Do not add entries: names of cities belong to
+# city_names.json.
 PROJECT_SEARCH_ALIASES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {"GVA": ("Женева",)}
 )
 MIN_WORD_QUERY: Final = 3  # shorter queries match only codes, names and aliases exactly
 _IATA: Final = re.compile(r"^[A-Z]{3}$")
-_NOT_WORD: Final = re.compile(r"[^\w]+|_+")
 
-
-def normalize(text: str) -> str:
-    """Lower-case text without diacritics, punctuation or repeated spaces.
-
-    ``ё`` becomes ``е`` (and ``й`` becomes ``и``) like every other letter with a
-    diacritic; the same function is applied to queries and catalog strings.
-    """
-    decomposed = unicodedata.normalize("NFKD", text)
-    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    return " ".join(_NOT_WORD.sub(" ", stripped.casefold()).split())
+_Words = tuple[tuple[str, ...], ...]
 
 
 @dataclass(frozen=True)
 class _Entry:
     place: Place
-    texts: frozenset[str]  # normalized names and aliases
-    words: tuple[tuple[str, ...], ...]
+    texts: frozenset[str]  # normalized names and aliases, matched as a whole
+    words: _Words  # names (and an airport's own aliases) split into words
+    nicknames: frozenset[str]  # aliases of the served cities, matched as a whole
+    latin_texts: frozenset[str]  # Latin spellings of the Russian ones of all the above
+    more_words: _Words  # Latin spellings of ``words``; a city's aliases
 
 
 class PlacesService:
-    def __init__(self, catalog: Catalog) -> None:
+    def __init__(self, catalog: Catalog, cities: Mapping[str, CityTexts] | None = None) -> None:
         self._catalog = catalog
         self._entries: dict[str, _Entry] = {}
         for place in catalog.places:
             if not place.is_available:
                 continue
-            texts = frozenset(filter(None, (normalize(t) for t in _all_texts(place))))
-            self._entries[place.code] = _Entry(
-                place, texts, tuple(tuple(t.split()) for t in sorted(texts))
-            )
+            self._entries[place.code] = _entry(place, (cities or {}).get(place.code))
 
     @classmethod
     def from_file(cls, path: Path | None = None) -> PlacesService:
         """Load the catalog (``CatalogError`` if it cannot be used)."""
-        return cls(load_catalog(path))
+        return cls(load_catalog(path), load_city_texts())
 
     @property
     def catalog(self) -> Catalog:
@@ -125,22 +136,15 @@ class PlacesService:
         """
         if not isinstance(query, str) or limit <= 0:
             return []
-        normalized = normalize(query)
+        normalized = fold(query)
         if not normalized:
             return []
         ranks: dict[str, int] = {}
         code = normalized.upper()
         if _IATA.match(code) and code in self._entries:
             ranks[code] = 0
-        words = tuple(normalized.split())
-        word_search = len(normalized) >= MIN_WORD_QUERY
-        for place_code, entry in self._entries.items():
-            if place_code in ranks:
-                continue
-            if normalized in entry.texts:
-                ranks[place_code] = 1
-            elif word_search and any(_contains(w, words) for w in entry.words):
-                ranks[place_code] = 2
+        # A known code that is not offered (BRN) is no beginning of another place's name.
+        self._rank(ranks, normalized, approximate=code not in self._catalog.by_code)
 
         def order(place_code: str) -> tuple[int, int, str]:
             kind = self._entries[place_code].place.kind
@@ -157,6 +161,30 @@ class PlacesService:
                     seen.add(item.code)
                     results.append(item)
         return [localize(place, language) for place in results[:limit]]
+
+    def _rank(self, ranks: dict[str, int], query: str, *, approximate: bool) -> None:
+        words = tuple(query.split())
+        long_enough = len(query) >= MIN_WORD_QUERY
+        for code, entry in self._entries.items():
+            if query in entry.texts:
+                ranks.setdefault(code, 1)
+            elif query in entry.nicknames or (
+                long_enough and any(_contains(w, words) for w in entry.words)
+            ):
+                ranks.setdefault(code, 2)
+        if ranks or not long_enough or not approximate:
+            return
+        for code, entry in self._entries.items():
+            if query in entry.latin_texts or any(_contains(w, words) for w in entry.more_words):
+                ranks[code] = 3
+        if ranks:
+            return
+        for code, entry in self._entries.items():
+            texts = (*entry.words, *entry.more_words)
+            if any(_begins(w, words) for w in texts):
+                ranks[code] = 4
+            elif any(_begins(w[i:], words) for w in texts for i in range(1, len(w))):
+                ranks[code] = 5
 
     def _linked_airports(self, place: Place) -> Iterable[Place]:
         if place.kind is not PlaceKind.CITY:
@@ -181,14 +209,48 @@ def localize(place: Place, language: str) -> LocalizedPlace:
     )
 
 
-def _all_texts(place: Place) -> Iterable[str]:
-    yield from place.names.values()
-    for items in place.aliases.values():
-        yield from items
-    yield from PROJECT_SEARCH_ALIASES.get(place.code, ())
+def _entry(place: Place, cities: CityTexts | None) -> _Entry:
+    """The searchable texts of a place: its own and those of the cities it serves."""
+    names = set(place.names.values())
+    aliases = {alias for items in place.aliases.values() for alias in items}
+    aliases.update(PROJECT_SEARCH_ALIASES.get(place.code, ()))
+    is_airport = place.kind is PlaceKind.AIRPORT
+    city_names = cities.names if cities else frozenset()
+    nicknames = cities.aliases if cities else frozenset()
+    by_words = names | city_names | (aliases if is_airport else set())
+    texts = names | aliases | city_names
+    more = _forms(transliterations, by_words)
+    if not is_airport:
+        more |= _forms(spellings, aliases)
+    return _Entry(
+        place,
+        texts=_forms(spellings, texts),
+        words=_split(_forms(spellings, by_words)),
+        nicknames=_forms(spellings, nicknames),
+        latin_texts=_forms(transliterations, texts | nicknames),
+        more_words=_split(more),
+    )
+
+
+def _forms(form: Callable[[str], frozenset[str]], texts: Iterable[str]) -> frozenset[str]:
+    return frozenset(item for text in texts for item in form(text))
+
+
+def _split(texts: Iterable[str]) -> _Words:
+    return tuple(tuple(text.split()) for text in sorted(texts))
 
 
 def _contains(haystack: tuple[str, ...], needle: tuple[str, ...]) -> bool:
     """Whether ``needle`` occurs in ``haystack`` as consecutive whole words."""
     size = len(needle)
     return any(haystack[i : i + size] == needle for i in range(len(haystack) - size + 1))
+
+
+def _begins(text: tuple[str, ...], query: tuple[str, ...]) -> bool:
+    """Whether ``text`` starts with ``query``, whose last word may be incomplete."""
+    size = len(query)
+    return (
+        len(text) >= size
+        and text[: size - 1] == query[:-1]
+        and text[size - 1].startswith(query[-1])
+    )

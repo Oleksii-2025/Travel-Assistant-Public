@@ -8,7 +8,8 @@ from app.modules.places.catalog import (
     parse_catalog,
 )
 from app.modules.places.models import LocalizedPlace, Place, PlaceKind, SwissTier
-from app.modules.places.service import PlacesService, localize, normalize
+from app.modules.places.search_text import normalize
+from app.modules.places.service import PlacesService, localize
 
 __all__ = [
     "DEFAULT_CATALOG_PATH",
