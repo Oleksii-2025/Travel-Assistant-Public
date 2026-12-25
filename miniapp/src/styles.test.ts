@@ -80,6 +80,15 @@ describe("the desktop search card and the photo panel", () => {
     for (const { selector, body } of card) expect(body, selector.trim()).not.toMatch(/margin[\w-]*:[^;]*-\d/);
   });
 
+  it("lets the flight card fill its column, one way and round trip: no auto side margins on desktop", () => {
+    // As a grid item (display: contents on .app-main) the card would else shrink to its content.
+    const contents = CSS.indexOf("display: contents");
+    const fill = CSS.indexOf('.app--photo[data-mode="flights"] .app-main > * {', contents);
+    expect(contents).toBeGreaterThan(-1);
+    expect(fill).toBeGreaterThan(contents);
+    expect(CSS.slice(fill, CSS.indexOf("}", fill))).toMatch(/margin-left:\s*0;\s*margin-right:\s*0;/);
+  });
+
   it("keeps the same gap beside the photo and above the results, at every desktop width", () => {
     const gaps = rules
       .filter(({ selector }) => selector.trim() === ".app.app--photo")
@@ -139,7 +148,7 @@ describe("the V3 design tokens", () => {
     }
   });
 
-  it("takes background, surfaces and text from the tokens Telegram's theme sets", () => {
+  it("takes background, surfaces and text from the tokens Telegram's theme sets (project decision)", () => {
     expect(Object.fromEntries([...light].filter(([name]) => /^--ta-(bg|surface|surface-2|text|text-2)$/.test(name)))).toEqual({
       "--ta-bg": "var(--bg)",
       "--ta-surface": "var(--surface)",

@@ -1,4 +1,6 @@
-/* Travel Assistant Mini App — mobile-first, light and dark. */
+/* Travel Assistant Mini App — mobile-first, light and dark. The search
+   screens follow the approved Realistic Swiss design: a photo of the current tab, Swiss red
+   accents, the search card over the foot of the photo. */
 
 :root {
   --blue-700: #0a4f9e;
@@ -56,10 +58,10 @@
   --on-brand-line: rgba(255, 255, 255, 0.45);
   --on-brand-fill: rgba(255, 255, 255, 0.12);
 
-  /*
-   * --- V3 design system ---------------------------------------------------- Prepared for the
-   * V3 screens; nothing uses it yet.
-   */
+  /* --- V3 design system ----------------------------------------------------
+     Prepared for the V3 screens; nothing uses it yet. Background, surfaces and text follow
+     the current tokens, which Telegram's themeParams set (project decision); only the
+     accents, lines and sizes are V3's own. */
 
   /* Colours */
   --ta-bg: var(--bg);
@@ -2428,6 +2430,14 @@ svg {
     grid-area: main;
     position: relative;
     z-index: 3;
+  }
+
+  /* The card fills its column whatever its fields need. With the auto side margins of the
+     narrow screens a grid item is as wide as its content and centred: the round trip then
+     made the card narrower and moved it away from the photo. */
+  .app--photo[data-mode="flights"] .app-main > * {
+    margin-left: 0;
+    margin-right: 0;
   }
 
   .app--photo[data-mode] .app-main > .flight-results__area,
