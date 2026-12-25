@@ -121,9 +121,29 @@ const ONE_WAY = {
 
 afterEach(() => vi.restoreAllMocks());
 
+/** Cached observations in any of the five languages: never in the Aviasales card. */
+const OBSERVATIONS = /observation|osservazion|Beobachtung|наблюден|cache|zwischengespeichert|кэш/i;
+
 /** The website's card of the link. */
 const linkCard = (language: Language = "en") =>
   screen.findByRole("region", { name: text(language, "flights.direct.title") });
+
+/** The form says nothing about estimates or cached observations (project decision). */
+function expectNoEstimateNotes(language: Language = "en") {
+  for (const key of [
+    "flights.search_note",
+    "flights.search_note.link",
+    "flights.unsupported.cabin",
+    "flights.unsupported.trip_type",
+    "flights.unsupported.both",
+    "flights.unsupported.cabin.link",
+    "flights.unsupported.trip_type.link",
+    "flights.unsupported.both.link",
+  ] as const) {
+    expect(screen.queryByText(text(language, key))).toBeNull();
+  }
+  expect(document.querySelector(".route-card__note, .route-card__warning")).toBeNull();
+}
 
 describe("the Aviasales card and the cached observations are two different things", () => {
   async function oneWay(user: User) {
@@ -135,7 +155,7 @@ describe("the Aviasales card and the cached observations are two different thing
   it("the card names the search it opens; the observations name the route and hold no button", async () => {
     const { user } = open();
     await oneWay(user);
-    expect(screen.getByText(text("en", "flights.search_note.link"))).toBeInTheDocument();
+    expectNoEstimateNotes();
     await user.click(button("Search flights"));
     const card = await linkCard();
     expect(card).toHaveTextContent("Zurich Airport (ZRH) → Paris (PAR)");
@@ -159,9 +179,7 @@ describe("the Aviasales card and the cached observations are two different thing
     await user.click(button("Add: Children"));
     await user.click(screen.getByRole("radio", { name: "Business" }));
     await user.click(button("Done"));
-    const info = screen.getByText(text("en", "flights.unsupported.both.link"));
-    expect(info).toHaveClass("route-card__info");
-    expect(info).not.toHaveClass("route-card__warning");
+    expectNoEstimateNotes();
     await user.click(button("Search flights"));
     const card = await linkCard();
     expect(card).toHaveTextContent("Round trip, Thu, 10 Dec 2026 – Tue, 15 Dec 2026");
@@ -204,6 +222,22 @@ describe("the Aviasales card and the cached observations are two different thing
   });
 });
 
+describe("the form has no notes about estimates or cached observations", () => {
+  it.each(["en", "de", "fr", "it", "ru"] as const)("%s: one way and round trip, Economy and Business", async (language) => {
+    const { user } = open({ language });
+    await route(user);
+    for (const cabin of ["cabin.economy", "cabin.business"] as const) {
+      await user.click(document.querySelector<HTMLButtonElement>(".passengers-field")!);
+      await user.click(screen.getByRole("radio", { name: text(language, cabin) }));
+      await user.click(button(text(language, "passengers.done")));
+      for (const trip of ["trip.one_way", "trip.round_trip"] as const) {
+        await user.click(screen.getByRole("radio", { name: text(language, trip) }));
+        expectNoEstimateNotes(language);
+      }
+    }
+  });
+});
+
 describe("the Aviasales search link of a website guest", () => {
   it("one way, Economy: the cached observations and, above them, the button for the same search", async () => {
     const { user, opened, sent, estimates } = open();
@@ -220,7 +254,7 @@ describe("the Aviasales search link of a website guest", () => {
     expect(sent()).toEqual([ONE_WAY]);
     expect(screen.getByText(text("en", "flights.direct.note"))).toBeInTheDocument();
     expect(screen.queryByText(text("en", "flights.direct.partner"))).toBeNull();
-    expect(screen.queryByText(text("en", "flights.direct.no_observations"))).toBeNull();
+    expect(await linkCard()).not.toHaveTextContent(OBSERVATIONS);
 
     expect(opened).not.toHaveBeenCalled();
     await user.click(go);
@@ -239,27 +273,28 @@ describe("the Aviasales search link of a website guest", () => {
     await day(user, /^Departure date/, "Thursday, 10 December 2026");
     await day(user, /^Return date/, "Tuesday, 15 December 2026");
     if (premium) await business(user);
+    expectNoEstimateNotes();
 
     await user.click(button("Search flights"));
     expect(await screen.findByRole("button", { name: "Continue to purchase on Aviasales" })).toBeEnabled();
     expect(sent()).toEqual([{ ...ONE_WAY, return_date: "2026-12-15", cabin }]);
     expect(estimates()).toHaveLength(0);
-    expect(await linkCard()).toHaveTextContent(text("en", "flights.direct.no_observations"));
+    expect(await linkCard()).not.toHaveTextContent(OBSERVATIONS);
   });
 
-  it("one way, Business: says there are no estimates and goes on to Aviasales", async () => {
+  it("one way, Business: no note about estimates, and the search goes on to Aviasales", async () => {
     const { user, sent, estimates } = open();
     await route(user);
     await user.click(screen.getByRole("radio", { name: "One way" }));
     await day(user, /^Departure date/, "Thursday, 10 December 2026");
     await business(user);
-    expect(screen.getByText(text("en", "flights.unsupported.cabin.link"))).toBeInTheDocument();
+    expectNoEstimateNotes();
 
     await user.click(button("Search flights"));
     expect(await screen.findByRole("button", { name: "Continue to purchase on Aviasales" })).toBeEnabled();
     expect(sent()).toEqual([{ ...ONE_WAY, cabin: "business" }]);
     expect(estimates()).toHaveLength(0);
-    expect(await linkCard()).toHaveTextContent(text("en", "flights.direct.no_observations"));
+    expect(await linkCard()).not.toHaveTextContent(OBSERVATIONS);
   });
 
   it("a failed estimates search still leads on; a link elsewhere is never shown", async () => {
@@ -384,5 +419,14 @@ describe("the Aviasales search link of a website guest", () => {
     expect(screen.getByText(note)).toBeInTheDocument();
     expect(note).not.toMatch(/partner|partenaire|партн|CHF/i);
     expect(await linkCard(language)).toHaveTextContent("Zurich Airport (ZRH) → Paris (PAR)");
+    expect(await linkCard(language)).not.toHaveTextContent(OBSERVATIONS);
+
+    // Business: only the link is asked for, and the card says nothing about observations.
+    await user.click(document.querySelector<HTMLButtonElement>(".passengers-field")!);
+    await user.click(screen.getByRole("radio", { name: text(language, "cabin.business") }));
+    await user.click(button(text(language, "passengers.done")));
+    await user.click(button(text(language, "route.search")));
+    expect(await screen.findByRole("button", { name: text(language, "flights.direct.open") })).toBeEnabled();
+    expect(await linkCard(language)).not.toHaveTextContent(OBSERVATIONS);
   });
 });

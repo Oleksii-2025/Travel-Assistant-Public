@@ -466,18 +466,16 @@ async function roundTrip(user: User, day: string = DAY_12) {
   await user.click(screen.getByRole("button", { name: day }));
 }
 
-describe("modes the estimates do not cover", () => {
+describe("Modes the estimates do not cover", () => {
   const MODES = [
     [
       "business",
       async (user: User) => chooseCabin(user, "Business"),
-      "Estimates are not available for Business class yet. Search to continue on Aviasales, where prices and seats are shown.",
       { cabin: "business", return_date: null },
     ],
     [
       "a round trip",
       async (user: User) => roundTrip(user),
-      "Estimates are not available for return trips yet. Search to continue on Aviasales, where prices and seats are shown.",
       { cabin: "economy", return_date: "2026-12-12" },
     ],
     [
@@ -486,19 +484,17 @@ describe("modes the estimates do not cover", () => {
         await chooseCabin(user, "Business");
         await roundTrip(user);
       },
-      "Estimates are only available for one-way trips in Economy. Search to continue on Aviasales, where prices and seats are shown.",
       { cabin: "business", return_date: "2026-12-12" },
     ],
   ] as const;
 
   it.each(MODES)(
     "%s: the search asks for the link only (no estimates request) and offers the button",
-    async (_name, choose, message, fields) => {
+    async (_name, choose, fields) => {
       const { user, calls, openLink } = renderApp(backend());
       await fillForm(user);
       await choose(user);
-      expect(screen.getByText(message)).toBeInTheDocument();
-      expect(screen.queryAllByText(/Estimates are (not|only) available/)).toHaveLength(1);
+      expect(screen.queryByText(/Estimates are (not|only) available/)).toBeNull();
       expect(linkCalls(calls)).toHaveLength(0);
       expect(searchButton()).toBeEnabled();
 
@@ -607,9 +603,7 @@ describe("modes the estimates do not cover", () => {
     await fillForm(user);
     await roundTrip(user, DAY_10);
     expect(screen.getByText(SAME_DAY)).toBeInTheDocument();
-    expect(
-      screen.getByText("Estimates are not available for return trips yet. Choose One way to search."),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/Estimates are (not|only) available/)).toBeNull();
     expect(searchButton()).toBeDisabled();
     await user.click(searchButton());
     expect(calls.filter((c) => c.url.startsWith("/api/v1/flights"))).toHaveLength(0);

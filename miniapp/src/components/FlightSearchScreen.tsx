@@ -106,12 +106,6 @@ const LINK_BLOCK_TEXT: Record<LinkBlock, MessageKey> = {
   horizon: "flights.partner.horizon",
 };
 
-const UNSUPPORTED_LINK_TEXT: Record<UnsupportedMode, MessageKey> = {
-  cabin: "flights.unsupported.cabin.link",
-  trip_type: "flights.unsupported.trip_type.link",
-  both: "flights.unsupported.both.link",
-};
-
 /** What a failed search says: never a code, a URL or anything the server sent. */
 function errorText(
   results: Pick<Extract<FlightResults, { status: "error" }>, "kind" | "httpStatus" | "code" | "retryable">,
@@ -157,27 +151,36 @@ function noteFor(
 }
 
 /**
- * The flight search form: the route card with trip type, dates and passengers, the place
- * choices and the sheets over it. The form itself lives in the app's reducer, so it survives
- * the pickers, the sheets and the Settings screen. Validation runs on every render (nothing is
- * stored): hints for empty fields, errors for conflicts. When a panel closes, focus goes back
- * to the field that opened it. The search button stays disabled unless the flight estimates
- * are switched on (VITE_FLIGHTS_ENABLED): then it searches cached estimates for economy one
- * way only (business or a round trip get a note and no request), and the results show under
- * the card. With `partnerLinksEnabled` on, the same tap on the search button (an explicit
- * action of the user, never a render or an automatic update) also asks the backend once for
- * the Aviasales partner link of the form's search. The button "Open on Aviasales" appears
- * under the results — or under the error of an estimates search that failed — only once a
- * signed `/out` link for exactly that search is there; a tap opens it at once through
- * `onOpenLink`. No link, an error or a changed form: no button and no message. The backend
- * saying "switched off" (503, not retryable) stops further requests for the session. What the
- * estimates cannot do — a return trip, Business — the Aviasales link still can. A return on
- * the same day gets no link and says why. Without the partner link nothing changes: those
- * modes keep their note and a disabled button. A round trip is searched only through the
- * partner link, so with the flight search on and the link off (the build switch, the backend's
- * `partner_links_available` not yet read, false or unreadable, or a 503 of the link) the Round
- * trip option is disabled at once, before any request, with one line saying that one way still
- * works. One way never depends on the link.
+ * The flight search form: the route card with trip type, dates and passengers,
+ * the place choices and the sheets over it. The form itself lives in the app's reducer,
+ * so it survives the pickers, the sheets and the Settings screen. Validation runs on
+ * every render (nothing is stored): hints for empty fields, errors for conflicts. When a
+ * panel closes, focus goes back to the field that opened it. The search button stays
+ * disabled unless the flight estimates are switched on (VITE_FLIGHTS_ENABLED):
+ * then it searches cached estimates for economy one way only (business or a
+ * round trip get a note and no request), and the results show under the card.
+ *
+ * With `partnerLinksEnabled` on, the same tap on the search button (an
+ * explicit action of the user, never a render or an automatic update) also asks the
+ * backend once for the Aviasales partner link of the form's search. The button "Open on
+ * Aviasales" appears under the results — or under the error of an estimates search that
+ * failed — only once a signed `/out` link for exactly that search is there; a
+ * tap opens it at once through `onOpenLink`. No link, an error or a
+ * changed form: no button and no message. The backend saying "switched off" (503, not
+ * retryable) stops further requests for the session.
+ *
+ * What the estimates cannot do — a return trip, Business — the Aviasales link
+ * still can. With the partner link on (and not switched off by the backend), the search
+ * button stays enabled for those modes: it asks for the link only (no estimates request;
+ * no note), and the results area shows "preparing the link", the button, or that
+ * no link is available. A return on the same day gets no link and says why. Without the
+ * partner link nothing changes: those modes keep their note and a disabled button.
+ *
+ * A round trip is searched only through the partner link, so with the flight
+ * search on and the link off (the build switch, the backend's `partner_links_available`
+ * not yet read, false or unreadable, or a 503 of the link) the Round trip option is
+ * disabled at once, before any request, with one line saying that one way still works.
+ * One way never depends on the link.
  */
 export function FlightSearchScreen({
   search,
@@ -460,7 +463,6 @@ export function FlightSearchScreen({
       });
   };
 
-  const linkAhead = directLink && linkOn && linkBlock === null;
   const searchAction = flightsEnabled
     ? {
         disabled: !canSearch,
@@ -471,27 +473,16 @@ export function FlightSearchScreen({
           else if (request !== null) run(request);
           askForLink();
         },
+        // Nothing about estimates or cached observations here:
+        // only why the button is disabled, if the form's fields do not say it.
         note:
-          unsupported !== null ? (
-            <>
-              <p
-                className={linkOnly && directLink ? "route-card__note route-card__info" : "route-card__warning"}
-                role="status"
-              >
-                {t(linkOnly ? UNSUPPORTED_LINK_TEXT[unsupported] : UNSUPPORTED_TEXT[unsupported])}
-              </p>
-              {linkOn && linkBlock !== null ? (
-                <p className="route-card__note">{t(LINK_BLOCK_TEXT[linkBlock])}</p>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <p className="route-card__note">{t(linkAhead ? "flights.search_note.link" : "flights.search_note")}</p>
-              {linkOn && linkBlock !== null ? (
-                <p className="route-card__note">{t(LINK_BLOCK_TEXT[linkBlock])}</p>
-              ) : null}
-            </>
-          ),
+          linkOn && linkBlock !== null ? (
+            <p className="route-card__note">{t(LINK_BLOCK_TEXT[linkBlock])}</p>
+          ) : !linkOn && unsupported !== null ? (
+            <p className="route-card__warning" role="status">
+              {t(UNSUPPORTED_TEXT[unsupported])}
+            </p>
+          ) : null,
       }
     : undefined;
 
@@ -614,9 +605,6 @@ export function FlightSearchScreen({
         ) : null}
         {partnerLink.status === "unavailable" ? (
           <p className="field-note">{t("flights.partner.unavailable")}</p>
-        ) : null}
-        {unsupported !== null && partnerLink.status !== "loading" ? (
-          <p className="field-note">{t("flights.direct.no_observations")}</p>
         ) : null}
       </section>
     ) : null;

@@ -2297,15 +2297,6 @@ svg {
   font-weight: 600;
 }
 
-.route-card__info {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-  color: var(--text);
-  text-align: left;
-}
-
 .flight-partner__open {
   width: 100%;
   min-height: 44px;
