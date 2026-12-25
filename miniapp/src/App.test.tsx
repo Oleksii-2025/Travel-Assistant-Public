@@ -317,6 +317,44 @@ describe("App", () => {
     expect(kinds).toContain("city");
   });
 
+  it("chooses a city that has one airport (Zurich)", async () => {
+    const zurich: Place = { ...PAR, code: "ZRH", name: "Zurich", display_name: "Zurich (ZRH)", country: "CH", airports: ["ZRH"] };
+    const { user } = renderApp(backend((_q, kind) => (kind === "city" ? [zurich] : [ZRH])));
+    await chooseSwiss(user, "From", /Geneva Airport/);
+    await user.click(await screen.findByRole("button", { name: /^To:/ }));
+    await user.click(screen.getByRole("radio", { name: "Cities" }));
+    await user.type(screen.getByRole("searchbox"), "Zürich");
+    await user.click(await screen.findByRole("button", { name: /^Zurich\s*City/ }));
+
+    expect(screen.getByRole("button", { name: "To: Zurich (ZRH), City" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("a city without a code of its own opens its airports to choose from", async () => {
+    const city: Place = { ...PAR, code: "", name: "New York", display_name: "New York", country: "US", airports: ["EWR", "JFK"] };
+    const jfk: Place = { ...GVA, code: "JFK", name: "Kennedy Airport", display_name: "Kennedy Airport (JFK)", country: "US" };
+    const asked: string[] = [];
+    const { user } = renderApp(
+      backend((q, kind) => {
+        asked.push(`${kind}: ${q}`);
+        return kind === "city" ? [city] : [jfk];
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: /^To:/ }));
+    await user.click(screen.getByRole("radio", { name: "Cities" }));
+    await user.type(screen.getByRole("searchbox"), "new yo");
+    const row = await screen.findByRole("button", { name: /^New York\s*City/ });
+    expect(row).toHaveTextContent("Airports: EWR, JFK");
+    expect(row.querySelector(".code-badge")).toBeNull();
+    await user.click(row);
+
+    expect(screen.getByRole("radio", { name: "Airports" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("searchbox")).toHaveValue("New York");
+    await waitFor(() => expect(asked).toContain("airport: New York"));
+    await user.click(await screen.findByRole("button", { name: /^Kennedy Airport/ }));
+    expect(screen.getByRole("button", { name: "To: Kennedy Airport (JFK), Airport" })).toBeInTheDocument();
+  });
+
   it("an empty result says nothing was found and invents nothing", async () => {
     const { user } = renderApp(backend(() => []));
 

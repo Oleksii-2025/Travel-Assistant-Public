@@ -6,6 +6,8 @@ export type PlaceKind = "city" | "airport";
 
 /** One item of GET /api/v1/places: LocalizedPlace field for field. */
 export interface Place {
+  /** Empty only in a `kind=city` search: a city with several `airports` and no code of its
+   * own (New York). It cannot be chosen itself, one of its airports can. */
   code: string;
   kind: PlaceKind;
   name: string;
@@ -61,7 +63,9 @@ export interface MeUpdate {
 export const MAX_QUERY_LENGTH = 64;
 export const MAX_LIMIT = 20;
 
-// Times are ISO 8601 with the Europe/Zurich offset; absent data is null.
+// --- Trains ------------------------------------------------
+// Timetables only: the backend has no price, fare, seat or booking field, and neither do
+// these types. Times are ISO 8601 with the Europe/Zurich offset; absent data is null.
 
 /** The only source the train answers name (credited in the interface). */
 export const TRAINS_SOURCE = "opentransportdata.swiss";
@@ -248,7 +252,9 @@ export interface DayEstimate {
   amount: string | null;
   /** Null when the source did not say. */
   number_of_changes: number | null;
-  /** Set exactly when `amount` is, else null. The app never classifies an age itself. */
+  /** How old the observation behind `amount` is, decided by the backend on its own clock:
+   * "t1" up to 24 h, "t2" above 24 h up to 72 h. Set exactly when
+   * `amount` is, else null. The app never classifies an age itself. */
   freshness: FlightFreshness | null;
   /** When Travelpayouts' cache last saw this amount (`found_at`), ISO 8601 in UTC
    * ("…Z"); null exactly when `amount` is. Not the time the price changed. */

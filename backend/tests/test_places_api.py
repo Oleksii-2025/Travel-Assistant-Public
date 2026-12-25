@@ -251,7 +251,24 @@ def test_kind_filter(client: TestClient, db: FakeDatabase) -> None:
     assert codes(airports) == ["CDG", "ORY", "BVA"]
     assert {item["kind"] for item in airports.json()["items"]} == {"airport"}
     cities_by_code = client.get(URL, params={"q": "CDG", "kind": "city"}, headers=headers)
-    assert cities_by_code.json() == {"items": []}
+    assert codes(cities_by_code) == ["PAR"]  # the city of the airport
+
+
+@pytest.mark.parametrize("query", ["Zürich", "Цюрих", "Zurigo", "ZRH"])
+def test_the_city_of_a_single_airport(client: TestClient, db: FakeDatabase, query: str) -> None:
+    response = client.get(URL, params={"q": query, "kind": "city"}, headers=auth(db))
+
+    [item] = response.json()["items"]
+    assert (item["code"], item["kind"], item["country"]) == ("ZRH", "city", "CH")
+    assert (item["city_code"], item["airports"]) == (None, ["ZRH"])
+
+
+def test_a_city_of_several_airports_without_a_code(client: TestClient, db: FakeDatabase) -> None:
+    response = client.get(URL, params={"q": "New York", "kind": "city"}, headers=auth(db))
+
+    [item] = response.json()["items"]
+    assert (item["code"], item["airports"]) == ("", ["EWR", "JFK", "LGA"])
+    assert item["display_name"] == item["name"]  # no invented code
 
 
 @pytest.mark.parametrize("kind", ["", "CITY", "Airport", "station", "city,airport", "1"])

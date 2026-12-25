@@ -96,6 +96,17 @@ export function PlacePicker({
     return () => controller.abort();
   }, [client, debounced, kind, attempt, onSessionError]);
 
+  /** A city without a code of its own (New York): show its airports to choose from. */
+  const choose = (place: Place) => {
+    if (place.code !== "") {
+      onSelect(place);
+      return;
+    }
+    setKind("airport");
+    setQuery(place.name);
+    inputRef.current?.focus();
+  };
+
   const title =
     titleOverride ?? (endpoint === "from" ? t("picker.title_from") : t("picker.title_to"));
   // Arrows, Home and End on the filter's buttons only (the search box keeps its own keys).
@@ -189,7 +200,7 @@ export function PlacePicker({
           <>
             <ul className="place-list">
               {state.places.map((place) => (
-                <li key={place.code}>
+                <li key={`${place.kind}-${place.code}-${place.name}`}>
                   <button
                     type="button"
                     className={
@@ -197,7 +208,7 @@ export function PlacePicker({
                         ? "place-row place-row--nested"
                         : "place-row"
                     }
-                    onClick={() => onSelect(place)}
+                    onClick={() => choose(place)}
                   >
                     <span className={`place-row__icon place-row__icon--${place.kind}`}>
                       {place.kind === "city" ? <CityIcon /> : <PlaneIcon />}
@@ -214,7 +225,7 @@ export function PlacePicker({
                           : ""}
                       </span>
                     </span>
-                    <span className="code-badge">{place.code}</span>
+                    {place.code !== "" ? <span className="code-badge">{place.code}</span> : null}
                   </button>
                 </li>
               ))}

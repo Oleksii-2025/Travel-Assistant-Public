@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.places import CatalogError, PlaceKind, PlacesService
-from app.modules.places.cities import CITY_NAMES_PATH, load_city_texts
+from app.modules.places import CatalogError, LocalizedPlace, PlaceKind, PlacesService
+from app.modules.places.cities import CITY_NAMES_PATH, load_cities
 from app.modules.places.models import LANGUAGES
 from app.modules.places.search_text import fold, spellings, transliterations
 
@@ -101,9 +101,8 @@ def test_every_name_of_every_served_city_finds_its_airport(service: PlacesServic
 
 
 def test_the_names_cover_the_catalog(service: PlacesService) -> None:
-    texts = load_city_texts()
     airports = {p.code for p in service.catalog.places if p.kind is PlaceKind.AIRPORT}
-    assert set(texts) == airports
+    assert {code for city in load_cities() for code in city.airports} == airports
     # Set by hand in the script: Wikidata names no city served by Taoyuan.
     assert _codes(service, "Тайбэй") == _codes(service, "Taipei") == ["TPE"]
 
@@ -167,10 +166,100 @@ def test_text_forms() -> None:
     assert transliterations("Paris") == frozenset()
 
 
-@pytest.mark.parametrize("content", [None, "", "{", "[]", '{"schema_version": 2}'])
+# --- kind=city: the "Cities" tab ------------------------------------------------------------
+
+
+def _cities(service: PlacesService, query: str, language: str = "ru") -> list[LocalizedPlace]:
+    return service.find(query, language, limit=20, kind=PlaceKind.CITY)
+
+
+@pytest.mark.parametrize(
+    ("language", "name"),
+    [("en", "Zurich"), ("de", "Zürich"), ("fr", "Zurich"), ("it", "Zurigo"), ("ru", "Цюрих")],
+)
+@pytest.mark.parametrize(
+    "query", ["Zürich", "Zurich", "Zuerich", "Zurigo", "Цюрих", "Цюр", "Tsyurikh", "ZRH", "zrh"]
+)
+def test_zurich_is_a_city_in_every_language(
+    service: PlacesService, query: str, language: str, name: str
+) -> None:
+    [city] = _cities(service, query, language)
+    assert (city.kind, city.code, city.country) == (PlaceKind.CITY, "ZRH", "CH")
+    assert (city.name, city.display_name) == (name, f"{name} (ZRH)")
+    assert (city.city_code, city.airports) == (None, ("ZRH",))
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize(
+    ("query", "code", "airports"),
+    [
+        ("Мадрид", "MAD", ("MAD",)),
+        ("Praga", "PRG", ("PRG",)),
+        ("Amsterdam", "AMS", ("AMS",)),
+        ("Genève", "GVA", ("GVA",)),
+        ("München", "MUC", ("MUC",)),
+        ("Тайбэй", "TPE", ("TPE",)),
+        # codes of the catalog, as before
+        ("Париж", "PAR", ("CDG", "ORY")),
+        ("Milano", "MIL", ("BGY", "LIN", "MXP")),
+        ("CDG", "PAR", ("CDG", "ORY")),
+        # several airports and no code of the city in the catalog
+        ("Нью-Йорк", "", ("EWR", "JFK", "LGA")),
+        ("Rom", "", ("CIA", "FCO")),
+        ("Стамбул", "", ("IST", "SAW")),
+        ("IST", "", ("IST", "SAW")),
+    ],
+)
+def test_other_cities(
+    service: PlacesService, query: str, code: str, airports: tuple[str, ...], language: str
+) -> None:
+    [city] = _cities(service, query, language)
+    assert (city.kind, city.code, city.airports) == (PlaceKind.CITY, code, airports)
+    assert city.display_name == (f"{city.name} ({code})" if code else city.name)
+
+
+def test_every_listed_city_is_offered_by_each_of_its_names(service: PlacesService) -> None:
+    checked = 0
+    for city in load_cities():
+        offered = [code for code in city.airports if service.get(code, "en")]
+        if not city.listed or not offered:  # Bern, Lugano, Sion: airports are not offered
+            continue
+        for language, name in city.names.items():
+            found = [c for c in _cities(service, name, language) if c.name == name]
+            assert any(set(c.airports) <= set(city.airports) for c in found), (city.id, name)
+            assert len(found) == len({c.airports for c in found}), name  # not twice
+        checked += 1
+    assert checked > 280
+
+
+def test_every_airport_belongs_to_a_city_of_the_list(service: PlacesService) -> None:
+    for place in service.catalog.places:
+        if place.kind is PlaceKind.CITY or not place.is_available or place.code == "GPS":
+            continue  # GPS: Baltra, an uninhabited island
+        cities = _cities(service, place.code)
+        assert cities and place.code in cities[0].airports, place.code
+
+
+def test_an_airport_abroad_does_not_change_the_country_of_a_city(service: PlacesService) -> None:
+    countries = {q: _cities(service, q)[0].country for q in ("Базель", "Мюлуз", "Фрайбург")}
+    assert countries == {"Базель": "CH", "Мюлуз": "FR", "Фрайбург": "DE"}
+
+
+@pytest.mark.parametrize("query", ["Lombardy", "Vermont", "Bahrain", "Bern", "BRN", "Atlantis"])
+def test_regions_and_unavailable_cities_are_not_listed(service: PlacesService, query: str) -> None:
+    assert [c for c in _cities(service, query) if query in (c.name, c.code)] == []
+
+
+def test_the_other_tabs_have_no_new_entries(service: PlacesService) -> None:
+    assert [(p.code, p.kind) for p in service.find("Цюрих", "ru")] == [("ZRH", PlaceKind.AIRPORT)]
+    airports = service.find("Нью-Йорк", "ru", kind=PlaceKind.AIRPORT)
+    assert [p.code for p in airports] == ["EWR", "JFK", "LGA"]
+
+
+@pytest.mark.parametrize("content", [None, "", "{", "[]", '{"schema_version": 1}'])
 def test_an_unusable_file_is_a_catalog_error(tmp_path: Path, content: str | None) -> None:
     path = tmp_path / "city_names.json"
     if content is not None:
         path.write_text(content, encoding="utf-8")
     with pytest.raises(CatalogError, match="city names cannot be used"):
-        load_city_texts(path)
+        load_cities(path)

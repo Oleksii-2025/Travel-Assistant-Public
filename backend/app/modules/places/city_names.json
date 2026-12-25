@@ -603,6 +603,7 @@
    "Q456"
   ],
   "MAA": [
+   "Q1352",
    "Q955990"
   ],
   "MAD": [
@@ -656,7 +657,8 @@
    "Q9347"
   ],
   "MNL": [
-   "Q13580"
+   "Q13580",
+   "Q1461"
   ],
   "MPM": [
    "Q3889"
@@ -819,6 +821,7 @@
    "Q103717"
   ],
   "SAL": [
+   "Q3110",
    "Q792"
   ],
   "SAN": [
@@ -1063,6 +1066,7 @@
      "Beantown"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Boston",
     "en": "Boston",
@@ -1102,6 +1106,7 @@
      "Напока"
     ]
    },
+   "country": "RO",
    "names": {
     "de": "Cluj-Napoca",
     "en": "Cluj-Napoca",
@@ -1123,6 +1128,7 @@
      "Мерса-Алам"
     ]
    },
+   "country": "EG",
    "names": {
     "de": "Marsa Alam",
     "en": "Marsa Alam",
@@ -1143,6 +1149,7 @@
      "Jakarta metropolitan area"
     ]
    },
+   "country": "ID",
    "names": {
     "de": "Jabotabek",
     "en": "Jabodetabek",
@@ -1175,6 +1182,7 @@
      "Морокко"
     ]
    },
+   "country": "MA",
    "names": {
     "de": "Marrakesch",
     "en": "Marrakech",
@@ -1202,6 +1210,7 @@
      "Штуттгарт"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Stuttgart",
     "en": "Stuttgart",
@@ -1228,6 +1237,7 @@
      "Greater Toronto"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "Greater Toronto Area",
     "en": "Greater Toronto Area",
@@ -1239,6 +1249,7 @@
   },
   "Q1024647": {
    "aliases": {},
+   "country": "NG",
    "names": {
     "de": "Ikeja",
     "en": "Ikeja",
@@ -1264,6 +1275,7 @@
      "Енфида"
     ]
    },
+   "country": "TN",
    "names": {
     "de": "Enfidha",
     "en": "Enfidha",
@@ -1287,6 +1299,7 @@
      "Рованиэми"
     ]
    },
+   "country": "FI",
    "names": {
     "de": "Rovaniemi",
     "en": "Rovaniemi",
@@ -1310,6 +1323,7 @@
      "Area metropolitana di Los Angeles"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Greater Los Angeles Area",
     "en": "Greater Los Angeles",
@@ -1344,6 +1358,7 @@
      "Хамбург"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Hamburg",
     "en": "Hamburg",
@@ -1375,6 +1390,7 @@
      "Distretto regionale di Metro Vancouver"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "Metro Vancouver",
     "en": "Metro Vancouver Regional District",
@@ -1391,6 +1407,7 @@
      "Georgetown, British Guiana"
     ]
    },
+   "country": "GY",
    "names": {
     "de": "Georgetown",
     "en": "Georgetown",
@@ -1406,6 +1423,7 @@
      "area metropolitana di Cebù"
     ]
    },
+   "country": "PH",
    "names": {
     "de": "Metro Cebu",
     "en": "Metro Cebu",
@@ -1426,6 +1444,7 @@
      "San Diego County"
     ]
    },
+   "country": "US",
    "names": {
     "de": "San Diego County",
     "en": "San Diego County",
@@ -1445,6 +1464,7 @@
      "Praag"
     ]
    },
+   "country": "CZ",
    "names": {
     "de": "Prag",
     "en": "Prague",
@@ -1465,6 +1485,7 @@
      "Боа-Вишта"
     ]
    },
+   "country": "CV",
    "names": {
     "de": "Boa Vista",
     "en": "Boa Vista",
@@ -1489,6 +1510,7 @@
      "Европейский Иерусалим"
     ]
    },
+   "country": "BA",
    "names": {
     "de": "Sarajevo",
     "en": "Sarajevo",
@@ -1513,6 +1535,7 @@
      "Sal"
     ]
    },
+   "country": "CV",
    "names": {
     "de": "Sal",
     "en": "Sal",
@@ -1537,6 +1560,7 @@
      "Кейхансин"
     ]
    },
+   "country": "JP",
    "names": {
     "en": "Keihanshin",
     "fr": "Keihanshin",
@@ -1552,6 +1576,7 @@
      "Kota Denpasar"
     ]
    },
+   "country": "ID",
    "names": {
     "de": "Denpasar",
     "en": "Denpasar",
@@ -1577,6 +1602,7 @@
      "Мумбай"
     ]
    },
+   "country": "IN",
    "names": {
     "de": "Mumbai",
     "en": "Mumbai",
@@ -1596,6 +1622,7 @@
      "Metrolina"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Metropolregion Charlotte",
     "en": "Charlotte metropolitan area",
@@ -1614,6 +1641,7 @@
      "LHR"
     ]
    },
+   "country": "PK",
    "names": {
     "de": "Lahore",
     "en": "Lahore",
@@ -1625,6 +1653,7 @@
   },
   "Q11777995": {
    "aliases": {},
+   "country": "FR",
    "names": {},
    "revision": 2252860727
   },
@@ -1641,6 +1670,7 @@
      "Alacante"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Alicante",
     "en": "Alicante",
@@ -1648,7 +1678,7 @@
     "it": "Alicante",
     "ru": "Аликанте"
    },
-   "revision": 2586360818
+   "revision": 2587781922
   },
   "Q11974": {
    "aliases": {
@@ -1669,6 +1699,7 @@
      "Лас-Пальмас-де-Гран-Канария"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Las Palmas de Gran Canaria",
     "en": "Las Palmas",
@@ -1676,10 +1707,11 @@
     "it": "Las Palmas de Gran Canaria",
     "ru": "Лас-Пальмас"
    },
-   "revision": 2586350145
+   "revision": 2587782009
   },
   "Q120641": {
    "aliases": {},
+   "country": "TR",
    "names": {
     "de": "Bitez",
     "en": "Bitez",
@@ -1704,6 +1736,7 @@
      "State of Brandenburg"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Brandenburg",
     "en": "Brandenburg",
@@ -1722,6 +1755,7 @@
      "Regione Lombardia"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Lombardei",
     "en": "Lombardy",
@@ -1765,6 +1799,7 @@
      "Схерия"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Korfu",
     "en": "Corfu",
@@ -1800,6 +1835,7 @@
      "аль-К̣удс"
     ]
    },
+   "country": "IL",
    "names": {
     "de": "Jerusalem",
     "en": "Jerusalem",
@@ -1829,6 +1865,7 @@
      "Naunnt"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Nantes",
     "en": "Nantes",
@@ -1855,6 +1892,7 @@
      "Лихнидос"
     ]
    },
+   "country": "MK",
    "names": {
     "de": "Ohrid",
     "en": "Ohrid",
@@ -1883,6 +1921,7 @@
      "Детройт (город)"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Detroit",
     "en": "Detroit",
@@ -1921,6 +1960,7 @@
      "Тингис"
     ]
    },
+   "country": "MA",
    "names": {
     "de": "Tanger",
     "en": "Tangier",
@@ -1959,6 +1999,7 @@
      "Фира"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Santorin",
     "en": "Santorini",
@@ -1987,6 +2028,7 @@
      "The Windy City"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Chicago",
     "en": "Chicago",
@@ -2004,6 +2046,7 @@
      "Luxor"
     ]
    },
+   "country": "EG",
    "names": {
     "de": "Luxor",
     "en": "Luxor",
@@ -2043,6 +2086,7 @@
      "Урбиллум"
     ]
    },
+   "country": "IQ",
    "names": {
     "de": "Erbil",
     "en": "Erbil",
@@ -2066,6 +2110,7 @@
      "Сьюдад-де-Сан-Фелипе-и-Сантьяго-де-Монтевидео"
     ]
    },
+   "country": "UY",
    "names": {
     "de": "Montevideo",
     "en": "Montevideo",
@@ -2077,6 +2122,7 @@
   },
   "Q13375": {
    "aliases": {},
+   "country": "IT",
    "names": {
     "de": "Pisa",
     "en": "Pisa",
@@ -2096,6 +2142,7 @@
      "Philadelphia, Pa"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Philadelphia",
     "en": "Philadelphia",
@@ -2104,6 +2151,35 @@
     "ru": "Филадельфия"
    },
    "revision": 2587616357
+  },
+  "Q1352": {
+   "aliases": {
+    "de": [
+     "Madras"
+    ],
+    "en": [
+     "Madras"
+    ],
+    "fr": [
+     "Chennai",
+     "Tchennaï"
+    ],
+    "it": [
+     "Madras"
+    ],
+    "ru": [
+     "Мадрас"
+    ]
+   },
+   "country": "IN",
+   "names": {
+    "de": "Chennai",
+    "en": "Chennai",
+    "fr": "Madras",
+    "it": "Chennai",
+    "ru": "Ченнаи"
+   },
+   "revision": 2584580781
   },
   "Q1353": {
    "aliases": {
@@ -2114,6 +2190,7 @@
      "Deli"
     ]
    },
+   "country": "IN",
    "names": {
     "de": "Delhi",
     "en": "Delhi",
@@ -2136,6 +2213,7 @@
      "Dhaka"
     ]
    },
+   "country": "BD",
    "names": {
     "de": "Dhaka",
     "en": "Dhaka",
@@ -2168,6 +2246,7 @@
      "Бенгалуру"
     ]
    },
+   "country": "IN",
    "names": {
     "de": "Bengaluru",
     "en": "Bengaluru",
@@ -2192,6 +2271,7 @@
      "Regione Capitale Nazionale"
     ]
    },
+   "country": "PH",
    "names": {
     "de": "Metro Manila",
     "en": "Metro Manila",
@@ -2217,6 +2297,7 @@
      "Хайдрабад"
     ]
    },
+   "country": "IN",
    "names": {
     "de": "Hyderabad",
     "en": "Hyderabad",
@@ -2228,6 +2309,7 @@
   },
   "Q1362": {
    "aliases": {},
+   "country": "PK",
    "names": {
     "de": "Islamabad",
     "en": "Islamabad",
@@ -2254,6 +2336,7 @@
      "Terranova"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Olbia",
     "en": "Olbia",
@@ -2265,6 +2348,7 @@
   },
   "Q1393804": {
    "aliases": {},
+   "country": "ZW",
    "names": {
     "de": "Victoria Falls",
     "en": "Victoria Falls",
@@ -2284,6 +2368,7 @@
      "Santa Cruz, Tenerife"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Santa Cruz de Tenerife",
     "en": "Santa Cruz de Tenerife",
@@ -2291,10 +2376,11 @@
     "it": "Santa Cruz de Tenerife",
     "ru": "Санта-Крус-де-Тенерифе"
    },
-   "revision": 2586360893
+   "revision": 2587795686
   },
   "Q1435": {
    "aliases": {},
+   "country": "HR",
    "names": {
     "de": "Zagreb",
     "en": "Zagreb",
@@ -2303,6 +2389,30 @@
     "ru": "Загреб"
    },
    "revision": 2583198888
+  },
+  "Q1461": {
+   "aliases": {
+    "de": [
+     "City of Manila"
+    ],
+    "en": [
+     "City of Manila",
+     "Pearl of the Orient",
+     "Queen City of the Pacific and others"
+    ],
+    "fr": [
+     "Ville de Manille"
+    ]
+   },
+   "country": "PH",
+   "names": {
+    "de": "Manila",
+    "en": "Manila",
+    "fr": "Manille",
+    "it": "Manila",
+    "ru": "Манила"
+   },
+   "revision": 2583238002
   },
   "Q147556": {
    "aliases": {
@@ -2328,6 +2438,7 @@
      "Сербское Сараево"
     ]
    },
+   "country": "BA",
    "names": {
     "de": "Istočno Sarajevo",
     "en": "Istočno Sarajevo",
@@ -2355,6 +2466,7 @@
      "Бурдигал"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Bordeaux",
     "en": "Bordeaux",
@@ -2374,6 +2486,7 @@
      "Автономный город Буэнос-Айрес"
     ]
    },
+   "country": "AR",
    "names": {
     "de": "Buenos Aires",
     "en": "Buenos Aires",
@@ -2402,6 +2515,7 @@
      "Ville du Mexique"
     ]
    },
+   "country": "MX",
    "names": {
     "de": "Mexiko-Stadt",
     "en": "Mexico City",
@@ -2455,6 +2569,7 @@
      "Токё-то"
     ]
    },
+   "country": "JP",
    "names": {
     "de": "Tokio",
     "en": "Tokyo",
@@ -2462,7 +2577,7 @@
     "it": "Tokyo",
     "ru": "Токио"
    },
-   "revision": 2585201403
+   "revision": 2587752888
   },
   "Q1492": {
    "aliases": {
@@ -2490,6 +2605,7 @@
      "город Барселона"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Barcelona",
     "en": "Barcelona",
@@ -2497,7 +2613,7 @@
     "it": "Barcellona",
     "ru": "Барселона"
    },
-   "revision": 2582773227
+   "revision": 2587774406
   },
   "Q1515": {
    "aliases": {
@@ -2515,6 +2631,7 @@
      "Abigian"
     ]
    },
+   "country": "CI",
    "names": {
     "de": "Abidjan",
     "en": "Abidjan",
@@ -2542,6 +2659,7 @@
      "Абу-Заби"
     ]
    },
+   "country": "AE",
    "names": {
     "de": "Abu Dhabi",
     "en": "Abu Dhabi",
@@ -2558,6 +2676,7 @@
      "Athens city"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Athen",
     "en": "Athens",
@@ -2584,6 +2703,7 @@
      "Сантьяго-де-Леон-де-Каракас"
     ]
    },
+   "country": "VE",
    "names": {
     "de": "Caracas",
     "en": "Caracas",
@@ -2612,6 +2732,7 @@
      "Гватемала (город)"
     ]
    },
+   "country": "GT",
    "names": {
     "de": "Guatemala-Stadt",
     "en": "Guatemala City",
@@ -2641,6 +2762,7 @@
      "столица Кубы"
     ]
    },
+   "country": "CU",
    "names": {
     "de": "Havanna",
     "en": "Havana",
@@ -2656,6 +2778,7 @@
      "Пунта Кана"
     ]
    },
+   "country": "DO",
    "names": {
     "de": "Punta Cana",
     "en": "Punta Cana",
@@ -2672,6 +2795,7 @@
      "Faro, Portugal"
     ]
    },
+   "country": "PT",
    "names": {
     "de": "Faro",
     "en": "Faro",
@@ -2718,6 +2842,7 @@
      "Мегало Кастро"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Heraklion",
     "en": "Heraklion",
@@ -2746,6 +2871,7 @@
      "Stato del Vermont"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Vermont",
     "en": "Vermont",
@@ -2775,6 +2901,7 @@
      "Сан-Диего, город"
     ]
    },
+   "country": "US",
    "names": {
     "de": "San Diego",
     "en": "San Diego",
@@ -2801,6 +2928,7 @@
      "Municipalité et comté de Denver"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Denver",
     "en": "Denver",
@@ -2822,6 +2950,7 @@
      "USHOU"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Houston",
     "en": "Houston",
@@ -2846,6 +2975,7 @@
      "Valley of the Sun"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Phoenix",
     "en": "Phoenix",
@@ -2862,6 +2992,7 @@
      "Charlotte, North Carolina"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Charlotte",
     "en": "Charlotte",
@@ -2907,6 +3038,7 @@
      "Кантон"
     ]
    },
+   "country": "CN",
    "names": {
     "de": "Guangzhou",
     "en": "Guangzhou",
@@ -2944,6 +3076,7 @@
      "Форт-Лодердейл, Флорида"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Fort Lauderdale",
     "en": "Fort Lauderdale",
@@ -2972,6 +3105,7 @@
      "Спалатро"
     ]
    },
+   "country": "HR",
    "names": {
     "de": "Split",
     "en": "Split",
@@ -2987,6 +3121,7 @@
      "Santa Cruz do Cabo de Gué"
     ]
    },
+   "country": "MA",
    "names": {
     "de": "Agadir",
     "en": "Agadir",
@@ -3009,6 +3144,7 @@
      "Санта-Крус-де-ла-Сиерра"
     ]
    },
+   "country": "BO",
    "names": {
     "de": "Santa Cruz de la Sierra",
     "en": "Santa Cruz de la Sierra",
@@ -3037,6 +3173,7 @@
      "Кефлавик"
     ]
    },
+   "country": "IS",
    "names": {
     "de": "Keflavík",
     "en": "Keflavík",
@@ -3070,6 +3207,7 @@
      "Фессалоники"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Thessaloniki",
     "en": "Thessaloniki",
@@ -3089,6 +3227,7 @@
      "Campinas"
     ]
    },
+   "country": "BR",
    "names": {
     "de": "Campinas",
     "en": "Campinas",
@@ -3115,6 +3254,7 @@
      "Düsseldorf"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Düsseldorf",
     "en": "Düsseldorf",
@@ -3145,6 +3285,7 @@
      "Ларнак (город)"
     ]
    },
+   "country": "CY",
    "names": {
     "de": "Larnaka",
     "en": "Larnaca",
@@ -3170,6 +3311,7 @@
      "Toronto, Ontario"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "Toronto",
     "en": "Toronto",
@@ -3196,6 +3338,7 @@
      "Ragusa di Dalmazia"
     ]
    },
+   "country": "HR",
    "names": {
     "de": "Dubrovnik",
     "en": "Dubrovnik",
@@ -3211,6 +3354,7 @@
      "Bodrum, Muğla"
     ]
    },
+   "country": "TR",
    "names": {
     "de": "Bodrum",
     "en": "Bodrum",
@@ -3240,6 +3384,7 @@
      "Monaco"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "München",
     "en": "Munich",
@@ -3270,6 +3415,7 @@
      "Сан-Паулу (город)"
     ]
    },
+   "country": "BR",
    "names": {
     "de": "São Paulo",
     "en": "São Paulo",
@@ -3288,6 +3434,7 @@
      "Виндобона"
     ]
    },
+   "country": "AT",
    "names": {
     "de": "Wien",
     "en": "Vienna",
@@ -3323,6 +3470,7 @@
      "Цезаромагус"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Beauvais",
     "en": "Beauvais",
@@ -3349,6 +3497,7 @@
      "Köbenhavn"
     ]
    },
+   "country": "DK",
    "names": {
     "de": "Kopenhagen",
     "en": "Copenhagen",
@@ -3368,6 +3517,7 @@
      "STHLM"
     ]
    },
+   "country": "SE",
    "names": {
     "de": "Stockholm",
     "en": "Stockholm",
@@ -3397,6 +3547,7 @@
      "Chicagoland"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Metropolregion Chicago",
     "en": "Chicago metropolitan area",
@@ -3420,6 +3571,7 @@
      "Хельсингфорс"
     ]
    },
+   "country": "FI",
    "names": {
     "de": "Helsinki",
     "en": "Helsinki",
@@ -3443,6 +3595,7 @@
      "столица Ирландии"
     ]
    },
+   "country": "IE",
    "names": {
     "de": "Dublin",
     "en": "Dublin",
@@ -3469,6 +3622,7 @@
      "Таллинн"
     ]
    },
+   "country": "EE",
    "names": {
     "de": "Tallinn",
     "en": "Tallinn",
@@ -3480,6 +3634,7 @@
   },
   "Q1771398": {
    "aliases": {},
+   "country": "BH",
    "names": {
     "de": "Riffa",
     "en": "Riffa",
@@ -3498,6 +3653,7 @@
      "Rīgõ"
     ]
    },
+   "country": "LV",
    "names": {
     "de": "Riga",
     "en": "Riga",
@@ -3525,6 +3681,7 @@
      "Прешпорок"
     ]
    },
+   "country": "SK",
    "names": {
     "de": "Bratislava",
     "en": "Bratislava",
@@ -3559,6 +3716,7 @@
      "Pešť"
     ]
    },
+   "country": "HU",
    "names": {
     "de": "Budapest",
     "en": "Budapest",
@@ -3584,6 +3742,7 @@
      "Данциг"
     ]
    },
+   "country": "PL",
    "names": {
     "de": "Danzig",
     "en": "Gdańsk",
@@ -3608,6 +3767,7 @@
      "конурбация Даллас — Форт-Уэрт"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Dallas-Fort-Worth-Metroplex",
     "en": "Dallas-Fort Worth metroplex",
@@ -3650,6 +3810,7 @@
      "Франкфурт-ам-Майн"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Frankfurt am Main",
     "en": "Frankfurt",
@@ -3677,6 +3838,7 @@
      "Коччи"
     ]
    },
+   "country": "IN",
    "names": {
     "de": "Kochi",
     "en": "Kochi",
@@ -3706,6 +3868,7 @@
      "Paphos"
     ]
    },
+   "country": "CY",
    "names": {
     "de": "Paphos",
     "en": "Paphos",
@@ -3727,6 +3890,7 @@
      "Urban Honolulu"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Honolulu",
     "en": "Honolulu",
@@ -3751,6 +3915,7 @@
      "Città di Manchester"
     ]
    },
+   "country": "GB",
    "names": {
     "de": "Manchester",
     "en": "Manchester",
@@ -3790,6 +3955,7 @@
      "Хания"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Chania",
     "en": "Chania",
@@ -3821,6 +3987,7 @@
      "Пукет"
     ]
    },
+   "country": "TH",
    "names": {
     "de": "Phuket",
     "en": "Phuket",
@@ -3845,6 +4012,7 @@
      "Уиндсор"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "Windsor",
     "en": "Windsor",
@@ -3874,6 +4042,7 @@
      "Город Люксембург"
     ]
    },
+   "country": "LU",
    "names": {
     "de": "Luxemburg",
     "en": "Luxembourg",
@@ -3889,6 +4058,7 @@
      "Гуарульос"
     ]
    },
+   "country": "BR",
    "names": {
     "de": "Guarulhos",
     "en": "Guarulhos",
@@ -3900,6 +4070,7 @@
   },
   "Q1850": {
    "aliases": {},
+   "country": "KH",
    "names": {
     "de": "Phnom Penh",
     "en": "Phnom Penh",
@@ -3946,6 +4117,7 @@
      "Сайгон"
     ]
    },
+   "country": "VN",
    "names": {
     "de": "Ho-Chi-Minh-Stadt",
     "en": "Ho Chi Minh City",
@@ -3973,6 +4145,7 @@
      "Hanoï"
     ]
    },
+   "country": "VN",
    "names": {
     "de": "Hanoi",
     "en": "Hanoi",
@@ -3999,6 +4172,7 @@
      "Krungthepmahanakhon Amonrattanakosin Mahintharayutthaya Mahadilokphop Noppharatratchathaniburirom Udomratchaniwetmahasathan Amonphimanawatansathit Sakkathattiyawitsanukamprasit"
     ]
    },
+   "country": "TH",
    "names": {
     "de": "Bangkok",
     "en": "Bangkok",
@@ -4025,6 +4199,7 @@
      "KL"
     ]
    },
+   "country": "MY",
    "names": {
     "de": "Kuala Lumpur",
     "en": "Kuala Lumpur",
@@ -4063,6 +4238,7 @@
      "Тайхоку"
     ]
    },
+   "country": "TW",
    "names": {
     "de": "Taipeh",
     "en": "Taipei",
@@ -4088,6 +4264,7 @@
      "Kos"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Kos",
     "en": "Kos",
@@ -4113,6 +4290,7 @@
      "Urgada"
     ]
    },
+   "country": "EG",
    "names": {
     "de": "Hurghada",
     "en": "Hurghada",
@@ -4141,6 +4319,7 @@
      "Jerba"
     ]
    },
+   "country": "TN",
    "names": {
     "de": "Djerba",
     "en": "Djerba",
@@ -4162,6 +4341,7 @@
      "La dotta"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Bologna",
     "en": "Bologna",
@@ -4181,6 +4361,7 @@
      "Норт-Кэрнс"
     ]
    },
+   "country": "AU",
    "names": {
     "de": "Cairns",
     "en": "Cairns",
@@ -4201,6 +4382,7 @@
      "Casteddu de Càlaris"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Cagliari",
     "en": "Cagliari",
@@ -4229,6 +4411,7 @@
      "Mìcono"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Mykonos",
     "en": "Mykonos",
@@ -4240,6 +4423,7 @@
   },
   "Q1903": {
    "aliases": {},
+   "country": "IT",
    "names": {
     "de": "Catania",
     "en": "Catania",
@@ -4259,6 +4443,7 @@
      "Fortaventure"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Fuerteventura",
     "en": "Fuerteventura",
@@ -4283,6 +4468,7 @@
      "Ville d'Ottawa"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "Ottawa",
     "en": "Ottawa",
@@ -4317,6 +4503,7 @@
      "Эривань"
     ]
    },
+   "country": "AM",
    "names": {
     "de": "Jerewan",
     "en": "Yerevan",
@@ -4338,6 +4525,7 @@
      "Dar es Salaam"
     ]
    },
+   "country": "TZ",
    "names": {
     "de": "Daressalam",
     "en": "Dar es Salaam",
@@ -4380,6 +4568,7 @@
      "Букурешти"
     ]
    },
+   "country": "RO",
    "names": {
     "de": "Bukarest",
     "en": "Bucharest",
@@ -4395,6 +4584,7 @@
      "Tirona"
     ]
    },
+   "country": "AL",
    "names": {
     "de": "Tirana",
     "en": "Tirana",
@@ -4406,6 +4596,7 @@
   },
   "Q19903474": {
    "aliases": {},
+   "country": "LB",
    "names": {
     "en": "Beirut III"
    },
@@ -4413,6 +4604,7 @@
   },
   "Q200772": {
    "aliases": {},
+   "country": "EC",
    "names": {
     "de": "Baltra",
     "en": "Baltra Island",
@@ -4428,6 +4620,7 @@
      "Miami Beach, Florida"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Miami Beach",
     "en": "Miami Beach",
@@ -4457,6 +4650,7 @@
      "Саутэнд-он-Си"
     ]
    },
+   "country": "GB",
    "names": {
     "de": "Southend-on-Sea",
     "en": "Southend-on-Sea",
@@ -4484,6 +4678,7 @@
      "Florentia"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Florenz",
     "en": "Florence",
@@ -4510,6 +4705,7 @@
      "Корфу"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Korfu Stadt",
     "en": "Corfu",
@@ -4521,6 +4717,7 @@
   },
   "Q20618929": {
    "aliases": {},
+   "country": "NA",
    "names": {},
    "revision": 1035306622
   },
@@ -4533,6 +4730,7 @@
      "Mīstīr"
     ]
    },
+   "country": "TN",
    "names": {
     "de": "Monastir",
     "en": "Monastir",
@@ -4565,6 +4763,7 @@
      "Чемульпо"
     ]
    },
+   "country": "KR",
    "names": {
     "de": "Incheon",
     "en": "Incheon",
@@ -4630,6 +4829,7 @@
      "Кишинэу"
     ]
    },
+   "country": "MD",
    "names": {
     "de": "Kischinau",
     "en": "Chișinău",
@@ -4647,6 +4847,7 @@
      "Ntebe"
     ]
    },
+   "country": "UG",
    "names": {
     "de": "Entebbe",
     "en": "Entebbe",
@@ -4674,6 +4875,7 @@
      "Région urbaine de san francisco"
     ]
    },
+   "country": "US",
    "names": {
     "de": "San Francisco Bay Area",
     "en": "San Francisco Bay Area",
@@ -4693,6 +4895,7 @@
      "County Borough of Southend-on-Sea"
     ]
    },
+   "country": "GB",
    "names": {
     "de": "Southend-on-Sea",
     "en": "Southend-on-Sea",
@@ -4728,6 +4931,7 @@
      "Вильно"
     ]
    },
+   "country": "LT",
    "names": {
     "de": "Vilnius",
     "en": "Vilnius",
@@ -4759,6 +4963,7 @@
      "Эстланд"
     ]
    },
+   "country": "NO",
    "names": {
     "de": "Østlandet",
     "en": "Eastern Norway",
@@ -4777,6 +4982,7 @@
      "Mugla"
     ]
    },
+   "country": "TR",
    "names": {
     "de": "Muğla",
     "en": "Muğla",
@@ -4792,6 +4998,7 @@
      "Бульон"
     ]
    },
+   "country": "BE",
    "names": {
     "de": "Bouillon",
     "en": "Bouillon",
@@ -4833,6 +5040,7 @@
      "Вечный город"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Rom",
     "en": "Rome",
@@ -4848,6 +5056,7 @@
      "Cavtat"
     ]
    },
+   "country": "HR",
    "names": {
     "de": "Cavtat",
     "en": "Cavtat",
@@ -4874,6 +5083,7 @@
      "Zanzibar city"
     ]
    },
+   "country": "TZ",
    "names": {
     "de": "Sansibar Stadt",
     "en": "Zanzibar City",
@@ -4897,6 +5107,7 @@
      "Teodo"
     ]
    },
+   "country": "ME",
    "names": {
     "de": "Tivat",
     "en": "Tivat",
@@ -4915,6 +5126,7 @@
      "Момбас"
     ]
    },
+   "country": "KE",
    "names": {
     "de": "Mombasa",
     "en": "Mombasa",
@@ -4930,6 +5142,7 @@
      "Greater Manchester"
     ]
    },
+   "country": "GB",
    "names": {
     "de": "Greater Manchester",
     "en": "Greater Manchester",
@@ -4955,6 +5168,7 @@
      "Республика Мальта"
     ]
    },
+   "country": "MT",
    "names": {
     "de": "Malta",
     "en": "Malta",
@@ -4980,6 +5194,7 @@
      "Salt Lake"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Salt Lake City",
     "en": "Salt Lake City",
@@ -5001,6 +5216,7 @@
      "Chiang Mai"
     ]
    },
+   "country": "TH",
    "names": {
     "de": "Chiang Mai",
     "en": "Chiang Mai",
@@ -5038,6 +5254,7 @@
      "Столица Шотландии"
     ]
    },
+   "country": "GB",
    "names": {
     "de": "Edinburgh",
     "en": "Edinburgh",
@@ -5074,6 +5291,7 @@
      "Массилия"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Marseille",
     "en": "Marseille",
@@ -5100,6 +5318,7 @@
      "The Big Peach"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Atlanta",
     "en": "Atlanta",
@@ -5126,6 +5345,7 @@
      "Титоград"
     ]
    },
+   "country": "ME",
    "names": {
     "de": "Podgorica",
     "en": "Podgorica",
@@ -5171,6 +5391,7 @@
      "Washington–Arlington–Alexandria metropolitan statistical area"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Metropolregion Washington",
     "en": "Washington metropolitan area",
@@ -5199,6 +5420,7 @@
      "Лас Вегас"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Las Vegas",
     "en": "Las Vegas",
@@ -5240,6 +5462,7 @@
      "Ла-Валлетта"
     ]
    },
+   "country": "MT",
    "names": {
     "de": "Valletta",
     "en": "Valletta",
@@ -5271,6 +5494,7 @@
      "Ville de Bruxelles"
     ]
    },
+   "country": "BE",
    "names": {
     "de": "Brüssel",
     "en": "Brussels",
@@ -5300,6 +5524,7 @@
      "Regione di Brusselle-Capitale"
     ]
    },
+   "country": "BE",
    "names": {
     "de": "Region Brüssel-Hauptstadt",
     "en": "Brussels-Capital Region",
@@ -5322,6 +5547,7 @@
      "la Barbade"
     ]
    },
+   "country": "BB",
    "names": {
     "de": "Barbados",
     "en": "Barbados",
@@ -5348,6 +5574,7 @@
      "Vancouver"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "Vancouver",
     "en": "Vancouver",
@@ -5366,6 +5593,7 @@
      "ville de Nassau"
     ]
    },
+   "country": "BS",
    "names": {
     "de": "Nassau",
     "en": "Nassau",
@@ -5404,6 +5632,7 @@
      "Приштина (город)"
     ]
    },
+   "country": "XK",
    "names": {
     "de": "Pristina",
     "en": "Pristina",
@@ -5436,6 +5665,7 @@
      "Туран"
     ]
    },
+   "country": "VN",
    "names": {
     "de": "Đà Nẵng",
     "en": "Da Nang",
@@ -5460,6 +5690,7 @@
      "Упсала"
     ]
    },
+   "country": "SE",
    "names": {
     "de": "Uppsala",
     "en": "Uppsala",
@@ -5487,6 +5718,7 @@
      "Ньюарк, штат Нью-Джерси"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Newark",
     "en": "Newark",
@@ -5508,6 +5740,7 @@
      "Peyrot de Monluc"
     ]
    },
+   "country": "PT",
    "names": {
     "de": "Funchal",
     "en": "Funchal",
@@ -5539,6 +5772,7 @@
      "муниципалитет Тромсё"
     ]
    },
+   "country": "NO",
    "names": {
     "de": "Gemeinde Tromsø",
     "en": "Tromsø Municipality",
@@ -5554,6 +5788,7 @@
      "Zadar harbour"
     ]
    },
+   "country": "HR",
    "names": {
     "de": "Hafen von Zadar",
     "en": "Zadar Port"
@@ -5570,6 +5805,7 @@
      "Las Vegas metropolitan statistical area"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Las Vegas Valley",
     "en": "Las Vegas Valley",
@@ -5597,6 +5833,7 @@
      "Madeira"
     ]
    },
+   "country": "PT",
    "names": {
     "de": "Madeira",
     "en": "Madeira",
@@ -5612,6 +5849,7 @@
      "Naples"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Neapel",
     "en": "Naples",
@@ -5635,6 +5873,7 @@
      "Palermo (PA)"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Palermo",
     "en": "Palermo",
@@ -5660,6 +5899,7 @@
      "Хлебный город"
     ]
    },
+   "country": "UZ",
    "names": {
     "de": "Taschkent",
     "en": "Tashkent",
@@ -5671,6 +5911,7 @@
   },
   "Q270": {
    "aliases": {},
+   "country": "PL",
    "names": {
     "de": "Warschau",
     "en": "Warsaw",
@@ -5696,6 +5937,7 @@
      "Самуй"
     ]
    },
+   "country": "TH",
    "names": {
     "de": "Ko Samui",
     "en": "Ko Samui",
@@ -5717,6 +5959,7 @@
      "Samut Prakan"
     ]
    },
+   "country": "TH",
    "names": {
     "de": "Samut Prakan",
     "en": "Samut Prakan",
@@ -5733,6 +5976,7 @@
      "Concelho da Boa Vista"
     ]
    },
+   "country": "CV",
    "names": {
     "de": "Boa Vista",
     "en": "Boa Vista",
@@ -5751,6 +5995,7 @@
      "Madrid (Espagne)"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Madrid",
     "en": "Madrid",
@@ -5758,7 +6003,7 @@
     "it": "Madrid",
     "ru": "Мадрид"
    },
-   "revision": 2585761836
+   "revision": 2587774472
   },
   "Q2833": {
    "aliases": {
@@ -5790,6 +6035,7 @@
      "Фрайбург"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Freiburg im Breisgau",
     "en": "Freiburg im Breisgau",
@@ -5816,6 +6062,7 @@
      "Санта-Фе-де-Богота"
     ]
    },
+   "country": "CO",
    "names": {
     "de": "Bogotá",
     "en": "Bogotá",
@@ -5831,6 +6078,7 @@
      "Santorin (archipel)"
     ]
    },
+   "country": "GR",
    "names": {
     "en": "Santorini archipelago",
     "fr": "archipel de Santorin"
@@ -5843,6 +6091,7 @@
      "City of the Kings"
     ]
    },
+   "country": "PE",
    "names": {
     "de": "Lima",
     "en": "Lima",
@@ -5881,6 +6130,7 @@
      "St. Paul"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Saint Paul",
     "en": "Saint Paul",
@@ -5901,6 +6151,7 @@
      "Santiago du Chili"
     ]
    },
+   "country": "CL",
    "names": {
     "de": "Santiago de Chile",
     "en": "Santiago",
@@ -5920,6 +6171,7 @@
      "Quito, Ecuador"
     ]
    },
+   "country": "EC",
    "names": {
     "de": "Quito",
     "en": "Quito",
@@ -5945,6 +6197,7 @@
      "South Florida metropolitan area"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Metropolregion Miami",
     "en": "Miami metropolitan area",
@@ -5971,6 +6224,7 @@
      "Nuestra Señora de la Asunción"
     ]
    },
+   "country": "PY",
    "names": {
     "de": "Asunción",
     "en": "Asunción",
@@ -5989,6 +6243,7 @@
      "Parbo"
     ]
    },
+   "country": "SR",
    "names": {
     "de": "Paramaribo",
     "en": "Paramaribo",
@@ -6019,6 +6274,7 @@
      "Yen"
     ]
    },
+   "country": "NP",
    "names": {
     "de": "Kathmandu",
     "en": "Kathmandu",
@@ -6034,6 +6290,7 @@
      "San José (Costa Rica)"
     ]
    },
+   "country": "CR",
    "names": {
     "de": "San José",
     "en": "San José",
@@ -6045,6 +6302,7 @@
   },
   "Q30918979": {
    "aliases": {},
+   "country": "TH",
    "names": {
     "de": "HTMS Phuket",
     "en": "HTMS Phuket",
@@ -6052,6 +6310,18 @@
     "it": "HTMS Phuket"
    },
    "revision": 2290975106
+  },
+  "Q3110": {
+   "aliases": {},
+   "country": "SV",
+   "names": {
+    "de": "San Salvador",
+    "en": "San Salvador",
+    "fr": "San Salvador",
+    "it": "San Salvador",
+    "ru": "Сан-Сальвадор"
+   },
+   "revision": 2582774808
   },
   "Q3125978": {
    "aliases": {
@@ -6066,6 +6336,7 @@
      "provincia di Bali"
     ]
    },
+   "country": "ID",
    "names": {
     "de": "Provinz Bali",
     "en": "Bali",
@@ -6104,6 +6375,7 @@
      "Сидни"
     ]
    },
+   "country": "AU",
    "names": {
     "de": "Sydney",
     "en": "Sydney",
@@ -6131,6 +6403,7 @@
      "Grande Melbourne"
     ]
    },
+   "country": "AU",
    "names": {
     "de": "Melbourne",
     "en": "Melbourne",
@@ -6160,6 +6433,7 @@
      "Ville de Cracovie"
     ]
    },
+   "country": "PL",
    "names": {
     "de": "Krakau",
     "en": "Kraków",
@@ -6187,6 +6461,7 @@
      "Перт, Австралия"
     ]
    },
+   "country": "AU",
    "names": {
     "de": "Perth",
     "en": "Perth",
@@ -6220,6 +6495,7 @@
      "Панама-Сити"
     ]
    },
+   "country": "PA",
    "names": {
     "de": "Panama-Stadt",
     "en": "Panama City",
@@ -6231,6 +6507,7 @@
   },
   "Q3306139": {
    "aliases": {},
+   "country": "TN",
    "names": {
     "en": "Menzel (Djerba)",
     "fr": "menzel"
@@ -6262,6 +6539,7 @@
      "Республика Сингапур"
     ]
    },
+   "country": "SG",
    "names": {
     "de": "Singapur",
     "en": "Singapore",
@@ -6277,6 +6555,7 @@
      "Njardvik"
     ]
    },
+   "country": "IS",
    "names": {
     "de": "Njarðvík",
     "en": "Njarðvík",
@@ -6295,6 +6574,7 @@
      "Зара"
     ]
    },
+   "country": "HR",
    "names": {
     "de": "Zadar",
     "en": "Zadar",
@@ -6310,6 +6590,7 @@
      "Plaisance"
     ]
    },
+   "country": "MU",
    "names": {
     "en": "Plaine Magnien",
     "fr": "Plaine Magnien"
@@ -6361,6 +6642,7 @@
      "Тель-Авив-Яффо"
     ]
    },
+   "country": "IL",
    "names": {
     "de": "Tel Aviv-Jaffa",
     "en": "Tel Aviv",
@@ -6394,6 +6676,7 @@
      "Nizza Marittima"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Nizza",
     "en": "Nice",
@@ -6422,6 +6705,7 @@
      "mtl"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "Montreal",
     "en": "Montreal",
@@ -6456,6 +6740,7 @@
      "Йоханесбург"
     ]
    },
+   "country": "ZA",
    "names": {
     "de": "Johannesburg",
     "en": "Johannesburg",
@@ -6476,6 +6761,7 @@
      "Meanjin"
     ]
    },
+   "country": "AU",
    "names": {
     "de": "Brisbane",
     "en": "Brisbane",
@@ -6491,6 +6777,7 @@
      "Юго-Западное Онтарио"
     ]
    },
+   "country": "CA",
    "names": {
     "en": "Southwestern Ontario",
     "fr": "Sud-ouest de l'Ontario",
@@ -6527,6 +6814,7 @@
      "Кувейт"
     ]
    },
+   "country": "KW",
    "names": {
     "de": "Kuweit-Stadt",
     "en": "Kuwait City",
@@ -6542,6 +6830,7 @@
      "Bare"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Bari",
     "en": "Bari",
@@ -6558,6 +6847,7 @@
      "Kolombo"
     ]
    },
+   "country": "LK",
    "names": {
     "de": "Colombo",
     "en": "Colombo",
@@ -6613,6 +6903,7 @@
      "Южная столица Казахстана"
     ]
    },
+   "country": "KZ",
    "names": {
     "de": "Almaty",
     "en": "Almaty",
@@ -6629,6 +6920,7 @@
      "Эль-Джазаир"
     ]
    },
+   "country": "DZ",
    "names": {
     "de": "Algier",
     "en": "Algiers",
@@ -6636,10 +6928,11 @@
     "it": "Algeri",
     "ru": "Алжир"
    },
-   "revision": 2583290675
+   "revision": 2587779167
   },
   "Q3572": {
    "aliases": {},
+   "country": "TN",
    "names": {
     "de": "Tunis",
     "en": "Tunis",
@@ -6647,7 +6940,7 @@
     "it": "Tunisi",
     "ru": "Тунис"
    },
-   "revision": 2585140329
+   "revision": 2587784718
   },
   "Q35765": {
    "aliases": {
@@ -6660,6 +6953,7 @@
      "ville d'Osaka"
     ]
    },
+   "country": "JP",
    "names": {
     "de": "Osaka",
     "en": "Osaka",
@@ -6689,6 +6983,7 @@
      "Смирна"
     ]
    },
+   "country": "TR",
    "names": {
     "de": "Izmir",
     "en": "İzmir",
@@ -6712,6 +7007,7 @@
      "Минеаполис"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Minneapolis",
     "en": "Minneapolis",
@@ -6730,6 +7026,7 @@
      "Техран"
     ]
    },
+   "country": "IR",
    "names": {
     "de": "Teheran",
     "en": "Tehran",
@@ -6741,6 +7038,7 @@
   },
   "Q36168": {
    "aliases": {},
+   "country": "BB",
    "names": {
     "de": "Bridgetown",
     "en": "Bridgetown",
@@ -6761,6 +7059,7 @@
      "Finfinne"
     ]
    },
+   "country": "ET",
    "names": {
     "de": "Addis Abeba",
     "en": "Addis Ababa",
@@ -6776,6 +7075,7 @@
      "Faleolo"
     ]
    },
+   "country": "WS",
    "names": {
     "de": "Apia",
     "en": "Apia",
@@ -6803,6 +7103,7 @@
      "Сунда Келапа"
     ]
    },
+   "country": "ID",
    "names": {
     "de": "Jakarta",
     "en": "Jakarta",
@@ -6821,6 +7122,7 @@
      "City of Calgary"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "Calgary",
     "en": "Calgary",
@@ -6832,6 +7134,7 @@
   },
   "Q3640": {
    "aliases": {},
+   "country": "TR",
    "names": {
     "de": "Ankara",
     "en": "Ankara",
@@ -6850,6 +7153,7 @@
      "Опорто"
     ]
    },
+   "country": "PT",
    "names": {
     "de": "Porto",
     "en": "Porto",
@@ -6890,6 +7194,7 @@
      "Colonia, Germania"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Köln",
     "en": "Cologne",
@@ -6917,6 +7222,7 @@
      "al-Riyāḍ"
     ]
    },
+   "country": "SA",
    "names": {
     "de": "Riad",
     "en": "Riyadh",
@@ -6949,6 +7255,7 @@
      "Тамаки Макаурау"
     ]
    },
+   "country": "NZ",
    "names": {
     "de": "Auckland",
     "en": "Auckland",
@@ -6972,6 +7279,7 @@
      "Београд"
     ]
    },
+   "country": "RS",
    "names": {
     "de": "Belgrad",
     "en": "Belgrade",
@@ -6983,6 +7291,7 @@
   },
   "Q3718": {
    "aliases": {},
+   "country": "SN",
    "names": {
     "de": "Dakar",
     "en": "Dakar",
@@ -7005,6 +7314,7 @@
      "Bathurst"
     ]
    },
+   "country": "GM",
    "names": {
     "de": "Banjul",
     "en": "Banjul",
@@ -7024,6 +7334,7 @@
      "Djedda"
     ]
    },
+   "country": "SA",
    "names": {
     "de": "Dschidda",
     "en": "Jeddah",
@@ -7042,6 +7353,7 @@
      "Akra"
     ]
    },
+   "country": "GH",
    "names": {
     "de": "Accra",
     "en": "Accra",
@@ -7065,6 +7377,7 @@
      "Филадельфия"
     ]
    },
+   "country": "JO",
    "names": {
     "de": "Amman",
     "en": "Amman",
@@ -7086,6 +7399,7 @@
      "Вирит"
     ]
    },
+   "country": "LB",
    "names": {
     "de": "Beirut",
     "en": "Beirut",
@@ -7109,6 +7423,7 @@
      "Muscat"
     ]
    },
+   "country": "OM",
    "names": {
     "de": "Maskat",
     "en": "Muscat",
@@ -7144,6 +7459,7 @@
      "Скопле"
     ]
    },
+   "country": "MK",
    "names": {
     "de": "Skopje",
     "en": "Skopje",
@@ -7164,6 +7480,7 @@
      "Ville de Kigali"
     ]
    },
+   "country": "RW",
    "names": {
     "de": "Kigali",
     "en": "Kigali",
@@ -7180,6 +7497,7 @@
      "Эд-Доха"
     ]
    },
+   "country": "QA",
    "names": {
     "de": "Doha",
     "en": "Doha",
@@ -7199,6 +7517,7 @@
      "Nairobi, Kenya"
     ]
    },
+   "country": "KE",
    "names": {
     "de": "Nairobi",
     "en": "Nairobi",
@@ -7214,6 +7533,7 @@
      "al-Manāmah"
     ]
    },
+   "country": "BH",
    "names": {
     "de": "Manama",
     "en": "Manama",
@@ -7246,6 +7566,7 @@
      "Нуку-алофа"
     ]
    },
+   "country": "TO",
    "names": {
     "de": "Nukuʻalofa",
     "en": "Nukuʻalofa",
@@ -7269,6 +7590,7 @@
      "Лоренсу-Маркиш"
     ]
    },
+   "country": "MZ",
    "names": {
     "de": "Maputo",
     "en": "Maputo",
@@ -7280,6 +7602,7 @@
   },
   "Q3894": {
    "aliases": {},
+   "country": "UG",
    "names": {
     "de": "Kampala",
     "en": "Kampala",
@@ -7314,6 +7637,7 @@
      "Loanda"
     ]
    },
+   "country": "AO",
    "names": {
     "de": "Luanda",
     "en": "Luanda",
@@ -7338,6 +7662,7 @@
      "Tananarive"
     ]
    },
+   "country": "MG",
    "names": {
     "de": "Antananarivo",
     "en": "Antananarivo",
@@ -7368,6 +7693,7 @@
      "Porto di Spagna"
     ]
    },
+   "country": "TT",
    "names": {
     "de": "Port of Spain",
     "en": "Port of Spain",
@@ -7392,6 +7718,7 @@
      "ߣߊߡߓߌ߫ ߞߎߓߋߛߏ"
     ]
    },
+   "country": "NA",
    "names": {
     "de": "Windhoek",
     "en": "Windhoek",
@@ -7414,6 +7741,7 @@
      "L'Établissement"
     ]
    },
+   "country": "SC",
    "names": {
     "de": "Victoria",
     "en": "Victoria",
@@ -7448,6 +7776,7 @@
      "Королевство Бахрейн"
     ]
    },
+   "country": "BH",
    "names": {
     "de": "Bahrain",
     "en": "Bahrain",
@@ -7468,6 +7797,7 @@
      "Costantinopoli"
     ]
    },
+   "country": "TR",
    "names": {
     "de": "Istanbul",
     "en": "Istanbul",
@@ -7488,6 +7818,7 @@
      "Канкабаток"
     ]
    },
+   "country": "PH",
    "names": {
     "de": "Tacloban",
     "en": "Tacloban",
@@ -7521,6 +7852,7 @@
      "Тенериф"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Teneriffa",
     "en": "Tenerife",
@@ -7543,6 +7875,7 @@
      "Île de Tahiti"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Tahiti",
     "en": "Tahiti",
@@ -7558,6 +7891,7 @@
      "Arusha, Tanzania"
     ]
    },
+   "country": "TZ",
    "names": {
     "de": "Arusha",
     "en": "Arusha",
@@ -7588,6 +7922,7 @@
      "Rodos"
     ]
    },
+   "country": "GR",
    "names": {
     "de": "Rhodos",
     "en": "Rhodes",
@@ -7614,6 +7949,7 @@
      "Лайбах"
     ]
    },
+   "country": "SI",
    "names": {
     "de": "Ljubljana",
     "en": "Ljubljana",
@@ -7638,6 +7974,7 @@
      "Córdoba (Argentina)"
     ]
    },
+   "country": "AR",
    "names": {
     "de": "Córdoba",
     "en": "Córdoba",
@@ -7654,6 +7991,7 @@
      "Mendoza, Argentina"
     ]
    },
+   "country": "AR",
    "names": {
     "de": "Mendoza",
     "en": "Mendoza",
@@ -7685,6 +8023,7 @@
      "Столична (община)"
     ]
    },
+   "country": "BG",
    "names": {
     "de": "Hauptstadtgemeinde Sofia",
     "en": "Stolichna Municipality",
@@ -7710,6 +8049,7 @@
      "capitale des Gaules"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Lyon",
     "en": "Lyon",
@@ -7725,6 +8065,7 @@
      "Pola"
     ]
    },
+   "country": "HR",
    "names": {
     "de": "Pula",
     "en": "Pula",
@@ -7743,6 +8084,7 @@
      "Gran Asunción"
     ]
    },
+   "country": "PY",
    "names": {
     "de": "Gran Asunción",
     "en": "Gran Asunción",
@@ -7773,6 +8115,7 @@
      "Saint-Denis-de-La Réunion"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Saint-Denis",
     "en": "Saint-Denis",
@@ -7798,6 +8141,7 @@
      "Средец"
     ]
    },
+   "country": "BG",
    "names": {
     "de": "Sofia",
     "en": "Sofia",
@@ -7821,6 +8165,7 @@
      "La ville du printemps éternel"
     ]
    },
+   "country": "CO",
    "names": {
     "de": "Medellín",
     "en": "Medellín",
@@ -7850,6 +8195,7 @@
      "Энн-Арбор"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Ann Arbor",
     "en": "Ann Arbor",
@@ -7875,6 +8221,7 @@
      "Greater Baltimore"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Metropolregion Baltimore",
     "en": "Baltimore metropolitan area",
@@ -7892,6 +8239,7 @@
      "Tananarive"
     ]
    },
+   "country": "MG",
    "names": {
     "de": "Antananarivo",
     "en": "Antananarivo Province",
@@ -7910,6 +8258,7 @@
      "Milano, Italy"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Mailand",
     "en": "Milan",
@@ -7933,6 +8282,7 @@
      "Theme Park Capital of the World"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Orlando",
     "en": "Orlando",
@@ -7951,6 +8301,7 @@
      "Toledo, Ohio"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Toledo",
     "en": "Toledo",
@@ -7966,6 +8317,7 @@
      "Эшпаргош"
     ]
    },
+   "country": "CV",
    "names": {
     "de": "Espargos",
     "en": "Espargos",
@@ -7977,6 +8329,7 @@
   },
   "Q501656": {
    "aliases": {},
+   "country": "CV",
    "names": {
     "de": "Sal Rei",
     "en": "Sal Rei",
@@ -8006,6 +8359,7 @@
      "Сиетл"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Seattle",
     "en": "Seattle",
@@ -8033,6 +8387,7 @@
      "municipalité de Baltimore City"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Baltimore",
     "en": "Baltimore",
@@ -8051,6 +8406,7 @@
      "Adelaide, South Australia"
     ]
    },
+   "country": "AU",
    "names": {
     "de": "Adelaide",
     "en": "Adelaide",
@@ -8067,6 +8423,7 @@
      "Chiang-Mai"
     ]
    },
+   "country": "TH",
    "names": {
     "de": "Chiang Mai",
     "en": "Chiang Mai",
@@ -8089,6 +8446,7 @@
      "Ибица"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Ibiza",
     "en": "Ibiza",
@@ -8119,6 +8477,7 @@
      "Cité du Cap"
     ]
    },
+   "country": "ZA",
    "names": {
     "de": "Kapstadt",
     "en": "Cape Town",
@@ -8134,6 +8493,7 @@
      "Puerto Iguazu"
     ]
    },
+   "country": "AR",
    "names": {
     "de": "Puerto Iguazú",
     "en": "Puerto Iguazú",
@@ -8169,6 +8529,7 @@
      "Город Куско"
     ]
    },
+   "country": "PE",
    "names": {
     "de": "Cusco",
     "en": "Cusco",
@@ -8180,6 +8541,7 @@
   },
   "Q56295224": {
    "aliases": {},
+   "country": "MU",
    "names": {
     "de": "Pyramiden von Plaine Magnien"
    },
@@ -8187,6 +8549,7 @@
   },
   "Q56611904": {
    "aliases": {},
+   "country": "DO",
    "names": {
     "en": "Tortuga Bay"
    },
@@ -8202,6 +8565,7 @@
      "Opon, Cebu"
     ]
    },
+   "country": "PH",
    "names": {
     "de": "Lapu-Lapu City",
     "en": "Lapu-Lapu",
@@ -8218,6 +8582,7 @@
      "West Chicago, Illinois"
     ]
    },
+   "country": "US",
    "names": {
     "de": "West Chicago",
     "en": "West Chicago",
@@ -8241,6 +8606,7 @@
      "Христиания"
     ]
    },
+   "country": "NO",
    "names": {
     "de": "Oslo",
     "en": "Oslo",
@@ -8264,6 +8630,7 @@
      "Ville fédérale de Bonn"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Bonn",
     "en": "Bonn",
@@ -8286,6 +8653,7 @@
      "Distretto di Paphos"
     ]
    },
+   "country": "CY",
    "names": {
     "de": "Bezirk Paphos",
     "en": "Paphos District",
@@ -8303,6 +8671,7 @@
      "Лишбоа"
     ]
    },
+   "country": "PT",
    "names": {
     "de": "Lissabon",
     "en": "Lisbon",
@@ -8370,6 +8739,7 @@
      "город Нью-Йорк"
     ]
    },
+   "country": "US",
    "names": {
     "de": "New York City",
     "en": "New York City",
@@ -8401,6 +8771,7 @@
      "Округ Колумбия"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Washington, D.C.",
     "en": "Washington, D.C.",
@@ -8433,6 +8804,7 @@
      "Дубайск"
     ]
    },
+   "country": "AE",
    "names": {
     "de": "Dubai",
     "en": "Dubai",
@@ -8449,6 +8821,7 @@
      "Tāhuna"
     ]
    },
+   "country": "NZ",
    "names": {
     "de": "Queenstown",
     "en": "Queenstown",
@@ -8464,6 +8837,7 @@
      "Nandi"
     ]
    },
+   "country": "FJ",
    "names": {
     "de": "Nadi",
     "en": "Nadi",
@@ -8503,6 +8877,7 @@
      "Сан-Франциско, Калифорния"
     ]
    },
+   "country": "US",
    "names": {
     "de": "San Francisco",
     "en": "San Francisco",
@@ -8521,6 +8896,7 @@
      "Бергамум"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Bergamo",
     "en": "Bergamo",
@@ -8528,10 +8904,11 @@
     "it": "Bergamo",
     "ru": "Бергамо"
    },
-   "revision": 2582088445
+   "revision": 2587744453
   },
   "Q637555": {
    "aliases": {},
+   "country": "JM",
    "names": {
     "de": "Montego Bay",
     "en": "Montego Bay",
@@ -8562,6 +8939,7 @@
      "Berlin"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Berlin",
     "en": "Berlin",
@@ -8573,6 +8951,7 @@
   },
   "Q6406944": {
    "aliases": {},
+   "country": "TZ",
    "names": {
     "de": "Kilimandscharo (Moshi)",
     "en": "Kilimanjaro",
@@ -8600,6 +8979,7 @@
      "Venetia"
     ]
    },
+   "country": "IT",
    "names": {
     "de": "Venedig",
     "en": "Venice",
@@ -8629,6 +9009,7 @@
      "Шарм-эль-шейх"
     ]
    },
+   "country": "EG",
    "names": {
     "de": "Scharm asch-Schaich",
     "en": "Sharm el-Sheikh",
@@ -8644,6 +9025,7 @@
      "Lanzarote Arrecife"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Arrecife",
     "en": "Arrecife",
@@ -8673,6 +9055,7 @@
      "Анталья (город)"
     ]
    },
+   "country": "TR",
    "names": {
     "de": "Antalya",
     "en": "Antalya",
@@ -8714,6 +9097,7 @@
      "Третий Рим"
     ]
    },
+   "country": "RU",
    "names": {
     "de": "Moskau",
     "en": "Moscow",
@@ -8745,6 +9129,7 @@
      "Los Ángeles"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Los Angeles",
     "en": "Los Angeles",
@@ -8790,6 +9175,7 @@
      "город Петра"
     ]
    },
+   "country": "RU",
    "names": {
     "de": "Sankt Petersburg",
     "en": "Saint Petersburg",
@@ -8813,6 +9199,7 @@
      "CMM"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "Communauté métropolitaine de Montréal",
     "en": "Greater Montreal",
@@ -8829,6 +9216,7 @@
      "Cartagena, Colombia"
     ]
    },
+   "country": "CO",
    "names": {
     "de": "Cartagena",
     "en": "Cartagena",
@@ -8856,6 +9244,7 @@
      "Ottawa–Hull"
     ]
    },
+   "country": "CA",
    "names": {
     "de": "National Capital Region",
     "en": "National Capital Region",
@@ -8891,6 +9280,7 @@
      "Зиттен"
     ]
    },
+   "country": "CH",
    "names": {
     "de": "Sitten",
     "en": "Sion",
@@ -8926,6 +9316,7 @@
      "Нью-Йоркский метрополитенский статистический ареал"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Metropolregion New York",
     "en": "New York metropolitan area",
@@ -8946,6 +9337,7 @@
      "city of Bern"
     ]
    },
+   "country": "CH",
    "names": {
     "de": "Bern",
     "en": "Bern",
@@ -8971,6 +9363,7 @@
      "Lügàn"
     ]
    },
+   "country": "CH",
    "names": {
     "de": "Lugano",
     "en": "Lugano",
@@ -8994,6 +9387,7 @@
      "Region Rhin-Main"
     ]
    },
+   "country": "DE",
    "names": {
     "de": "Rhein-Main-Gebiet",
     "en": "Frankfurt Rhine-Main Metropolitan Region",
@@ -9019,6 +9413,7 @@
      "Ville de Genève"
     ]
    },
+   "country": "CH",
    "names": {
     "de": "Genf",
     "en": "Geneva",
@@ -9046,6 +9441,7 @@
      "ville de Zurich"
     ]
    },
+   "country": "CH",
    "names": {
     "de": "Zürich",
     "en": "Zurich",
@@ -9068,6 +9464,7 @@
      "A'dam"
     ]
    },
+   "country": "NL",
    "names": {
     "de": "Amsterdam",
     "en": "Amsterdam",
@@ -9097,6 +9494,7 @@
      "Chilimangiaro"
     ]
    },
+   "country": "TZ",
    "names": {
     "de": "Kilimandscharo",
     "en": "Mount Kilimanjaro",
@@ -9131,6 +9529,7 @@
      "Троймясто"
     ]
    },
+   "country": "PL",
    "names": {
     "de": "Dreistadt",
     "en": "Tricity",
@@ -9155,6 +9554,7 @@
      "Республика Парагвай"
     ]
    },
+   "country": "PY",
    "names": {
     "de": "Paraguay",
     "en": "Paraguay",
@@ -9182,6 +9582,7 @@
      "Tōkyō"
     ]
    },
+   "country": "JP",
    "names": {
     "de": "Tokio",
     "en": "Tokyo",
@@ -9197,6 +9598,7 @@
      "Sotto Ceneri"
     ]
    },
+   "country": "CH",
    "names": {
     "de": "Sottoceneri",
     "en": "Sottoceneri",
@@ -9212,6 +9614,7 @@
      "Basle"
     ]
    },
+   "country": "CH",
    "names": {
     "de": "Basel",
     "en": "Basel",
@@ -9236,6 +9639,7 @@
      "Ville rose"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Toulouse",
     "en": "Toulouse",
@@ -9270,6 +9674,7 @@
      "ad-Dār al-Bayḍāʾ"
     ]
    },
+   "country": "MA",
    "names": {
     "de": "Casablanca",
     "en": "Casablanca",
@@ -9300,6 +9705,7 @@
      "Эль-Сальвадор"
     ]
    },
+   "country": "SV",
    "names": {
     "de": "El Salvador",
     "en": "El Salvador",
@@ -9335,6 +9741,7 @@
      "Мюльхаузен"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Mülhausen",
     "en": "Mulhouse",
@@ -9360,6 +9767,7 @@
      "Крайсчёрч"
     ]
    },
+   "country": "NZ",
    "names": {
     "de": "Christchurch",
     "en": "Christchurch",
@@ -9379,6 +9787,7 @@
      "BMR"
     ]
    },
+   "country": "TH",
    "names": {
     "de": "Metropolregion Bangkok",
     "en": "Bangkok Metropolitan Region",
@@ -9406,6 +9815,7 @@
      "Государство Кувейт"
     ]
    },
+   "country": "KW",
    "names": {
     "de": "Kuwait",
     "en": "Kuwait",
@@ -9421,6 +9831,7 @@
      "Региональная агломерация Копенгагена"
     ]
    },
+   "country": "DK",
    "names": {
     "de": "Hovedstadsområdet",
     "en": "Copenhagen metropolitan area",
@@ -9465,6 +9876,7 @@
      "Londres, Angleterre"
     ]
    },
+   "country": "GB",
    "names": {
     "de": "London",
     "en": "London",
@@ -9494,6 +9906,7 @@
      "Государство Катар"
     ]
    },
+   "country": "QA",
    "names": {
     "de": "Katar",
     "en": "Qatar",
@@ -9505,6 +9918,7 @@
   },
   "Q847295": {
    "aliases": {},
+   "country": "TR",
    "names": {
     "de": "Dalaman",
     "en": "Dalaman",
@@ -9532,6 +9946,7 @@
      "Федеральная столичная территория"
     ]
    },
+   "country": "PK",
    "names": {
     "de": "Hauptstadtterritorium Islamabad",
     "en": "Islamabad Capital Territory",
@@ -9558,6 +9973,7 @@
      "Эль-Кахира"
     ]
    },
+   "country": "EG",
    "names": {
     "de": "Kairo",
     "en": "Cairo",
@@ -9598,6 +10014,7 @@
      "Хёнкон"
     ]
    },
+   "country": "CN",
    "names": {
     "de": "Hongkong",
     "en": "Hong Kong",
@@ -9616,13 +10033,16 @@
      "City of Miami",
      "Miami, FL",
      "Miami, Florida",
-     "The Magic City"
+     "The 305",
+     "The Magic City",
+     "Vice City"
     ],
     "ru": [
      "Майями",
      "Маями"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Miami",
     "en": "Miami",
@@ -9630,7 +10050,7 @@
     "it": "Miami",
     "ru": "Майами"
    },
-   "revision": 2585992797
+   "revision": 2587649024
   },
   "Q8660": {
    "aliases": {
@@ -9645,6 +10065,7 @@
      "The Lighting City"
     ]
    },
+   "country": "PK",
    "names": {
     "de": "Karatschi",
     "en": "Karachi",
@@ -9663,6 +10084,7 @@
      "Ibadan Lagos Kano"
     ]
    },
+   "country": "NG",
    "names": {
     "de": "Lagos",
     "en": "Lagos",
@@ -9690,6 +10112,7 @@
      "Риу-де-Жанейру"
     ]
    },
+   "country": "BR",
    "names": {
     "de": "Rio de Janeiro",
     "en": "Rio de Janeiro",
@@ -9739,6 +10162,7 @@
      "Кэйдзё"
     ]
    },
+   "country": "KR",
    "names": {
     "de": "Seoul",
     "en": "Seoul",
@@ -9777,6 +10201,7 @@
      "La Perle d'Orient"
     ]
    },
+   "country": "CN",
    "names": {
     "de": "Shanghai",
     "en": "Shanghai",
@@ -9794,6 +10219,7 @@
      "Rekalde"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Bilbao",
     "en": "Bilbao",
@@ -9801,7 +10227,7 @@
     "it": "Bilbao",
     "ru": "Бильбао"
    },
-   "revision": 2582881915
+   "revision": 2587777398
   },
   "Q8717": {
    "aliases": {
@@ -9814,6 +10240,7 @@
      "Seville, Spain"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Sevilla",
     "en": "Seville",
@@ -9821,7 +10248,7 @@
     "it": "Siviglia",
     "ru": "Севилья"
    },
-   "revision": 2584533629
+   "revision": 2587779236
   },
   "Q8818": {
    "aliases": {
@@ -9836,6 +10263,7 @@
      "Valenza"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Valencia",
     "en": "Valencia",
@@ -9843,7 +10271,7 @@
     "it": "Valencia",
     "ru": "Валенсия"
    },
-   "revision": 2586360618
+   "revision": 2587780141
   },
   "Q8826": {
    "aliases": {
@@ -9865,6 +10293,7 @@
      "Пальма-де-Майорка"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Palma",
     "en": "Palma de Mallorca",
@@ -9872,7 +10301,7 @@
     "it": "Palma di Maiorca",
     "ru": "Пальма"
    },
-   "revision": 2586349929
+   "revision": 2587780174
   },
   "Q8828": {
    "aliases": {
@@ -9892,6 +10321,7 @@
      "Mallorca"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Mallorca",
     "en": "Mallorca",
@@ -9916,6 +10346,7 @@
      "Málaga"
     ]
    },
+   "country": "ES",
    "names": {
     "de": "Málaga",
     "en": "Málaga",
@@ -9937,6 +10368,7 @@
      "Cancún"
     ]
    },
+   "country": "MX",
    "names": {
     "de": "Cancún",
     "en": "Cancún",
@@ -9972,6 +10404,7 @@
      "Париж, Франция"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Paris",
     "en": "Paris",
@@ -9995,6 +10428,7 @@
      "La Perla del Occidente"
     ]
    },
+   "country": "MX",
    "names": {
     "de": "Guadalajara",
     "en": "Guadalajara",
@@ -10015,6 +10449,7 @@
      "Город Ветров"
     ]
    },
+   "country": "AZ",
    "names": {
     "de": "Baku",
     "en": "Baku",
@@ -10033,6 +10468,7 @@
      "Malé"
     ]
    },
+   "country": "MV",
    "names": {
     "de": "Malé",
     "en": "Malé",
@@ -10048,6 +10484,7 @@
      "Chennai Metropolitan Area"
     ]
    },
+   "country": "IN",
    "names": {
     "de": "Metropolregion Chennai",
     "en": "Chennai metropolitan area"
@@ -10104,6 +10541,7 @@
      "Бэйцзин"
     ]
    },
+   "country": "CN",
    "names": {
     "de": "Peking",
     "en": "Beijing",
@@ -10115,6 +10553,7 @@
   },
   "Q962773": {
    "aliases": {},
+   "country": "ES",
    "names": {
     "de": "San Bartolomé",
     "en": "San Bartolomé",
@@ -10139,6 +10578,7 @@
      "Nouméa"
     ]
    },
+   "country": "FR",
    "names": {
     "de": "Nouméa",
     "en": "Nouméa",
@@ -10156,6 +10596,7 @@
      "Mansfield, USA"
     ]
    },
+   "country": "US",
    "names": {
     "de": "Mansfield",
     "en": "Mansfield",
@@ -10183,6 +10624,7 @@
      "Новый Дели"
     ]
    },
+   "country": "IN",
    "names": {
     "de": "Neu-Delhi",
     "en": "New Delhi",
@@ -10216,6 +10658,7 @@
      "Тифлис"
     ]
    },
+   "country": "GE",
    "names": {
     "de": "Tiflis",
     "en": "Tbilisi",
@@ -10235,6 +10678,7 @@
      "Houmt-Souk"
     ]
    },
+   "country": "TN",
    "names": {
     "de": "Houmt Souk",
     "en": "Houmt Souk",
@@ -10246,6 +10690,87 @@
   }
  },
  "retrieved_at": "2026-12-25",
- "schema_version": 1,
- "source": "Wikidata (CC0 1.0): labels and aliases of the cities in P931"
+ "schema_version": 2,
+ "source": "Wikidata (CC0 1.0): labels, aliases and countries of the cities in P931",
+ "unlisted": [
+  "Q1015978",
+  "Q1024624",
+  "Q1050826",
+  "Q1061069",
+  "Q1075343",
+  "Q108143",
+  "Q110440",
+  "Q111989",
+  "Q1149484",
+  "Q11705539",
+  "Q11777995",
+  "Q120641",
+  "Q1208",
+  "Q1210",
+  "Q121378",
+  "Q1297",
+  "Q13580",
+  "Q1486",
+  "Q1490",
+  "Q16551",
+  "Q172",
+  "Q174",
+  "Q1754965",
+  "Q179295",
+  "Q188938",
+  "Q19903474",
+  "Q200772",
+  "Q20618929",
+  "Q213205",
+  "Q21487155",
+  "Q216065",
+  "Q23099",
+  "Q233",
+  "Q233588",
+  "Q2367175",
+  "Q240",
+  "Q244",
+  "Q26224651",
+  "Q2624848",
+  "Q26253",
+  "Q271529",
+  "Q2860219",
+  "Q2915506",
+  "Q30918979",
+  "Q3125978",
+  "Q3306139",
+  "Q3502890",
+  "Q398",
+  "Q40846",
+  "Q4442915",
+  "Q47005",
+  "Q4852987",
+  "Q489821",
+  "Q490",
+  "Q56295224",
+  "Q56611904",
+  "Q580487",
+  "Q59133",
+  "Q61",
+  "Q649",
+  "Q656150",
+  "Q668850",
+  "Q683705",
+  "Q707278",
+  "Q7296",
+  "Q732001",
+  "Q733",
+  "Q7473516",
+  "Q75653",
+  "Q792",
+  "Q806484",
+  "Q817",
+  "Q833754",
+  "Q84",
+  "Q846",
+  "Q848613",
+  "Q8828",
+  "Q90",
+  "Q955990"
+ ]
 }
