@@ -2,7 +2,8 @@
 button everybody gets the same: a short greeting and one button that opens the app. Without
 it (the app is not declared ready or has no URL): First contact: greeting, short
 introduction and the language picker (the language was guessed from Telegram's
-``language_code``; the user confirms or changes it).
+``language_code``; the user confirms or changes it). Returning user: greeting and the main
+menu.
 """
 
 from __future__ import annotations

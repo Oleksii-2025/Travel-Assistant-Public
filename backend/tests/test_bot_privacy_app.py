@@ -359,60 +359,70 @@ def test_privacy_app_part_describes_sign_in_session_and_logs(
 def test_the_app_text_matches_the_session_and_sign_in_code() -> None:
     # "Contains only the number of your record, your Telegram user ID and its validity".
     assert sessions._CLAIMS == {"v", "user_id", "telegram_user_id", "iat", "exp"}
+    # "The app does not create a record": sign-in never creates a user.
     members = {name for name in vars(UserLookup) if not name.startswith("_")}
-    assert members == {"get"}
+    assert members == {"open_app"}
 
 
+# --- privacy: corrected texts ---------------------------------------------
 
+# Per language: phrases the corrected texts must contain, and the earlier wording they must
+# no longer contain (``initData`` sent "once"; only the ID used at sign-in; the count
+# named "connections" only).
 _APP_CORRECTIONS: dict[str, dict[str, tuple[str, ...]]] = {
     "en": {
         "present": (
             "each time it signs you in, that is, whenever it needs a new session",
-            "uses only your telegram user id from them;",
+            "uses only your telegram user id and language from them; the language is stored in "
+            "your record",
             "in rare internal failures, the server's diagnostic log may contain values of the "
             "request, including the search text",
             "keeps its own logs is not yet determined",
         ),
-        "absent": ("to the server once", "telegram user id and language;"),
+        "absent": ("to the server once", "telegram user id from them;"),
     },
     "fr": {
         "present": (
             "à chaque connexion, c'est-à-dire chaque fois qu'elle a besoin d'une nouvelle session",
-            "n'en utilise que votre identifiant telegram ;",
+            "n'en utilise que votre identifiant telegram et votre langue ; la langue est conservée "
+            "dans votre enregistrement",
             "le journal de diagnostic du serveur peut contenir des valeurs de la requête, y "
             "compris le texte de recherche",
             "tient ses propres journaux n'est pas encore déterminé",
         ),
-        "absent": ("une fois au serveur", "identifiant telegram et votre langue ;"),
+        "absent": ("une fois au serveur", "que votre identifiant telegram ;"),
     },
     "de": {
         "present": (
             "bei jeder anmeldung an den server, also immer dann, wenn sie eine neue sitzung",
-            "verwendet davon nur ihre telegram-benutzer-id;",
+            "verwendet davon nur ihre telegram-benutzer-id und ihre sprache; die sprache wird in "
+            "ihrem eintrag gespeichert",
             "kann das diagnoseprotokoll des servers werte der anfrage enthalten, auch den suchtext",
             "eigene protokolle führt, ist noch nicht festgelegt",
         ),
-        "absent": ("einmal an den server", "telegram-benutzer-id und ihre sprache;"),
+        "absent": ("einmal an den server", "nur ihre telegram-benutzer-id;"),
     },
     "it": {
         "present": (
             "a ogni accesso, cioè ogni volta che le serve una nuova sessione",
-            "ne usa solo il suo id utente telegram;",
+            "ne usa solo il suo id utente telegram e la lingua; la lingua viene salvata nel suo "
+            "record",
             "il log diagnostico del server può contenere valori della richiesta, compreso il "
             "testo della ricerca",
             "tenga propri log non è ancora stabilito",
         ),
-        "absent": ("una volta al server", "id utente telegram e la lingua;"),
+        "absent": ("una volta al server", "solo il suo id utente telegram;"),
     },
     "ru": {
         "present": (
             "при каждом входе, то есть всякий раз, когда ему нужна новая сессия",
-            "использует из них только идентификатор пользователя telegram;",
+            "использует из них только идентификатор пользователя telegram и язык; язык сохраняется "
+            "в вашей записи",
             "диагностический журнал сервера может содержать значения запроса, в том числе "
             "текст поиска",
             "и как именно, пока не определено",
         ),
-        "absent": ("один раз", "идентификатор пользователя telegram и язык;"),
+        "absent": ("один раз", "только идентификатор пользователя telegram;"),
     },
 }
 
@@ -494,9 +504,11 @@ def test_privacy_trains_part_is_exact(translator: Translator, language: str) -> 
         assert phrase not in trains, phrase
 
 
-def test_sign_in_uses_only_the_telegram_id_from_init_data() -> None:
+def test_sign_in_uses_only_the_telegram_id_and_language_from_init_data() -> None:
+    """Sign-in "uses only your Telegram user ID and language": the auth endpoint reads no
+    other field of the verified launch data."""
     source = inspect.getsource(auth_router)
-    assert set(re.findall(r"\bverified\.(\w+)", source)) == {"telegram_user_id"}
+    assert set(re.findall(r"\bverified\.(\w+)", source)) == {"telegram_user_id", "language_code"}
 
 
 def test_unhandled_errors_go_to_the_diagnostic_log() -> None:

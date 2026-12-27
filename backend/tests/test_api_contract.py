@@ -420,7 +420,9 @@ def generate_contract() -> dict[str, Any]:
         bearer = _bearer(db)
 
         # POST /auth/telegram: the session, and the three refusals the app tells apart.
-        response = client.post(auth_route, json={"init_data": init_data()})
+        response = client.post(
+            auth_route, json={"init_data": init_data(user=USER | {"language_code": "en"})}
+        )
         token = response.json()["access_token"]
         assert TOKEN_FORMAT.fullmatch(token), "the session token format changed"
         example = add("auth.session", "SessionResponse", response, method="POST", route=auth_route)
@@ -904,6 +906,7 @@ def test_error_examples_follow_the_error_format(committed: dict[str, Any]) -> No
 
 
 def test_every_answer_of_the_session_exchange_is_no_store(committed: dict[str, Any]) -> None:
+    """The session and its refusals (400, 401, 403) are never kept by a cache."""
     exchange = [e for e in committed["examples"] if e["route"] == f"{API_V1_PREFIX}/auth/telegram"]
     assert sorted(e["status"] for e in exchange) == [200, 400, 401, 403]
     for example in exchange:
@@ -931,6 +934,7 @@ EXPECTED_ERRORS: Final[dict[str, tuple[int, str, bool, str | None]]] = {
     "stations.provider_error": (502, "provider_error", False, None),
     "stations.provider_busy": (503, "provider_busy", True, "17"),
     "trains.switched_off": (503, "service_unavailable", False, None),
+    # Flight estimates.
     "flights.validation": (422, "validation_error", False, None),
     "flights.provider_busy": (503, "provider_busy", True, "30"),
     "flights.provider_unavailable": (503, "provider_unavailable", True, None),

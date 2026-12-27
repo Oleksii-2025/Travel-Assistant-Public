@@ -31,6 +31,7 @@ from app.core.config import load_settings
 from app.modules.i18n import SUPPORTED_LANGUAGES, Translator, load_catalog
 from tests.fakes import FAKE_SECRETS
 from tests.test_bot_menu import TOKEN, USER_ID, Bot, make_bot
+from tests.test_users import TELEGRAM_OVER_PROFILE
 
 URL = "https://app.example.test/miniapp"
 REJECTED = BadRequest(f"Inline keyboard button web app url '{URL}' is invalid")
@@ -160,6 +161,20 @@ def test_start_is_one_greeting_with_one_button_for_everybody(bot: Bot, language:
         assert button.web_app is not None and button.web_app.url == URL
 
 
+@pytest.mark.parametrize(("telegram", "stored", "expected"), TELEGRAM_OVER_PROFILE)
+def test_start_is_in_telegrams_language_whatever_was_stored(
+    bot: Bot, telegram: str | None, stored: str, expected: str
+) -> None:
+    bot.users.get_or_create(USER_ID, stored)
+    bot.run(bot.message("/start", language_code=telegram))
+
+    [text] = bot.telegram.sent_texts()
+    keys = ("welcome.greeting", "welcome.intro_app")
+    assert text == "\n\n".join(bot.t.t(key, expected) for key in keys)
+    [button] = _all_buttons(_markups(bot.telegram.send_message)[-1])
+    assert button.text == bot.t.t("menu.open_miniapp", expected)
+
+
 # --- the chat's menu button --------------------------------------------------
 
 
@@ -206,7 +221,7 @@ def test_main_menu_everywhere_has_miniapp_button(bot: Bot) -> None:
     bot.run(
         bot.message("/start", language_code="de"),
         bot.press("lang:it"),  # language changed -> main menu (edited)
-        bot.message("/start"),  # the greeting with the same button
+        bot.message("/start", language_code="it"),  # the greeting with the same button
         bot.press("menu:main"),
         bot.message("/doesnotexist"),
         bot.message("free text"),

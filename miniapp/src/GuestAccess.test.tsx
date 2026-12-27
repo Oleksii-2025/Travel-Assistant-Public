@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api/client";
 import { App } from "./App";
 import { I18nProvider } from "./i18n/i18n";
-import { LANGUAGES, MESSAGES } from "./i18n/messages";
+import { LANGUAGES, MESSAGES, type Language } from "./i18n/messages";
 import {
   BERN,
   DIRECT,
@@ -48,7 +48,7 @@ const site: Handler = (url) => {
   return apiError(404, "not_found");
 };
 
-function open(handler: Handler = site, initData: string | null = null) {
+function open(handler: Handler = site, initData: string | null = null, language: Language = "en") {
   const { fetchImpl, calls } = fakeFetch(handler);
   const client = createApiClient({
     getInitData: () => initData,
@@ -57,7 +57,7 @@ function open(handler: Handler = site, initData: string | null = null) {
     now: () => NOW,
   });
   render(
-    <I18nProvider initialLanguage="en">
+    <I18nProvider initialLanguage={language}>
       <App webApp={null} hasInitData={initData !== null} client={client} now={() => NOW} flightsEnabled trainsEnabled />
     </I18nProvider>,
   );
@@ -187,6 +187,7 @@ describe("the note about the language of place names", () => {
         url === TELEGRAM ? session() : url === "/api/v1/me" ? me(language) : site(url, init),
       ),
       INIT_DATA,
+      language,
     );
     await screen.findByRole("heading", { name: MESSAGES[language]["route.title"] });
     const settings = MESSAGES[language]["picker.names_note"];

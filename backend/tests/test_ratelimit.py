@@ -334,6 +334,10 @@ class CountingLookup:
         self.calls += 1
         return self.users.get(telegram_user_id)
 
+    def open_app(self, telegram_user_id: int, code: str | None) -> UserProfile | None:
+        self.calls += 1
+        return self.users.open_app(telegram_user_id, code)
+
 
 def test_limited_requests_do_not_reach_the_database(db: FakeDatabase, clock: FakeMonotonic) -> None:
     lookup = CountingLookup(UsersService(db.unit_of_work))
@@ -433,7 +437,7 @@ def test_auth_is_limited_per_telegram_user_after_the_signature(
 
 def test_errors_keep_counting_and_the_limiter_never_breaks(clock: FakeMonotonic) -> None:
     class FailingLookup:
-        def get(self, telegram_user_id: int) -> UserProfile | None:
+        def open_app(self, telegram_user_id: int, code: str | None) -> UserProfile | None:
             raise OperationalError("SELECT", {}, Exception("db down"))
 
     settings = settings_for(rate_limit_auth_user_per_minute=2)

@@ -27,7 +27,7 @@ from app.main import create_app
 from app.modules.auth import SessionTokenService
 from app.modules.users import UserProfile, UserSettings, UsersService
 from tests.fakes import FAKE_DB_PASSWORD, FAKE_MARKER, FAKE_SECRETS
-from tests.test_users import Clock, FakeDatabase
+from tests.test_users import TELEGRAM_OVER_PROFILE, Clock, FakeDatabase
 
 URL = "/api/v1/auth/telegram"
 BOT_TOKEN = FAKE_SECRETS["telegram_bot_token"]
@@ -66,13 +66,22 @@ def profile(user_id: int = 5, telegram_user_id: int = TELEGRAM_ID) -> UserProfil
 
 
 class FakeUsers:
+    """Records calls; anything but ``open_app`` and ``get`` fails the test."""
+
     def __init__(self, *profiles: UserProfile, error: Exception | None = None) -> None:
         self.profiles = {p.telegram_user_id: p for p in profiles}
         self.error = error
-        self.calls: list[int] = []
+        self.calls: list[tuple[int, str | None]] = []
 
-    def get(self, telegram_user_id: int) -> UserProfile | None:
-        self.calls.append(telegram_user_id)
+    def open_app(self, telegram_user_id: int, code: str | None) -> UserProfile | None:
+        self.calls.append((telegram_user_id, code))
+        return self._profile(telegram_user_id)
+
+    def get(self, telegram_user_id: int) -> UserProfile | None:  # the session check only
+        self.calls.append((telegram_user_id, "get"))
+        return self._profile(telegram_user_id)
+
+    def _profile(self, telegram_user_id: int) -> UserProfile | None:
         if self.error is not None:
             raise self.error
         return self.profiles.get(telegram_user_id)
@@ -160,7 +169,7 @@ def test_same_init_data_can_be_exchanged_again_within_its_window(
     assert later.json()["access_token"] != first.json()["access_token"]
 
 
-def test_only_get_is_used_and_no_user_is_created(settings: Settings) -> None:
+def test_only_open_app_is_used_and_no_user_is_created(settings: Settings) -> None:
     fake = FakeUsers(profile(user_id=9))
     with make_client(settings, fake) as test_client:
         ok = test_client.post(URL, json={"init_data": init_data()})
@@ -168,7 +177,31 @@ def test_only_get_is_used_and_no_user_is_created(settings: Settings) -> None:
 
     assert ok.status_code == 200
     assert missing.status_code == 403
-    assert fake.calls == [TELEGRAM_ID, 1]
+    assert fake.calls == [(TELEGRAM_ID, "de"), (1, None)]
+
+
+@pytest.mark.parametrize(("telegram", "stored", "expected"), TELEGRAM_OVER_PROFILE)
+def test_opening_the_app_stores_telegrams_language(
+    settings: Settings, users: UsersService, telegram: str | None, stored: str, expected: str
+) -> None:
+    """The names of places (``/me``, search) follow at once, also at the next opening."""
+    users.set_language(TELEGRAM_ID, stored)
+    user = {"id": TELEGRAM_ID} | ({} if telegram is None else {"language_code": telegram})
+    with make_client(settings, users) as test_client:
+        token = test_client.post(URL, json={"init_data": init_data(user=user)}).json()
+        headers = {"Authorization": f"Bearer {token['access_token']}"}
+        assert test_client.get("/api/v1/me", headers=headers).json()["language"] == expected
+
+        again = {"id": TELEGRAM_ID, "language_code": "it"}  # Telegram changed, app reopened
+        test_client.post(URL, json={"init_data": init_data(user=again)})
+        assert test_client.get("/api/v1/me", headers=headers).json()["language"] == "it"
+
+
+def test_a_forged_language_changes_nothing(client: TestClient, users: UsersService) -> None:
+    forged = init_data().replace("%22de%22", "%22it%22")
+    assert forged != init_data()
+    assert client.post(URL, json={"init_data": forged}).status_code == 401
+    assert users.get(TELEGRAM_ID).language == "ru"  # type: ignore[union-attr]
 
 
 # --- 401: invalid initData ----------------------------------------------------------------

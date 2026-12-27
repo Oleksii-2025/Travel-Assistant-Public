@@ -83,10 +83,25 @@ class UsersService:
     ) -> tuple[UserProfile, bool]:
         """Returns ``(profile, created)``."""
         tid = _validate_id(telegram_user_id)
-        language = normalize_language_code(telegram_language_code) or self._default_language
+        language = self._telegram_language(telegram_language_code)
         with self._uow() as repo:
             user, created = repo.get_or_create(tid, language)
+            _apply_language(repo, user, language)
             return _profile(user), created
+
+    def open_app(
+        self, telegram_user_id: int, telegram_language_code: str | None
+    ) -> UserProfile | None:
+        tid = _validate_id(telegram_user_id)
+        with self._uow() as repo:
+            user = repo.get_by_telegram_id(tid)
+            if user is None:
+                return None
+            _apply_language(repo, user, self._telegram_language(telegram_language_code))
+            return _profile(user)
+
+    def _telegram_language(self, code: str | None) -> Language:
+        return normalize_language_code(code) or self._default_language
 
     def set_language(self, telegram_user_id: int, language: str) -> UserProfile:
         return self.update_profile(telegram_user_id, language=language)

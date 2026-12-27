@@ -115,22 +115,18 @@ export function App({
   const partnerLinks = partnerLinksEnabled && me?.partner_links_available === true;
   const directLinks = !partnerLinks && me?.search_links_available === true;
   const trains = trainsEnabled && mode === "trains";
-  const headerChoice = useRef(false);
-  const onHeaderChoice = useCallback(() => {
-    headerChoice.current = true;
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
     setAuth({ status: "loading" });
     client
       .authenticate()
+      // Best effort: if /me cannot be read, the app still opens and the Settings screen reports
+      // the error.
       .then(() =>
         client.getMe().then(
           (me) => {
-            if (cancelled) return;
-            setMe(me);
-            if (!headerChoice.current) setLanguage(me.language);
+            if (!cancelled) setMe(me);
           },
           () => undefined,
         ),
@@ -145,7 +141,7 @@ export function App({
     return () => {
       cancelled = true;
     };
-  }, [client, guest, attempt, setLanguage]);
+  }, [client, guest, attempt]);
 
   const retry = useCallback(() => {
     client.clearSession();
@@ -251,7 +247,7 @@ export function App({
           <h1 className="app-header__title">{t("app.title")}</h1>
         </div>
         <div className="app-header__tools">
-          <LanguageSwitcher onChoose={onHeaderChoice} />
+          <LanguageSwitcher />
           {ready && !guest && !overlayOpen ? (
             <button
               ref={settingsButton}

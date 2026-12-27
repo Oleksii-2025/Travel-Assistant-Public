@@ -6,6 +6,8 @@ import { createApiClient } from "./api/client";
 import type { Me, Place } from "./api/types";
 import { App } from "./App";
 import { I18nProvider } from "./i18n/i18n";
+import { MESSAGES } from "./i18n/messages";
+import { startLanguage } from "./i18n/startLanguage";
 import type { TelegramWebApp } from "./telegram/webapp";
 import {
   GVA,
@@ -24,10 +26,10 @@ import {
 type Handler = Parameters<typeof fakeFetch>[0];
 type Override = (method: string, body: unknown) => Response | undefined;
 
-function fakeWebApp(): TelegramWebApp {
+function fakeWebApp(code: string | undefined): TelegramWebApp {
   return {
     initData: INIT_DATA,
-    initDataUnsafe: { user: { id: 42, language_code: "en" } },
+    initDataUnsafe: { user: { id: 42, language_code: code } },
     colorScheme: "light",
     ready: vi.fn(),
     expand: vi.fn(),
@@ -64,12 +66,14 @@ function backend(initial: Me, override: Override = () => undefined): Handler {
 
 const EMPTY: Me = { guest: false, language: "en", home_airport: null, home_airport_place: null, partner_links_available: false, search_links_available: false, flights_available: true, trains_available: true };
 
-function renderApp(handler: Handler) {
+/** One launch of the Mini App, started like main.tsx; `telegram` is Telegram's language. */
+function renderApp(handler: Handler, telegram: string | undefined = "en") {
+  const webApp = fakeWebApp(telegram);
   const fake = fakeFetch(handler);
   const client = createApiClient({ getInitData: () => INIT_DATA, fetchImpl: fake.fetchImpl });
   render(
-    <I18nProvider initialLanguage="en">
-      <App webApp={fakeWebApp()} hasInitData client={client} />
+    <I18nProvider initialLanguage={startLanguage(webApp, ["ru-RU"])}>
+      <App webApp={webApp} hasInitData client={client} />
     </I18nProvider>,
   );
   return { calls: fake.calls, user: userEvent.setup() };
@@ -87,11 +91,33 @@ async function openSettings(user: ReturnType<typeof userEvent.setup>, label = "S
 }
 
 describe("Settings", () => {
-  it("applies the saved language when the app opens", async () => {
-    renderApp(backend({ ...EMPTY, language: "de" }));
+  it.each([
+    ["fr", "ru", "fr"],
+    ["de", "ru", "de"],
+    ["it", "ru", "it"],
+    ["ru", "fr", "ru"],
+    ["en", "ru", "en"],
+    ["de-CH", "ru", "de"],
+    ["pt-BR", "ru", "en"],
+    ["", "ru", "en"],
+  ] as const)("Telegram %s, stored %s: opens in %s", async (telegram, stored, expected) => {
+    const { calls } = renderApp(backend({ ...EMPTY, language: stored }), telegram);
 
-    expect(await screen.findByRole("heading", { name: "Ihre Reise" })).toBeInTheDocument();
-    await waitFor(() => expect(document.documentElement.lang).toBe("de"));
+    const t = MESSAGES[expected];
+    expect(await screen.findByRole("button", { name: t["settings.open"] })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: t["route.title"] })).toBeInTheDocument();
+    expect(screen.getByText(t["app.subtitle"])).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe(expected);
+    expect(patches(calls)).toEqual([]);
+  });
+
+  it("follows Telegram when its language changed before the next launch", async () => {
+    const handler = backend({ ...EMPTY, language: "ru" });
+    for (const code of ["fr", "de", "it", "ru", "en"] as const) {
+      renderApp(handler, code);
+      expect(await screen.findByRole("heading", { name: MESSAGES[code]["route.title"] })).toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it("still opens in Telegram's language when the settings cannot be read", async () => {
@@ -270,9 +296,9 @@ describe("Settings", () => {
 });
 
 describe("Header language switcher (temporary choice)", () => {
-  it("does not save the choice, and a new launch applies the saved language", async () => {
+  it("does not save the choice, and a new launch is in Telegram's language", async () => {
     const handler = backend({ ...EMPTY, language: "de" });
-    const first = renderApp(handler);
+    const first = renderApp(handler, "de");
 
     expect(await screen.findByRole("heading", { name: "Ihre Reise" })).toBeInTheDocument();
     await first.user.click(screen.getByRole("button", { name: "FR" }));
@@ -281,7 +307,7 @@ describe("Header language switcher (temporary choice)", () => {
     expect(patches(first.calls)).toEqual([]);
 
     cleanup();
-    const second = renderApp(handler);
+    const second = renderApp(handler, "de");
 
     expect(await screen.findByRole("heading", { name: "Ihre Reise" })).toBeInTheDocument();
     await waitFor(() => expect(document.documentElement.lang).toBe("de"));
@@ -289,7 +315,7 @@ describe("Header language switcher (temporary choice)", () => {
   });
 
   it("Settings show the saved language, not the temporary one", async () => {
-    const { calls, user } = renderApp(backend({ ...EMPTY, language: "de" }));
+    const { calls, user } = renderApp(backend({ ...EMPTY, language: "de" }), "de");
 
     await screen.findByRole("heading", { name: "Ihre Reise" });
     await user.click(screen.getByRole("button", { name: "FR" }));
@@ -303,7 +329,7 @@ describe("Header language switcher (temporary choice)", () => {
     expect(patches(calls)).toEqual([]);
   });
 
-  it("saving only the airport keeps the temporary language; a new launch applies the saved one", async () => {
+  it("saving only the airport keeps the temporary language; a new launch is in Telegram's", async () => {
     const handler = backend(EMPTY);
     const { calls, user } = renderApp(handler);
 
@@ -341,7 +367,8 @@ describe("Header language switcher (temporary choice)", () => {
 
     cleanup();
     renderApp(handler);
-    expect(await screen.findByRole("heading", { name: "Il tuo viaggio" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your trip" })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("en");
   });
 
   it("saving the language together with the airport applies the language", async () => {
@@ -378,8 +405,8 @@ describe("Header language switcher (temporary choice)", () => {
   });
 });
 
-describe("Saved language at startup", () => {
-  it("a retry after a 503 without a header choice applies the saved language", async () => {
+describe("Language at startup", () => {
+  it("a retry after a 503 stays in Telegram's language, not the stored one", async () => {
     let auths = 0;
     const saved = backend({ ...EMPTY, language: "de" });
     const { user } = renderApp((url, init) => {
@@ -390,27 +417,19 @@ describe("Saved language at startup", () => {
     expect(await screen.findByRole("heading", { name: "Service temporarily unavailable" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByRole("heading", { name: "Ihre Reise" })).toBeInTheDocument();
-    await waitFor(() => expect(document.documentElement.lang).toBe("de"));
+    expect(await screen.findByRole("heading", { name: "Your trip" })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("en");
   });
 
-  function slowMe(initial: Me) {
-    const handler = backend(initial);
-    const gate: { release?: () => void } = {};
-    const slow: Handler = (url, init) => {
-      if (url === "/api/v1/me" && (init.method ?? "GET") === "GET" && gate.release === undefined) {
-        return new Promise<Response>((resolve) => {
-          gate.release = () => resolve(handler(url, init) as Response);
-        });
-      }
-      return handler(url, init);
-    };
-    return { slow, gate };
-  }
-
   it("a header choice made while /me is loading is not overwritten by the response", async () => {
-    const { slow, gate } = slowMe({ ...EMPTY, language: "de" });
-    const { calls, user } = renderApp(slow);
+    const handler = backend({ ...EMPTY, language: "de" });
+    const gate: { release?: () => void } = {};
+    const { calls, user } = renderApp((url, init) => {
+      if (url !== "/api/v1/me" || gate.release !== undefined) return handler(url, init);
+      return new Promise<Response>((resolve) => {
+        gate.release = () => resolve(handler(url, init) as Response);
+      });
+    });
 
     await waitFor(() => expect(gate.release).toBeDefined());
     await user.click(screen.getByRole("button", { name: "FR" }));
@@ -419,19 +438,6 @@ describe("Saved language at startup", () => {
     expect(await screen.findByRole("heading", { name: "Votre voyage" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("fr");
     expect(patches(calls)).toEqual([]);
-  });
-
-  it("pressing the already active language while /me is loading is not a choice", async () => {
-    const { slow, gate } = slowMe({ ...EMPTY, language: "de" });
-    const { user } = renderApp(slow);
-
-    await waitFor(() => expect(gate.release).toBeDefined());
-    expect(screen.getByRole("button", { name: "EN" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByRole("button", { name: "EN" }));
-    gate.release?.();
-
-    expect(await screen.findByRole("heading", { name: "Ihre Reise" })).toBeInTheDocument();
-    await waitFor(() => expect(document.documentElement.lang).toBe("de"));
   });
 });
 

@@ -45,7 +45,10 @@ def test_service_round_trip(database: Database) -> None:
     first, created = service.get_or_create(1_000_000_001, "de-CH")
     again, created_again = service.get_or_create(1_000_000_001, "ru")
     assert (created, created_again) == (True, False)
-    assert again.id == first.id and again.language == "de"
+    assert again.id == first.id and again.language == "ru"
+    opened = service.open_app(1_000_000_001, "fr")
+    assert opened is not None and opened.language == "fr"
+    assert service.open_app(1_000_000_002, "fr") is None
 
     assert service.set_language(1_000_000_001, "it").language == "it"
     service.update_settings(1_000_000_001, UserSettingsUpdate(home_airport="zrh"))

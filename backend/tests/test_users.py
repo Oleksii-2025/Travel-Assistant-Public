@@ -151,7 +151,38 @@ def test_repeated_contact_returns_same_user_without_duplicate(
     assert (created_first, created_second) == (True, False)
     assert second.id == first.id
     assert len(db.users) == 1
-    assert second.language == "it"
+    assert second.language == "ru"
+
+
+TELEGRAM_OVER_PROFILE = [
+    ("fr", "ru", "fr"),
+    ("de", "ru", "de"),
+    ("it", "ru", "it"),
+    ("ru", "fr", "ru"),
+    ("en", "ru", "en"),
+    ("fr-CH", "ru", "fr"),
+    (None, "ru", "en"),
+    ("", "ru", "en"),
+    ("pt-BR", "ru", "en"),
+]
+
+
+@pytest.mark.parametrize(("telegram", "stored", "expected"), TELEGRAM_OVER_PROFILE)
+def test_telegram_language_replaces_the_stored_one(
+    service: UsersService, telegram: str | None, stored: str, expected: str
+) -> None:
+    for call in (service.open_app, lambda *a: service.get_or_create(*a)[0]):
+        service.get_or_create(TG_ID, stored)
+        service.update_settings(TG_ID, UserSettingsUpdate(home_airport="GVA"))
+        profile = call(TG_ID, telegram)
+        assert profile is not None
+        assert (profile.language, profile.settings.home_airport) == (expected, "GVA")
+        assert service.get(TG_ID) == profile
+
+
+def test_open_app_never_creates_a_user(service: UsersService, db: FakeDatabase) -> None:
+    assert service.open_app(TG_ID, "de") is None
+    assert db.users == {}
 
 
 @pytest.mark.parametrize("code", [None, "", "pt-BR", "zz"])

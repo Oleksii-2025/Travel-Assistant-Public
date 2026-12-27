@@ -45,7 +45,9 @@ NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 class UserLookup(Protocol):
     """The only part of ``UsersService`` this endpoint may use: no creation."""
 
-    def get(self, telegram_user_id: int) -> UserProfile | None: ...
+    def open_app(
+        self, telegram_user_id: int, telegram_language_code: str | None
+    ) -> UserProfile | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -267,7 +269,7 @@ def exchange_init_data(request: Request, init_data: str = Depends(read_init_data
     storage_error: str | None = None
     profile: UserProfile | None = None
     try:
-        profile = users.get(verified.telegram_user_id)
+        profile = users.open_app(verified.telegram_user_id, verified.language_code)
     except SQLAlchemyError as exc:
         storage_error = type(exc).__name__  # driver messages may contain host or user names
     if storage_error is not None:

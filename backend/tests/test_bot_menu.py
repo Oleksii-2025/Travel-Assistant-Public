@@ -145,8 +145,11 @@ def make_bot(
     flights_enabled: bool = False,
 ) -> Iterator[Bot]:
     """Application with the real handlers, real UsersService and a mocked Bot API.
+
     ``miniapp_ready`` is off unless a test asks for it: the menus without the Mini App
-    button, as in the project without ``MINIAPP_URL``."""
+    button, as in the project without ``MINIAPP_URL``. ``trains_enabled`` is
+    ``TRAINS_ENABLED`` (off by default, as in the project): the privacy notice.
+    """
     clock = Clock()
     db = FakeDatabase(clock)
     users = UsersService(db.unit_of_work, clock=clock)
@@ -185,6 +188,9 @@ def expected_help(
     flights: bool = False,
     trains: bool = False,
 ) -> str:
+    """The help text as the bot composes it (the search line only with the search button,
+    the Mini App lines only with the Mini App button; what the app searches only
+    while that search is on)."""
     lines = [t.t("help.text_app" if miniapp else "help.text", language)]
     if search:
         lines.append(t.t("help.search", language))
@@ -206,6 +212,8 @@ def expected_privacy(
     flights: bool = False,
     session_hours: int = 12,
 ) -> list[str]:
+    """The privacy messages: the bot, then the Mini App (+ OJP when on), then the
+    flight search when on."""
     app = t.t("privacy.miniapp", language, session_hours=session_hours)
     if trains:
         app += "\n\n" + t.t("privacy.trains", language)
@@ -273,10 +281,10 @@ def test_start_again_shows_menu_without_duplicate(bot: Bot) -> None:
     bot.run(bot.message("/start", language_code="it"), bot.message("/start", language_code="ru"))
 
     assert len(bot.db.users) == 1
-    assert bot.users.get(USER_ID).language == "it"  # type: ignore[union-attr]
+    assert bot.users.get(USER_ID).language == "ru"  # type: ignore[union-attr]
     second = bot.telegram.sent_texts()[1]
-    assert bot.t.t("welcome.greeting", "it") in second
-    assert bot.t.t("menu.title", "it") in second
+    assert bot.t.t("welcome.greeting", "ru") in second
+    assert bot.t.t("menu.title", "ru") in second
     assert [d for _, d in _buttons(_last_markup(bot.telegram.send_message))] == [
         "menu:settings",
         "menu:help",
