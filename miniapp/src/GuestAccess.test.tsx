@@ -310,6 +310,14 @@ it("hidden amounts: a guest sees dates called cached observations, no price", as
 });
 
 describe("a guest changes the language", () => {
+  it("the choice is not sent to the server, and the profile's language is not applied", async () => {
+    const { calls, user } = open((url, init) => (url === "/api/v1/me" ? guestMe("fr") : site(url, init)), null, "de");
+    await screen.findByRole("heading", { name: MESSAGES.de["route.title"] }); // the browser's
+    await user.click(screen.getByRole("button", { name: "IT" }));
+    expect(screen.getByRole("heading", { name: MESSAGES.it["route.title"] })).toBeInTheDocument();
+    expect(calls.every((call) => call.init.method !== "PATCH")).toBe(true);
+  });
+
   const swissCalls = (calls: { url: string }[]) => paths(calls).filter((url) => url.endsWith("/swiss-departures"));
 
   it("the open airport choice stays open while the names are read again", async () => {

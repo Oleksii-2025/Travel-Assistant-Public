@@ -35,6 +35,7 @@ from app.modules.users.schemas import (
 
 logger = logging.getLogger(__name__)
 
+# last_seen_at is updated at most once per hour.
 LAST_SEEN_INTERVAL = timedelta(hours=1)
 
 _telegram_user_id = TypeAdapter(TelegramUserId)
@@ -81,23 +82,30 @@ class UsersService:
     def get_or_create(
         self, telegram_user_id: int, telegram_language_code: str | None = None
     ) -> tuple[UserProfile, bool]:
-        """Returns ``(profile, created)``."""
+        """The user, new or existing, in the language of the interface (``/start``).
+
+        A language the user chose by hand stays; otherwise Telegram's one is stored, and a
+        missing or unsupported code gives the default.
+        Returns ``(profile, created)``.
+        """
         tid = _validate_id(telegram_user_id)
         language = self._telegram_language(telegram_language_code)
         with self._uow() as repo:
             user, created = repo.get_or_create(tid, language)
-            _apply_language(repo, user, language)
+            _follow_telegram(repo, user, language)
             return _profile(user), created
 
     def open_app(
         self, telegram_user_id: int, telegram_language_code: str | None
     ) -> UserProfile | None:
+        """The existing user, in the same language as at ``/start`` (the Mini App opens);
+        never creates one."""
         tid = _validate_id(telegram_user_id)
         with self._uow() as repo:
             user = repo.get_by_telegram_id(tid)
             if user is None:
                 return None
-            _apply_language(repo, user, self._telegram_language(telegram_language_code))
+            _follow_telegram(repo, user, self._telegram_language(telegram_language_code))
             return _profile(user)
 
     def _telegram_language(self, code: str | None) -> Language:
@@ -113,16 +121,19 @@ class UsersService:
         language: str | None = None,
         settings: UserSettingsUpdate | None = None,
     ) -> UserProfile:
-        """Change the language and/or settings in ONE transaction (``/api/v1/me``). ``None`` leaves
-        that part unchanged. Either everything is saved or, if any step fails, nothing is:
-        the unit of work rolls the whole transaction back."""
+        """Change the language and/or settings in ONE transaction (``/api/v1/me``).
+
+        A language given here is the user's own choice and is kept from then on.
+        ``None`` leaves that part unchanged. Either everything is saved or, if any step
+        fails, nothing is: the unit of work rolls the whole transaction back.
+        """
         tid = _validate_id(telegram_user_id)
         if language is not None and not is_supported(language):
             raise UnsupportedLanguageError("language is not supported")
         with self._uow() as repo:
             user = _require(repo.get_by_telegram_id(tid))
             if language is not None:
-                _apply_language(repo, user, language)
+                _choose_language(repo, user, language)
             if settings is not None:
                 _apply_settings(repo, user, settings)
             return _profile(user)
@@ -173,6 +184,18 @@ def _require(user: User | None) -> User:
 def _apply_language(repo: UserRepositoryPort, user: User, language: str) -> None:
     if user.language != language:
         repo.set_language(user, language)
+
+
+def _follow_telegram(repo: UserRepositoryPort, user: User, language: Language) -> None:
+    if not _settings(user).language_chosen:
+        _apply_language(repo, user, language)
+
+
+def _choose_language(repo: UserRepositoryPort, user: User, language: str) -> None:
+    _apply_language(repo, user, language)
+    settings = _settings(user)
+    if not settings.language_chosen:
+        repo.set_settings(user, _stored(settings.model_copy(update={"language_chosen": True})))
 
 
 def _apply_settings(

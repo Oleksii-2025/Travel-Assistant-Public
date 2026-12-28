@@ -52,7 +52,13 @@ def test_service_round_trip(database: Database) -> None:
 
     assert service.set_language(1_000_000_001, "it").language == "it"
     service.update_settings(1_000_000_001, UserSettingsUpdate(home_airport="zrh"))
-    assert service.get_settings(1_000_000_001) == UserSettings(home_airport="ZRH")
+    assert service.get_settings(1_000_000_001) == UserSettings(
+        home_airport="ZRH", language_chosen=True
+    )
+    # The user's own choice stays, whatever Telegram says.
+    assert service.get_or_create(1_000_000_001, "ru")[0].language == "it"
+    opened = service.open_app(1_000_000_001, "ru")
+    assert opened is not None and opened.language == "it"
     assert service.delete(1_000_000_001) is True
     assert service.get(1_000_000_001) is None
 

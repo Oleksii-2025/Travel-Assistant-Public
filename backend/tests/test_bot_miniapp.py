@@ -1,9 +1,17 @@
-"""The Mini App button in the main menu. Two conditions: the app is declared ready in code
-(``services.MINIAPP_READY``, on) and ``MINIAPP_URL`` is valid. Either one missing: no button
-anywhere and the chat's menu button is left alone. The tests of the mechanism set readiness
-explicitly. Telegram rejects the message with the button -> sent once more without it; only
-the exception class is logged. Bot API calls are mocked (see
-``tests.test_bot_menu.make_bot``) — no network.
+"""The Mini App button in the main menu.
+
+* Two conditions: the app is declared ready in code (``services.MINIAPP_READY``, on)
+  and ``MINIAPP_URL`` is valid. Either one missing: no button anywhere and the
+  chat's menu button is left alone. The tests of the mechanism set readiness explicitly.
+* ``MINIAPP_URL`` unset or empty -> the bot starts, no Mini App button anywhere.
+* invalid ``MINIAPP_URL`` -> configuration error at start-up,
+  the value is never echoed.
+* valid https URL -> a ``web_app`` button (``WebAppInfo``) in every main menu, with
+  the localized label; never in other keyboards.
+* Telegram rejects the message with the button -> sent once more without it; only
+  the exception class is logged.
+
+Bot API calls are mocked (see ``tests.test_bot_menu.make_bot``) — no network.
 """
 
 from __future__ import annotations
@@ -162,7 +170,7 @@ def test_start_is_one_greeting_with_one_button_for_everybody(bot: Bot, language:
 
 
 @pytest.mark.parametrize(("telegram", "stored", "expected"), TELEGRAM_OVER_PROFILE)
-def test_start_is_in_telegrams_language_whatever_was_stored(
+def test_start_is_in_telegrams_language_without_a_choice(
     bot: Bot, telegram: str | None, stored: str, expected: str
 ) -> None:
     bot.users.get_or_create(USER_ID, stored)

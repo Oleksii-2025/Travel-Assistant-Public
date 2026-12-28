@@ -27,6 +27,7 @@ import { zurichTimeNow } from "./features/trains/format";
 import { initialTrainSearch, trainSearchReducer } from "./features/trains/searchForm";
 import { useZurichToday } from "./hooks/useZurichToday";
 import { useI18n } from "./i18n/i18n";
+import type { Language } from "./i18n/messages";
 import { openExternalLink, openInBrowser, type TelegramWebApp } from "./telegram/webapp";
 
 type AuthState = { status: "ready" } | { status: StatusKind };
@@ -82,7 +83,10 @@ export function App({
   const { language, t, setLanguage } = useI18n();
   const guest = !hasInitData;
   const [auth, setAuth] = useState<AuthState>({ status: "loading" });
+  const ready = auth.status === "ready";
   const [attempt, setAttempt] = useState(0);
+  // The flight search form, in memory only; its panel is the open
+  // Swiss airport choice or place picker.
   const [search, dispatch] = useReducer(searchReducer, undefined, initialSearchState);
   const [swissList, setSwissList] = useState<SwissList>({ status: "loading" });
   const [swissAttempt, setSwissAttempt] = useState(0);
@@ -90,6 +94,11 @@ export function App({
   // Swiss side once, while it is empty.
   const [me, setMe] = useState<Me | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // A language chosen by hand in Telegram that the profile does not have yet: the latest one
+  // wins, one request at a time.
+  const unsavedLanguage = useRef<Language | null>(null);
+  const savingLanguage = useRef(false);
+  const [languageFailed, setLanguageFailed] = useState(false);
   // The train search: its form and last results, in memory only, kept while
   // the user looks at the flight search or the settings. Starts with today and the
   // current time in Zurich.
@@ -116,23 +125,65 @@ export function App({
   const directLinks = !partnerLinks && me?.search_links_available === true;
   const trains = trainsEnabled && mode === "trains";
 
+  const onSessionError = useCallback((kind: ApiErrorKind) => {
+    dispatch({ type: "close_panel" });
+    trainDispatch({ type: "close_panel" });
+    setSettingsOpen(false);
+    setAuth({ status: statusKind(kind, guest) });
+  }, [guest]);
+
+  const saveLanguage = useCallback(async () => {
+    if (savingLanguage.current) return; // the running loop takes the latest choice
+    savingLanguage.current = true;
+    try {
+      while (unsavedLanguage.current !== null) {
+        const chosen = unsavedLanguage.current;
+        const saved = await client.updateMe({ language: chosen });
+        if (unsavedLanguage.current !== chosen) continue;
+        unsavedLanguage.current = null;
+        setMe(saved);
+      }
+      setLanguageFailed(false);
+    } catch (error: unknown) {
+      const kind: ApiErrorKind = error instanceof ApiError ? error.kind : "server";
+      if (SESSION_ERRORS.has(kind)) onSessionError(kind);
+      else setLanguageFailed(true); // still shown in the app; choosing again saves it
+    } finally {
+      savingLanguage.current = false;
+    }
+  }, [client, onSessionError]);
+
+  const chooseLanguage = (chosen: Language) => {
+    setLanguage(chosen);
+    if (guest) return;
+    const saved = ready && unsavedLanguage.current === null;
+    if (saved && chosen === language) return;
+    unsavedLanguage.current = chosen;
+    if (ready) void saveLanguage(); // otherwise as soon as the session is there
+  };
+
   useEffect(() => {
     let cancelled = false;
     setAuth({ status: "loading" });
     client
       .authenticate()
-      // Best effort: if /me cannot be read, the app still opens and the Settings screen reports
-      // the error.
+      // The profile's language is the one of the bot's messages: the user's own choice, else
+      // Telegram's. Best effort: if /me cannot be read, the app still opens and the Settings
+      // screen reports the error.
       .then(() =>
         client.getMe().then(
           (me) => {
-            if (!cancelled) setMe(me);
+            if (cancelled) return;
+            setMe(me);
+            if (!guest && unsavedLanguage.current === null) setLanguage(me.language);
           },
           () => undefined,
         ),
       )
       .then(() => {
-        if (!cancelled) setAuth({ status: "ready" });
+        if (cancelled) return;
+        setAuth({ status: "ready" });
+        void saveLanguage(); // chosen before the session was there
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -141,7 +192,7 @@ export function App({
     return () => {
       cancelled = true;
     };
-  }, [client, guest, attempt]);
+  }, [client, guest, attempt, setLanguage, saveLanguage]);
 
   const retry = useCallback(() => {
     client.clearSession();
@@ -149,17 +200,19 @@ export function App({
     setAttempt((n) => n + 1);
   }, [client]);
 
-  const onSessionError = useCallback((kind: ApiErrorKind) => {
-    dispatch({ type: "close_panel" });
-    trainDispatch({ type: "close_panel" });
-    setSettingsOpen(false);
-    setAuth({ status: statusKind(kind, guest) });
-  }, [guest]);
+  const onSaved = useCallback(
+    (me: Me) => {
+      unsavedLanguage.current = null;
+      setLanguageFailed(false);
+      setMe(me);
+      setLanguage(me.language);
+    },
+    [setLanguage],
+  );
 
-  const onSaved = useCallback((me: Me) => setLanguage(me.language), [setLanguage]);
-
-  const ready = auth.status === "ready";
-  const namesLanguage = guest ? language : null;
+  // The language of the names the backend answers with: a guest's follow the header at once,
+  // a Telegram user's the saved language.
+  const namesLanguage = guest ? language : (me?.language ?? null);
 
   // The Swiss side of every route comes from the backend only; loaded once the session
   // is ready (again after "Try again"). An empty list is an error (api/client.ts). A list
@@ -247,7 +300,7 @@ export function App({
           <h1 className="app-header__title">{t("app.title")}</h1>
         </div>
         <div className="app-header__tools">
-          <LanguageSwitcher />
+          <LanguageSwitcher onChoose={chooseLanguage} />
           {ready && !guest && !overlayOpen ? (
             <button
               ref={settingsButton}
@@ -268,6 +321,11 @@ export function App({
       </div>
 
       <main className="app-main">
+        {ready && languageFailed ? (
+          <p className="route-card__warning" role="alert">
+            {t("settings.save_error")}
+          </p>
+        ) : null}
         {auth.status !== "ready" ? (
           <StatusScreen kind={auth.status} onRetry={retry} />
         ) : settingsOpen ? (

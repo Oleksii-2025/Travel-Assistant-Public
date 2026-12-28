@@ -151,6 +151,7 @@ def test_repeated_contact_returns_same_user_without_duplicate(
     assert (created_first, created_second) == (True, False)
     assert second.id == first.id
     assert len(db.users) == 1
+    # Without a choice of the user Telegram's language is followed.
     assert second.language == "ru"
 
 
@@ -168,7 +169,7 @@ TELEGRAM_OVER_PROFILE = [
 
 
 @pytest.mark.parametrize(("telegram", "stored", "expected"), TELEGRAM_OVER_PROFILE)
-def test_telegram_language_replaces_the_stored_one(
+def test_telegram_language_replaces_one_stored_automatically(
     service: UsersService, telegram: str | None, stored: str, expected: str
 ) -> None:
     for call in (service.open_app, lambda *a: service.get_or_create(*a)[0]):
@@ -178,6 +179,56 @@ def test_telegram_language_replaces_the_stored_one(
         assert profile is not None
         assert (profile.language, profile.settings.home_airport) == (expected, "GVA")
         assert service.get(TG_ID) == profile
+
+
+@pytest.mark.parametrize("telegram", ["ru", "de-CH", None, "pt-BR"])
+def test_a_chosen_language_wins_over_telegrams(
+    service: UsersService, db: FakeDatabase, telegram: str | None
+) -> None:
+    service.get_or_create(TG_ID, "ru")
+    service.update_settings(TG_ID, UserSettingsUpdate(home_airport="GVA"))
+    service.set_language(TG_ID, "en")
+    stored = copy.deepcopy(db.users[TG_ID].settings)
+
+    for _ in range(2):
+        opened = service.open_app(TG_ID, telegram)
+        assert opened is not None and opened.language == "en"
+        assert service.get_or_create(TG_ID, telegram)[0] == opened
+    assert db.users[TG_ID].settings == stored
+    assert stored == {"home_airport": "GVA", "notifications_opt_in": False, "language_chosen": True}
+
+
+def test_choosing_the_current_language_is_a_choice_too(service: UsersService) -> None:
+    service.get_or_create(TG_ID, "ru")
+    service.set_language(TG_ID, "ru")
+    assert service.get_or_create(TG_ID, "de")[0].language == "ru"
+
+
+def test_other_settings_are_no_choice_of_language(service: UsersService) -> None:
+    service.get_or_create(TG_ID, "ru")
+    service.update_profile(TG_ID, settings=UserSettingsUpdate(home_airport="GVA"))
+    assert service.get_or_create(TG_ID, "de")[0].language == "de"
+    with pytest.raises(ValidationError):
+        UserSettingsUpdate.model_validate({"language_chosen": True})
+
+
+def test_the_choice_is_deleted_with_the_user(service: UsersService) -> None:
+    service.get_or_create(TG_ID, "ru")
+    service.set_language(TG_ID, "en")
+    service.delete(TG_ID)
+    assert service.get_or_create(TG_ID, "de")[0].language == "de"
+
+
+def test_following_telegram_writes_only_a_change(
+    service: UsersService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writes: list[str] = []
+    monkeypatch.setattr(InMemoryUserRepository, "set_language", lambda *a: writes.append("l"))
+    monkeypatch.setattr(InMemoryUserRepository, "set_settings", lambda *a: writes.append("s"))
+    service.get_or_create(TG_ID, "de")
+    service.open_app(TG_ID, "de")
+    service.get_or_create(TG_ID, "de")
+    assert writes == []
 
 
 def test_open_app_never_creates_a_user(service: UsersService, db: FakeDatabase) -> None:
@@ -269,7 +320,11 @@ def test_update_settings_is_partial_and_persisted(service: UsersService, db: Fak
     assert after_airport == UserSettings(home_airport="GVA")
     assert after_opt_in == UserSettings(home_airport="GVA", notifications_opt_in=True)
     assert service.get_settings(TG_ID) == after_opt_in
-    assert db.users[TG_ID].settings == {"home_airport": "GVA", "notifications_opt_in": True}
+    assert db.users[TG_ID].settings == {
+        "home_airport": "GVA",
+        "notifications_opt_in": True,
+        "language_chosen": False,
+    }
 
 
 def test_update_settings_can_clear_airport(service: UsersService) -> None:
@@ -303,7 +358,11 @@ def test_unknown_stored_keys_are_dropped(service: UsersService, db: FakeDatabase
 
     assert service.get_settings(TG_ID) == UserSettings(home_airport="BSL")
     service.update_settings(TG_ID, UserSettingsUpdate(notifications_opt_in=False))
-    assert db.users[TG_ID].settings == {"home_airport": "BSL", "notifications_opt_in": False}
+    assert db.users[TG_ID].settings == {
+        "home_airport": "BSL",
+        "notifications_opt_in": False,
+        "language_chosen": False,
+    }
 
 
 def test_invalid_stored_settings_fall_back_to_defaults_without_logging_content(
@@ -383,7 +442,11 @@ def test_update_profile_saves_both_fields_in_one_transaction(
     assert db.commits == commits + 1
     assert (profile.language, profile.settings.home_airport) == ("de", "GVA")
     assert db.users[TG_ID].language == "de"
-    assert db.users[TG_ID].settings == {"home_airport": "GVA", "notifications_opt_in": False}
+    assert db.users[TG_ID].settings == {
+        "home_airport": "GVA",
+        "notifications_opt_in": False,
+        "language_chosen": True,
+    }
 
 
 def test_update_profile_changes_only_the_given_field(
@@ -396,11 +459,15 @@ def test_update_profile_changes_only_the_given_field(
 
     only_language = service.update_profile(TG_ID, language="it")
     assert only_language.language == "it"
-    assert only_language.settings == UserSettings(home_airport="ZRH", notifications_opt_in=True)
+    assert only_language.settings == UserSettings(
+        home_airport="ZRH", notifications_opt_in=True, language_chosen=True
+    )
 
     only_airport = service.update_profile(TG_ID, settings=UserSettingsUpdate(home_airport=None))
     assert only_airport.language == "it"
-    assert only_airport.settings == UserSettings(home_airport=None, notifications_opt_in=True)
+    assert only_airport.settings == UserSettings(
+        home_airport=None, notifications_opt_in=True, language_chosen=True
+    )
     assert db.users[TG_ID].language == "it"
 
 
@@ -419,7 +486,11 @@ def test_update_profile_rolls_back_the_language_when_settings_fail(
 
     assert (db.commits, db.rollbacks) == (commits, rollbacks + 1)
     assert db.users[TG_ID].language == "fr"  # set before the failure, then rolled back
-    assert db.users[TG_ID].settings == {"home_airport": "BSL", "notifications_opt_in": False}
+    assert db.users[TG_ID].settings == {
+        "home_airport": "BSL",
+        "notifications_opt_in": False,
+        "language_chosen": False,
+    }
 
 
 def test_update_profile_refuses_bad_input_before_the_transaction(

@@ -157,6 +157,7 @@ def test_endpoint_needs_no_bearer_token(client: TestClient) -> None:
 def test_same_init_data_can_be_exchanged_again_within_its_window(
     settings: Settings, users: UsersService
 ) -> None:
+    # Project decision: no cache of used initData (documented limitation).
     value = init_data()
     with make_client(settings, users) as first_client:
         first = first_client.post(URL, json={"init_data": value})
@@ -185,7 +186,7 @@ def test_opening_the_app_stores_telegrams_language(
     settings: Settings, users: UsersService, telegram: str | None, stored: str, expected: str
 ) -> None:
     """The names of places (``/me``, search) follow at once, also at the next opening."""
-    users.set_language(TELEGRAM_ID, stored)
+    users.get_or_create(TELEGRAM_ID, stored)
     user = {"id": TELEGRAM_ID} | ({} if telegram is None else {"language_code": telegram})
     with make_client(settings, users) as test_client:
         token = test_client.post(URL, json={"init_data": init_data(user=user)}).json()
@@ -313,6 +314,8 @@ def test_init_data_in_the_query_string_is_not_accepted(client: TestClient) -> No
 
 
 def test_get_is_not_allowed(client: TestClient, db: FakeDatabase) -> None:
+    # Only POST is public (allowlist of method + path): another method needs a
+    # session first, and then gets the usual 405.
     token = SessionTokenService(SIGNING_KEY, TTL).issue(
         db.users[TELEGRAM_ID].id, TELEGRAM_ID, now=NOW
     )

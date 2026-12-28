@@ -32,6 +32,9 @@ class UserSettings(BaseModel):
     home_airport: IataCode | None = None
     # Consent to future notifications; off unless the user opts in.
     notifications_opt_in: bool = False
+    # The user chose ``users.language`` by hand: Telegram's language no longer replaces it.
+    # Set only by ``UsersService`` together with the language, never through an update.
+    language_chosen: bool = False
 
 
 class UserSettingsUpdate(BaseModel):

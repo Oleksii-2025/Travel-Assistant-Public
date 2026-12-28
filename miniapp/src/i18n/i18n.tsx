@@ -1,3 +1,9 @@
+/**
+ * Interface language: the initial value comes from Telegram or, on the website, from the
+ * browser (startLanguage.ts); in Telegram the profile's language (users.language) follows as
+ * soon as it is read, and a choice in the switcher or the settings is saved there (App.tsx).
+ * Nothing is stored in the browser.
+ */
 
 import {
   createContext,

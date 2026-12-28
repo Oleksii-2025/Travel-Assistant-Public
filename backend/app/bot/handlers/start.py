@@ -1,9 +1,14 @@
-"""``/start``: registers the user (``UsersService``) and greets them. With the Mini App
-button everybody gets the same: a short greeting and one button that opens the app. Without
-it (the app is not declared ready or has no URL): First contact: greeting, short
-introduction and the language picker (the language was guessed from Telegram's
-``language_code``; the user confirms or changes it). Returning user: greeting and the main
-menu.
+"""``/start``: registers the user (``UsersService``) and greets them.
+
+With the Mini App button everybody gets the same: a short greeting and one
+button that opens the app. No questions: the language is the one the user chose by hand,
+else Telegram's own, the same as in the app (``UsersService``).
+
+Without it (the app is not declared ready or has no URL):
+
+* First contact: greeting, short introduction and the language picker (the language
+  was guessed from Telegram's ``language_code``; the user confirms or changes it).
+* Returning user: greeting and the main menu.
 """
 
 from __future__ import annotations

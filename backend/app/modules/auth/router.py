@@ -1,15 +1,28 @@
-"""``POST /api/v1/auth/telegram``: exchange Telegram ``initData`` for a session. Steps: 1.
-the body must be a JSON object with exactly one string field ``init_data`` → else 400; 2.
-Mini App auth must be configured (``Feature.MINIAPP_AUTH``) and the users storage available
-→ else 503; 3. ``SessionTokenService.issue`` → ``access_token``, ``token_type``,
-``expires_in``. ``POST /api/v1/auth/guest`` gives a website visitor without Telegram a guest
+"""``POST /api/v1/auth/telegram``: exchange Telegram ``initData`` for a session.
+
+Public endpoint (no Bearer token). Steps:
+
+1. the body must be a JSON object with exactly one string field ``init_data`` → else 400;
+2. Mini App auth must be configured (``Feature.MINIAPP_AUTH``) and the users storage
+   available → else 503;
+3. ``verify_init_data`` → any failure is 401, the reason is not returned;
+4. the user is looked up by Telegram ID with ``UsersService.open_app``, which also stores
+   the signed ``language_code`` as the user's language unless the user chose one by hand —
+   never created: the record comes only from ``/start`` → missing: 403
+   ``user_not_registered``; storage error: 503;
+5. ``SessionTokenService.issue`` → ``access_token``, ``token_type``,
+   ``expires_in``.
+
+``POST /api/v1/auth/guest`` gives a website visitor without Telegram a guest
 session of the same form (``SessionResponse``), if ``WEB_GUEST_ENABLED`` is on. The body is
 exactly ``{}``: a visitor claims nothing, and nothing is stored. There is no cookie, so a
-foreign site cannot use somebody's session; it cannot get one from its own pages either (no
-CORS, and a request with a foreign ``Sec-Fetch-Site`` or ``Origin`` is refused). Neither
-``initData``, the bot token, the hash, the session token nor any Telegram user data is
-stored or logged; logs carry only fixed reason codes and exception class names. There is no
-cache of used ``initData``: the same string can be exchanged again until it expires.
+foreign site cannot use somebody's session; it cannot get one from its own pages either
+(no CORS, and a request with a foreign ``Sec-Fetch-Site`` or ``Origin`` is refused).
+
+Neither ``initData``, the bot token, the hash, the session token nor any Telegram user
+data is stored or logged; logs carry only fixed reason codes and exception class names.
+There is no cache of used ``initData``: the same string can be
+exchanged again until it expires.
 """
 
 from __future__ import annotations

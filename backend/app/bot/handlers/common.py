@@ -1,9 +1,18 @@
-"""Helpers shared by the feature handlers. Without a record the handler answers "send
-/start" (``start_again_text``). Service calls run in a worker thread (the service is
-synchronous). ``answer_callback`` / ``edit_or_reply`` / ``reply`` — Telegram calls that must
-not turn harmless situations (a repeated button press, an expired callback) into errors, and
-that keep the menu working if Telegram rejects the Mini App button. Nothing here logs ids,
-names, texts or exception messages — only exception classes.
+"""Helpers shared by the feature handlers.
+
+* ``register_user`` — ``/start`` only: the sender's profile, created on first contact;
+  ``/start`` takes the language from Telegram unless the user chose one by hand.
+* ``current_user`` — every other handler: the existing profile, never created;
+  activity is recorded with the service's own throttling. Without a record the
+  handler answers "send /start" (``start_again_text``). Service calls run in a
+  worker thread (the service is synchronous).
+* ``stored_user`` / ``display_language`` — read-only lookup for actions that must not
+  register the user (outdated buttons, ``/privacy``, ``/deletedata``).
+* ``answer_callback`` / ``edit_or_reply`` / ``reply`` — Telegram calls that must not
+  turn harmless situations (a repeated button press, an expired callback) into errors,
+  and that keep the menu working if Telegram rejects the Mini App button.
+
+Nothing here logs ids, names, texts or exception messages — only exception classes.
 """
 
 from __future__ import annotations

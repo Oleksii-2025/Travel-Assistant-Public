@@ -134,9 +134,11 @@ def test_privacy_text_in_every_language(bot: Bot, language: str) -> None:
     _registered(bot, language)
     bot.run(bot.message("/privacy"))
 
+    # two messages — the bot, then the Mini App — the back button under the last.
     texts = bot.telegram.sent_texts()
     assert texts == expected_privacy(bot.t, language)
     text = texts[0]
+    # Required by the privacy rules: how to delete, and Telegram history stays.
     # How to delete is named by the real button labels, not by a command (button-only).
     assert bot.t.t("deletedata.button", language) in text and "Telegram" in text
     for part in texts:
@@ -209,6 +211,8 @@ def test_privacy_and_deletion_texts_promise_only_what_is_implemented(
         assert _PROMISES_EVERYTHING[language] not in lowered, key
         assert _ACTIVE_DATABASE[language] in text, key
     privacy = bot.t.t("privacy.text", language)
+    # Only /start registers, but the text describes it as starting the bot, not as a
+    # command to type (button-only UX).
     assert "/start" not in privacy
     assert _CREATED_ON_START[language] in privacy
     for term in _STORED_SETTINGS_AND_LOGS[language]:
@@ -389,7 +393,11 @@ def test_stored_data_is_exactly_what_the_privacy_text_lists() -> None:
         "created_at",
         "last_seen_at",
     }
-    assert set(UserSettings.model_fields) == {"home_airport", "notifications_opt_in"}
+    assert set(UserSettings.model_fields) == {
+        "home_airport",
+        "notifications_opt_in",
+        "language_chosen",
+    }
 
 
 @pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
@@ -524,8 +532,11 @@ def test_deletion_buttons_after_deletion_create_no_record(bot: Bot, data: str) -
 
 
 def test_only_start_registers_and_no_reply_asks_for_a_command(bot: Bot) -> None:
-    """The search entry without a record is covered in ``test_bot_search`` (it needs the running
-    JobQueue of that test bot)."""
+    """Button-only texts change nothing about registration: after
+    deletion every button and message is answered without creating a record and without
+    naming a command; only the /start handler (Telegram's Start button) registers.
+    The search entry without a record is covered in ``test_bot_search`` (it needs the
+    running JobQueue of that test bot)."""
     _deleted(bot, "en")
     updates = [
         bot.press("menu:main", language_code="en"),

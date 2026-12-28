@@ -13,9 +13,8 @@ interface SettingsScreenProps {
   onClose: () => void;
   /** Errors that end the session (401 after a retry, 403): handled by the app. */
   onSessionError: (kind: ApiErrorKind) => void;
-  /**
-   * Called with the saved settings when the save included the language (the app applies it).
-   */
+  /** Called with the saved settings when the save included the language (the app applies
+   * it). */
   onSaved: (me: Me) => void;
 }
 
@@ -42,10 +41,14 @@ function airportOf(me: Me): Airport | null {
 /** Settings of the user stored by the backend (GET/PATCH /api/v1/me): the interface
  * language and the home airport. Changes are applied only after a successful save. */
 export function SettingsScreen({ client, onClose, onSessionError, onSaved }: SettingsScreenProps) {
-  const { t } = useI18n();
+  const { t, language: shown } = useI18n();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [language, setLanguage] = useState<Language | null>(null);
+  // Chosen here and not saved yet; without it the interface language, which is the saved
+  // one. The header switcher stays in reach and saves at once, so it ends a choice here.
+  const [picked, setPicked] = useState<Language | null>(null);
+  useEffect(() => setPicked(null), [shown]);
+  const language = picked ?? shown;
   const [airport, setAirport] = useState<Airport | null>(null);
   const [picking, setPicking] = useState(false);
   const [save, setSave] = useState<Save>({ status: "idle" });
@@ -58,7 +61,6 @@ export function SettingsScreen({ client, onClose, onSessionError, onSaved }: Set
       .then((me) => {
         if (controller.signal.aborted) return;
         setLoad({ status: "ready", me });
-        setLanguage(me.language);
         setAirport(airportOf(me));
       })
       .catch((error: unknown) => {
@@ -73,11 +75,11 @@ export function SettingsScreen({ client, onClose, onSessionError, onSaved }: Set
   const changes = useCallback((): MeUpdate => {
     if (load.status !== "ready") return {};
     const update: MeUpdate = {};
-    if (language !== null && language !== load.me.language) update.language = language;
+    if (picked !== null && (picked !== shown || picked !== load.me.language)) update.language = picked;
     const code = airport?.code ?? null;
     if (code !== load.me.home_airport) update.home_airport = code;
     return update;
-  }, [load, language, airport]);
+  }, [load, picked, shown, airport]);
 
   const submit = () => {
     const update = changes();
@@ -87,7 +89,7 @@ export function SettingsScreen({ client, onClose, onSessionError, onSaved }: Set
       .updateMe(update)
       .then((me) => {
         setLoad({ status: "ready", me });
-        setLanguage(me.language);
+        setPicked(null);
         setAirport(airportOf(me));
         setSave({ status: "saved" });
         if (update.language !== undefined) onSaved(me);
@@ -178,7 +180,7 @@ export function SettingsScreen({ client, onClose, onSessionError, onSaved }: Set
               aria-checked={language === code}
               className={language === code ? "choice choice--active" : "choice"}
               onClick={() => {
-                setLanguage(code);
+                setPicked(code);
                 setSave({ status: "idle" });
               }}
             >
