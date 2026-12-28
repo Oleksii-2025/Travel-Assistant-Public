@@ -34,12 +34,13 @@ ENV_FILE = PROJECT_ROOT / ".env"
 
 MIN_SIGNING_KEY_LENGTH = 32
 
-# Trusted proxies (FORWARDED_ALLOW_IPS, RATE_LIMIT_TRUSTED_PROXIES). The widest network
-# accepted per address family: an IPv4 /24 (256 addresses) or an IPv6 /64 (one standard IPv6
-# subnet). The proxy to trust is one container in one small network of this project
-# (cloudflared in "edge"): its own address, or at most that network. Anything wider reaches
-# past it into other networks; Docker's default address pools hand out whole /16 and /20
-# blocks, and 10/8, 172.16/12 and 192.168/16 span every private network of the host.
+# Trusted proxies (FORWARDED_ALLOW_IPS, RATE_LIMIT_TRUSTED_PROXIES). The widest
+# network accepted per address family: an IPv4 /24 (256 addresses) or an IPv6 /64 (one
+# standard IPv6 subnet). The proxy to trust is one container in one small network of this
+# project (cloudflared in "edge"): its own address, or at most that
+# network. Anything wider reaches past it into other networks; Docker's default address
+# pools hand out whole /16 and /20 blocks, and 10/8, 172.16/12 and 192.168/16 span every
+# private network of the host. The address and subnet are set in docker-compose.production.yml.
 MAX_PROXY_PREFIX: Final[dict[int, int]] = {4: 24, 6: 64}
 
 # One https origin for CSP: lower-case host name (labels of letters, digits and hyphens),
@@ -226,10 +227,11 @@ class Settings(BaseSettings):
     # read by anything — each project has TRAVELPAYOUTS_<P>_TRS. Kept as written; while a
     # Partner Links project is on, a value here stops the start (never used as a fallback).
     travelpayouts_trs: str | None = None
-    # Data API market (not a secret). Here only its form is checked (two lower-case letters,
+    # Data API market (not a secret). No default and no automatic choice: the
+    # operator sets exactly one value. Here only its form is checked (two lower-case letters,
     # unchanged); FlightsService.from_settings also requires the project's market "ch"
-    # (flights/markets.py ACCEPTED_MARKETS). Unset or any other value: no flights service is
-    # built.
+    # (flights/markets.py ACCEPTED_MARKETS). Unset or any other value: no
+    # flights service is built.
     travelpayouts_market: str | None = None
     # Flight estimates switch. Off by default: a missing or empty
     # FLIGHTS_ENABLED means false. While off, no FlightsService (Travelpayouts client) is
@@ -259,15 +261,19 @@ class Settings(BaseSettings):
     # (below) is off it is the plain search page: no Links API, no marker, no commission.
     # With it on only a verified partner link is given, never the plain one.
     aviasales_search_links_enabled: bool = False
-    # Kept only to refuse it: a true value stops the start (ConfigurationError) — never mapped
-    # onto a project and never a silent switch-off.
+    # Former single Partner Links switch, replaced by
+    # one switch per project (below). Kept only to refuse it: a true value stops the start
+    # (ConfigurationError) — never mapped onto a project and never a silent switch-off.
     partner_links_enabled: bool = False
-    # Partner Links per project (none of these is a secret). Off by default: a missing or empty
-    # switch means false; while a project is off nothing of it is checked or built. A
-    # project that is on needs TRAVELPAYOUTS_API_TOKEN, its own TRS and marker (plain
-    # positive decimal numbers, at most a bigint, kept exactly as written: "0123" is
+    # Partner Links per project (none of these is a secret). Off by default: a
+    # missing or empty switch means false; while a project is off nothing of it is checked
+    # or built. A project that is on needs TRAVELPAYOUTS_API_TOKEN, its own TRS and marker
+    # (plain positive decimal numbers, at most a bigint, kept exactly as written: "0123" is
     # refused, never 123) and DATABASE_URL; anything missing or invalid stops the start,
-    # naming variables only. A switch alone sends no request and shows no link: the hosts of
+    # naming variables only. The TRS of all projects that are on must differ (one project per
+    # traffic source). They may have one marker: it is the id of the Travelpayouts account,
+    # and projects with one marker then share its request budget and pause, as the Links API
+    # counts per marker. A switch alone sends no request and shows no link: the hosts of
     # partner links must also be approved in the code.
     partner_links_bot_enabled: bool = False
     partner_links_miniapp_enabled: bool = False
@@ -306,6 +312,7 @@ class Settings(BaseSettings):
 
     # --- Session / initData windows (seconds) ---
     session_ttl: int = Field(default=43_200, gt=0)
+    # Project decision: one hour; future auth_date allowed up to 60 s.
     initdata_max_age: int = Field(default=3_600, gt=0)
 
     # --- Database (may contain a password, hence SecretStr) ---
@@ -535,22 +542,13 @@ class Settings(BaseSettings):
                 "has its own TRAVELPAYOUTS_<P>_TRS; remove TRAVELPAYOUTS_TRS"
             )
         for first, second in combinations(on, 2) if not errors else ():
-            one, two = first.upper(), second.upper()
-            same = [
-                f"TRAVELPAYOUTS_{one}_{kind} and TRAVELPAYOUTS_{two}_{kind}"
-                for kind, number in (
-                    ("TRS", self.partner_links_trs_number),
-                    ("MARKER", self.partner_links_marker_number),
-                )
-                if number(first) == number(second)
-            ]
-            if same:
+            # One marker for both is fine: they share its budget (links_budget, per marker).
+            if self.partner_links_trs_number(first) == self.partner_links_trs_number(second):
+                one, two = first.upper(), second.upper()
                 errors.append(
                     f"PARTNER_LINKS_{one}_ENABLED and PARTNER_LINKS_{two}_ENABLED are on, but "
-                    "these must differ: "
-                    + ", ".join(same)
-                    + " (each project needs its own trs; the request budget is counted per "
-                    "marker, and per-project quotas within one marker do not exist)"
+                    f"these must differ: TRAVELPAYOUTS_{one}_TRS and TRAVELPAYOUTS_{two}_TRS "
+                    "(each project needs its own trs)"
                 )
         return errors
 

@@ -32,7 +32,7 @@ ALL_VALUES = {
 
 def test_default_env_file_points_to_project_root() -> None:
     assert ENV_FILE.name == ".env"
-    assert (ENV_FILE.parent / "backend").is_dir()
+    assert (ENV_FILE.parent / "miniapp").is_dir()
 
 
 def test_tests_never_read_the_real_env_file() -> None:
@@ -295,8 +295,10 @@ def test_miniapp_url_rejects_unsafe_values_without_echoing_them(url: str) -> Non
         assert fragment not in message
 
 
-# PARTNER_LINKS_<P>_ENABLED, TRAVELPAYOUTS_<P>_TRS and TRAVELPAYOUTS_<P>_MARKER for P = BOT
-# and MINIAPP. Every check of the former single project is run for each of them.
+# --- Partner Links projects --------------
+# Each traffic source is its own Travelpayouts project: PARTNER_LINKS_<P>_ENABLED,
+# TRAVELPAYOUTS_<P>_TRS and TRAVELPAYOUTS_<P>_MARKER for P = BOT and MINIAPP. Every check of
+# the former single project is run for each of them.
 
 INVALID_NUMBERS = [
     "0",
@@ -484,6 +486,7 @@ def test_positive_decimal_never_corrects_a_value(value: object, number: int | No
     assert positive_decimal(value) == number
 
 
+# --- Partner Links configuration states (per project) -----------
 
 
 def _off_changes(project: str) -> list[dict[str, object]]:
@@ -618,41 +621,34 @@ def test_all_projects_on_with_their_own_values_load() -> None:
         assert settings.partner_links_marker_number(project) == int(MARKER_OF[project])
 
 
-@pytest.mark.parametrize(
-    ("changes", "names"),
-    [
-        ({"travelpayouts_miniapp_trs": "4242"}, ["TRS"]),
-        ({"travelpayouts_miniapp_marker": "777001"}, ["MARKER"]),
-        (
-            {"travelpayouts_miniapp_trs": "4242", "travelpayouts_miniapp_marker": "777001"},
-            ["TRS", "MARKER"],
-        ),
-    ],
-)
-def test_both_projects_on_with_a_shared_trs_or_marker_stop_the_start(
-    changes: dict[str, object], names: list[str]
-) -> None:
+@pytest.mark.parametrize("changes", [{}, {"travelpayouts_miniapp_marker": "777001"}])
+def test_both_projects_on_with_a_shared_trs_stop_the_start(changes: dict[str, object]) -> None:
+    """One project per source: a shared trs would merge them, whatever the markers are."""
     with pytest.raises(ConfigurationError) as caught:
-        load_settings(_env_file=None, **both(**changes))
+        load_settings(_env_file=None, **both(travelpayouts_miniapp_trs="4242", **changes))
     message = str(caught.value)
-    assert "these must differ: " in message
-    listed = message.split("these must differ: ", 1)[1].split(" (", 1)[0].split(", ")
-    assert listed == [f"TRAVELPAYOUTS_BOT_{n} and TRAVELPAYOUTS_MINIAPP_{n}" for n in names]
+    listed = message.split("these must differ: ", 1)[1].split(" (", 1)[0]
+    assert listed == "TRAVELPAYOUTS_BOT_TRS and TRAVELPAYOUTS_MINIAPP_TRS"
     for value in ("4242", "777001"):
         assert value not in message
 
 
-@pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("other", ["bot", "miniapp"])
-def test_the_website_never_shares_a_trs_or_marker_with_a_project_that_is_on(
-    other: str, kind: str
-) -> None:
-    shared = {"trs": TRS_OF, "marker": MARKER_OF}[kind][other]
-    values = {**partner_links(other), **partner_links("web", **{field("web", kind): shared})}
+def test_the_website_never_shares_a_trs_with_a_project_that_is_on(other: str) -> None:
+    shared = TRS_OF[other]
+    values = {**partner_links(other), **partner_links("web", travelpayouts_web_trs=shared)}
     with pytest.raises(ConfigurationError, match="these must differ") as caught:
         load_settings(_env_file=None, **values)
-    assert f"{env(other, kind)} and {env('web', kind)}" in str(caught.value)
+    assert f"{env(other, 'trs')} and {env('web', 'trs')}" in str(caught.value)
     assert shared not in str(caught.value)
+
+
+def test_all_projects_may_have_the_one_marker_of_the_account() -> None:
+    marker = {field(project, "marker"): "777001" for project in PROJECTS}
+    settings = load_settings(_env_file=None, **(both() | partner_links_only("web") | marker))
+    assert settings.partner_links_errors() == []
+    assert {settings.partner_links_marker_number(project) for project in PROJECTS} == {777001}
+    assert len({settings.partner_links_trs_number(project) for project in PROJECTS}) == 3
 
 
 @pytest.mark.parametrize("project", PROJECTS)

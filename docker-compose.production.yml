@@ -1,9 +1,21 @@
+# Example production stack: PostgreSQL, API, bot and a Cloudflare Tunnel.
 # Separate from the local development stack in docker-compose.yml, which stays as is.
 #
 # Staged start. Always name the services: a plain "up -d" without
 # service names would start all five at once, including the bot and the tunnel before
 # their stages. This file does not prevent that; only these commands do.
 #
+#   Build the backend image (built by the migrate service, used by api and bot):
+#     docker compose -f docker-compose.production.yml build
+#   1. Database, migrations and API (no bot, no tunnel):
+#     docker compose -f docker-compose.production.yml up -d db migrate api
+#   2. Cloudflare Tunnel, once the tunnel exists and TUNNEL_TOKEN is set:
+#     docker compose -f docker-compose.production.yml up -d cloudflared
+#   3. The bot, once its token is set (and no other process
+#   polls with the same token):
+#     docker compose -f docker-compose.production.yml up -d bot
+#   Note: "up -d <service>" also starts what it depends on (db and migrate for the bot,
+#   api for cloudflared); migrate runs again, which is a no-op when nothing is pending.
 #
 #   State and diagnostics:
 #     docker compose -f docker-compose.production.yml ps
@@ -36,54 +48,73 @@
 #   stop when its Mini App authentication keys are missing (see "Needed by" below):
 #   look for its WARNING in the logs and check that the auth endpoint does not answer 503.
 #
+# Works with rootless Docker, Docker Compose v2 or later and Buildx.
 #
 # Access: no port is published on the host. The only way in is the Cloudflare Tunnel
 # (service "cloudflared"), which reaches the backend as http://api:8000 inside the project
 # network. PostgreSQL is on an internal network shared only with migrate, api and bot.
 #
-# No env_file: every service gets only the variables listed for it, so the tunnel token
-# never reaches the backend and the application secrets never reach cloudflared or
+# Configuration: values come only from the environment of the "docker compose" command,
+# that is the server's own .env next to this file (created on the server,
+# chmod 600; never the development machine's .env, never in Git or in the image) or the
+# shell. No env_file: every service gets only the variables listed for it, so the tunnel
+# token never reaches the backend and the application secrets never reach cloudflared or
 # PostgreSQL. An empty value means "not set" for the backend (env_ignore_empty).
 #
-# Required (compose stops with an error if one is missing): POSTGRES_DB, POSTGRES_USER,
-# POSTGRES_PASSWORD DATABASE_URL is built here from them. The same POSTGRES_PASSWORD goes to
-# PostgreSQL and, inside DATABASE_URL, to the application, unchanged. It must consist only
-# of the characters A-Z a-z 0-9 . _ ~ - (recommended: a random hex string). Never encode or
-# escape it: it is used as is in both places. Needed by the services that use them (compose
-# does not check them): TELEGRAM_BOT_TOKEN (bot, api): the bot does not start without it
-# (exit code 2). SESSION_SIGNING_KEY (api): without it, or without TELEGRAM_BOT_TOKEN, the
-# api still starts and stays healthy, but Telegram Mini App authentication is unavailable
-# (POST /api/v1/auth/telegram answers 503) and the api logs a WARNING. A signing key that is
-# set but shorter than 32 characters stops the api in production. MINIAPP_URL (api, bot; the
-# tunnel's https address): both start without it; the bot then shows no Mini App button and
-# no signed /out link is built. TUNNEL_TOKEN (cloudflared): the tunnel cannot connect
-# without it. Optional (backend defaults apply when empty): OUTBOUND_SIGNING_KEY, LOG_LEVEL,
-# DEFAULT_LANGUAGE, SESSION_TTL, INITDATA_MAX_AGE, DB_CONNECT_TIMEOUT, READY_CHECK_TIMEOUT,
-# CSP_MODE, CSP_FRAME_ANCESTORS, HSTS_MAX_AGE, RATE_LIMIT_ENABLED,
-# RATE_LIMIT_API_PER_MINUTE, RATE_LIMIT_AUTH_IP_PER_MINUTE, RATE_LIMIT_AUTH_USER_PER_MINUTE,
-# RATE_LIMIT_OUT_IP_PER_MINUTE, RATE_LIMIT_GUEST_PER_MINUTE,
-# RATE_LIMIT_GUEST_SEARCH_PER_MINUTE, RATE_LIMIT_MAX_KEYS Website without Telegram (off when
-# unset or empty): WEB_GUEST_ENABLED (api only): exactly true or false. No build switch: the
-# Mini App asks the api at run time, so a change needs only "up -d" of the api, no new
-# image. On, it needs SESSION_SIGNING_KEY (without it the site answers 503). Flights and
-# trains (both off when unset or empty): FLIGHTS_ENABLED, TRAINS_ENABLED: exactly true or
-# false. One value serves both sides: the backend at start and the Mini App at build time
-# (VITE_FLIGHTS_ENABLED, VITE_TRAINS_ENABLED); any other word stops the image build. After
-# changing one, build the image again ("build"), then "up -d" the api (and the bot, whose
-# Help and Privacy texts follow the same switches). The api also tells the Mini App what is
-# really available (GET /api/v1/me), so a missing key never leaves a search that can only
-# answer 503. AVIASALES_SEARCH_LINKS_ENABLED (api only): exactly true or false, off when
-# unset. The plain link to the Aviasales search page (no partner attribution), given to
-# website guests and to Telegram users of the Mini App; needs FLIGHTS_ENABLED, MINIAPP_URL
-# and OUTBOUND_SIGNING_KEY. No build switch: "up -d api". PARTNER_LINKS_WEB_ENABLED,
-# PARTNER_LINKS_MINIAPP_ENABLED (api only): exactly true or false, off when unset. Partner
-# links for website guests / for Telegram users of the Mini App: every new search then sends
-# a request to the Travelpayouts Links API. If that fails, the user gets the plain link.
-# TRAVELPAYOUTS_WEB_TRS and TRAVELPAYOUTS_WEB_MARKER / TRAVELPAYOUTS_MINIAPP_TRS and
-# TRAVELPAYOUTS_MINIAPP_MARKER. No build switch. TRAVELPAYOUTS_API_TOKEN,
-# TRAVELPAYOUTS_MARKET (api only): needed by flights. OJP_API_KEY, OJP_REQUESTOR_REF (api
-# only): needed by trains. The two keys are secrets: they reach only the api container at
-# run time, never the image build.
+#   Required (compose stops with an error if one is missing):
+#     POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
+#       DATABASE_URL is built here from them. The same POSTGRES_PASSWORD goes to
+#       PostgreSQL and, inside DATABASE_URL, to the application, unchanged. It must
+#       consist only of the characters A-Z a-z 0-9 . _ ~ - (recommended: a random hex
+#       string). Never encode or escape it: it is used as is in both places.
+#   Needed by the services that use them (compose does not check them):
+#     TELEGRAM_BOT_TOKEN (bot, api): the bot does not start without it (exit code 2).
+#     SESSION_SIGNING_KEY (api): without it, or without TELEGRAM_BOT_TOKEN, the api still
+#       starts and stays healthy, but Telegram Mini App authentication is unavailable
+#       (POST /api/v1/auth/telegram answers 503) and the api logs a WARNING. A signing
+#       key that is set but shorter than 32 characters stops the api in production.
+#     MINIAPP_URL (api, bot; the tunnel's https address): both start without it; the bot
+#       then shows no Mini App button and no signed /out link is built.
+#     TUNNEL_TOKEN (cloudflared): the tunnel cannot connect without it.
+#   Optional (backend defaults apply when empty):
+#     OUTBOUND_SIGNING_KEY, LOG_LEVEL, DEFAULT_LANGUAGE, SESSION_TTL, INITDATA_MAX_AGE,
+#     DB_CONNECT_TIMEOUT, READY_CHECK_TIMEOUT, CSP_MODE, CSP_FRAME_ANCESTORS,
+#     HSTS_MAX_AGE, RATE_LIMIT_ENABLED, RATE_LIMIT_API_PER_MINUTE,
+#     RATE_LIMIT_AUTH_IP_PER_MINUTE, RATE_LIMIT_AUTH_USER_PER_MINUTE,
+#     RATE_LIMIT_OUT_IP_PER_MINUTE, RATE_LIMIT_GUEST_PER_MINUTE,
+#     RATE_LIMIT_GUEST_SEARCH_PER_MINUTE, RATE_LIMIT_MAX_KEYS
+#   Website without Telegram (off when unset or empty):
+#     WEB_GUEST_ENABLED (api only): exactly true or false. No build switch: the Mini App
+#       asks the api at run time, so a change needs only "up -d" of the api, no new image.
+#       On, it needs SESSION_SIGNING_KEY (without it the site answers 503).
+#   Flights and trains (both off when unset or empty):
+#     FLIGHTS_ENABLED, TRAINS_ENABLED: exactly true or false. One value serves both sides:
+#       the backend at start and the Mini App at build time (VITE_FLIGHTS_ENABLED,
+#       VITE_TRAINS_ENABLED); any other word stops the image build. After changing one,
+#       build the image again ("build"), then "up -d" the api (and the bot, whose Help and
+#       Privacy texts follow the same switches). The api also tells the Mini App what is
+#       really available (GET /api/v1/me), so a missing key never leaves a search that
+#       can only answer 503.
+#     AVIASALES_SEARCH_LINKS_ENABLED (api only): exactly true or false, off when unset. The
+#       plain link to the Aviasales search page (no partner attribution), given to website
+#       guests and to Telegram users of the Mini App; needs
+#       FLIGHTS_ENABLED, MINIAPP_URL and OUTBOUND_SIGNING_KEY. No build switch: "up -d api".
+#     PARTNER_LINKS_WEB_ENABLED, PARTNER_LINKS_MINIAPP_ENABLED (api only): exactly true or
+#       false, off when unset. Partner links for website guests / for Telegram users of the
+#       Mini App: every new search then sends a request to the Travelpayouts Links API. If
+#       that fails, the user gets the plain link. Each needs AVIASALES_SEARCH_LINKS_ENABLED
+#       (and what it needs), TRAVELPAYOUTS_API_TOKEN and the values of its own Travelpayouts
+#       project, positive whole numbers. The TRS of the two must differ; the MARKER may be the
+#       same (the id of the Travelpayouts account), then both share its request limit:
+#       TRAVELPAYOUTS_WEB_TRS and TRAVELPAYOUTS_WEB_MARKER /
+#       TRAVELPAYOUTS_MINIAPP_TRS and TRAVELPAYOUTS_MINIAPP_MARKER.
+#       On with one of them missing or invalid, or with one TRS for both, it stops the whole
+#       api. So set the values first, then the switch, and check the settings with a one-off
+#       container before "up -d api". No build switch.
+#     TRAVELPAYOUTS_API_TOKEN, TRAVELPAYOUTS_MARKET (api only): needed by flights.
+#     OJP_API_KEY, OJP_REQUESTOR_REF (api only): needed by trains.
+#     The two keys are secrets: they reach only the api container at run time, never the
+#     image build.
 #
 # Fixed here on purpose:
 #   * FLIGHT_AMOUNTS_POLICY "hidden": no flight amount leaves the backend.
@@ -93,13 +124,27 @@
 #
 # Trusted proxy: the network "edge" has a fixed subnet 192.168.250.0/27 (gateway
 # 192.168.250.1; addresses given out automatically only from 192.168.250.16/28), and
-# cloudflared always gets 192.168.250.10, outside that range. The api trusts X-Forwarded-For
-# and X-Forwarded-Proto only from that one address: FORWARDED_ALLOW_IPS and
-# RATE_LIMIT_TRUSTED_PROXIES are both 192.168.250.10/32, fixed here (not taken from .env),
-# never the whole subnet. The backend refuses to start if the two differ or are wider.
+# cloudflared always gets 192.168.250.10, outside that range. The api trusts
+# X-Forwarded-For and X-Forwarded-Proto only from that one address: FORWARDED_ALLOW_IPS
+# and RATE_LIMIT_TRUSTED_PROXIES are both 192.168.250.10/32, fixed here (not taken from
+# .env), never the whole subnet. The backend refuses to start if the two differ or are
+# wider. The subnet is an example: choose one that does not overlap any network of the
+# host, and change every address together.
 #
+# Resources: the limits below are per container (upper bounds, not reservations). The
+# long-running services db + api + bot + cloudflared add up to 1792M RAM and 1.60 CPU; with
+# the one-shot migrate (512M, 0.40) all five reach 2304M RAM and 2.00 CPU, also when migrate
+# runs while everything else is up (a repeated "up").
+# Rootless Docker applies memory and CPU limits only if the cgroup v2 controllers are
+# delegated to the user.
+# pids_limit caps processes and threads per container (db 256, api 128, bot 128,
+# migrate 64, cloudflared 128), above the theoretical maximum of each service; without
+# the pids controller Docker discards it with only a warning.
 #
-# Hardening: all five services run without capabilities (cap_drop:
+# Hardening: all five services run without capabilities (cap_drop: ALL, no cap_add) and
+# with no-new-privileges. db runs as the image's postgres user (uid/gid 70): the official
+# entrypoint then skips its root phase (chown, gosu), which is what would need
+# capabilities.
 
 name: travel-assistant-prod
 
@@ -269,9 +314,11 @@ services:
     logging: *logging
     <<: *hardening
 
-  # Cloudflare Tunnel (remotely managed, token from TUNNEL_TOKEN). Pinned: release 2026.12.0
-  # (GitHub cloudflare/cloudflared) and the digest of its multi-arch index (linux/amd64,
-  # linux/arm64); Docker verifies the digest when pulling. Update tag and digest together.
+  # Cloudflare Tunnel (remotely managed, token from TUNNEL_TOKEN). The public hostname and
+  # its route to http://api:8000 are configured in Cloudflare.
+  # Pinned: release 2026.12.0 (GitHub cloudflare/cloudflared) and the digest of its
+  # multi-arch index (linux/amd64, linux/arm64); Docker verifies the digest when pulling.
+  # Update tag and digest together.
   cloudflared:
     image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     command: ["tunnel", "--no-autoupdate", "run"]
@@ -280,6 +327,7 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     networks:
       edge:
+        # Fixed, outside the automatic range: the only address the api trusts.
         ipv4_address: 192.168.250.10
     depends_on:
       api:
@@ -294,8 +342,10 @@ networks:
   # PostgreSQL and the services that need it. Internal: no route outside the host.
   db:
     internal: true
-  # cloudflared and api: the tunnel's way to the backend, and outbound access (not internal:
-  # cloudflared connects out to Cloudflare).
+  # cloudflared and api: the tunnel's way to the backend, and outbound access (not
+  # internal: cloudflared connects out to Cloudflare). Fixed subnet for the trusted proxy
+  # (see above): cloudflared 192.168.250.10 (static), other containers (the api) from
+  # 192.168.250.16/28 only.
   edge:
     driver: bridge
     ipam:

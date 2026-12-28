@@ -135,6 +135,7 @@ def test_a_repeated_search_reuses_the_cached_link() -> None:
     assert len(provider.bodies) == 2
 
 
+# --- every failure: the plain page, stated as such ----------------------------------------------
 
 
 def assert_plain(client: TestClient, response: httpx.Response) -> None:
@@ -246,11 +247,14 @@ def test_one_failed_link_of_several_keeps_the_others() -> None:
     assert asyncio.run(main()) == ["CreatedLink", "FailedLink", "CreatedLink"]
 
 
+# --- the approved host: the application's own lists ---------------------------------------------
 
 
 def real_lists(
     monkeypatch: pytest.MonkeyPatch, host: str = "tp.media", **changes: Any
 ) -> tuple[list[httpx.Request], TestClient]:
+    """The registry as ``create_app`` builds it, over a stand-in of the Links API that
+    answers with an extra number; the budget is a fake."""
     monkeypatch.setattr(links_service, "PostgresLinksBudget", lambda _db: FakeLinksBudget())
     requests: list[httpx.Request] = []
 
@@ -381,6 +385,54 @@ def test_a_failure_gives_the_mini_app_the_plain_link(status: int) -> None:
     _, handler = answering(status, json={})
     with both(handler) as client:
         assert_plain(client, client.post(LINK, json=SEARCH, headers=telegram(client)))
+
+
+def one_marker(
+    provider: Provider, budget: FakeLinksBudget, monkeypatch: pytest.MonkeyPatch
+) -> TestClient:
+    """Both channels on with the one marker of the Travelpayouts account."""
+    monkeypatch.setitem(MARKER, MINIAPP, MARKER[WEBSITE])
+    links = registry(provider, budget, sources=(MINIAPP, WEBSITE))
+    shared = MINIAPP_ON | {"travelpayouts_miniapp_marker": MARKER[WEBSITE]}
+    return serve(settings_with(**(ON | shared)), partner_links=links)
+
+
+@pytest.mark.usefixtures("approved")
+def test_one_marker_for_both_keeps_trs_sub_id_and_cache_apart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = Provider()
+    with one_marker(provider, FakeLinksBudget(), monkeypatch) as client:
+        callers = (telegram(client), guest(client))
+        for _ in range(2):  # the second round comes from each project's own cache
+            for headers in callers:
+                assert client.post(LINK, json=SEARCH, headers=headers).json()["partner"] is True
+    assert [(b["trs"], b["marker"], b["links"][0]["sub_id"]) for b in provider.bodies] == [
+        (4343, 777003, "telegram_miniapp"),
+        (4444, 777003, "travel_assistant_web"),
+    ]
+
+
+@pytest.mark.usefixtures("approved")
+def test_one_marker_for_both_shares_the_request_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The last free request goes to one channel; the other gets the plain link and
+    nothing is sent for it, so the provider's limit per marker is never passed."""
+    provider, budget = Provider(), FakeLinksBudget()
+    budget.log[777003] = [budget.now] * 79
+    with one_marker(provider, budget, monkeypatch) as client:
+        assert client.post(LINK, json=SEARCH, headers=telegram(client)).json()["partner"] is True
+        assert_plain(client, ask(client))
+    assert len(provider.bodies) == 1
+
+
+@pytest.mark.usefixtures("approved")
+def test_one_marker_for_both_shares_the_pause_after_a_429(monkeypatch: pytest.MonkeyPatch) -> None:
+    provider = Provider()
+    provider.status = 429
+    with one_marker(provider, FakeLinksBudget(), monkeypatch) as client:
+        assert_plain(client, client.post(LINK, json=SEARCH, headers=telegram(client)))
+        assert_plain(client, ask(client))
+    assert len(provider.bodies) == 1  # the website did not ask again
 
 
 @pytest.mark.usefixtures("approved")

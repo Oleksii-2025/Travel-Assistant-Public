@@ -1,64 +1,86 @@
-"""Partner links: cache + request budget + Links API client together. Wired for the Mini App
-and the website: ``create_app`` builds ``PartnerLinks`` for ``TELEGRAM_MINIAPP`` and
-``WEBSITE`` (``sources=``); the callers are ``POST /api/v1/flights/partner-link`` and, for
-website guests, ``/flights/search-link``, both through ``links_router``. The bot does not
-use it; there is no global instance. **Separate projects.** The bot, the Mini App and the
-website are separate traffic sources and separate Travelpayouts projects
-(``partner_links.TrafficSource``). There is ONE implementation — this service, its client
-and its budget — and one INSTANCE of it per project that is switched on, each with that
-project's own ``trs`` and marker, its own cache (and its keys hold ``trs``, marker and
-``sub_id`` too) and the shared PostgreSQL budget, counted per marker. ``PartnerLinks``
-(below) is the one entry point for the application: ``PartnerLinks.from_settings`` builds
-the services through ``PartnerLinksService.from_settings(..., source=...)``;
-``get_links(source, urls)`` and ``search_link(source, request, today=...)`` take the source
-as a ``TrafficSource`` member named by server code (never text from a client) and send that
-source's fixed ``sub_id``. The website and the Mini App have their own host lists; the bot's
-are empty, so a service built for it sends nothing. **Factory.**
-``PartnerLinksService.from_settings(settings, database)`` is the one place that builds the
-service for the application, and the only caller of ``PartnerLinksClient.from_settings``. It
-returns ``None`` — and builds nothing, no HTTP client and no budget — only when
-``PARTNER_LINKS_ENABLED`` is off (the default). When it is on, a missing database or a
-missing or invalid ``TRAVELPAYOUTS_API_TOKEN``, ``TRAVELPAYOUTS_MARKER``,
-``TRAVELPAYOUTS_TRS`` or ``DATABASE_URL`` raises ``ConfigurationError`` naming the variables
-(never values) — never a silent switch-off. ``Settings`` already refuses such a
-configuration when it is loaded; the factory checks again for settings built any other way.
-The constructor still takes the budget as a required argument, so tests can inject a fake;
-``tests/test_flights_links_architecture.py`` checks that application code builds the client
-only through this factory. ``get_links(source_urls, sub_id=...)`` runs, in this order: 1.
-checks every source URL (approved source host) and ``sub_id`` (``is_valid_sub_id``: one of
-the fixed labels ``partner_links.SUB_IDS``, never user data) before anything else —
-``PartnerLinkError``, no cache entry, no budget slot, nothing is sent. At most
-``MAX_LINKS_PER_CALL`` (10) distinct source URLs per call, else
-``PartnerLinkError("too_many_links")`` before the cache and the budget. So one call costs at
-most one POST and one budget slot of 80, and is bounded in time (one ``acquire`` and one
-POST); the only planned caller needs one link per search; 2. asks
-``PartnerLinkCache.get_or_create_many``: cached links are answered at once and take no
-budget; a link already being created by an identical concurrent request (same ``trs``,
-``marker``, URL, ``sub_id``) is waited for, not created twice; 3. for the links still
-missing, the cache checks itself again and calls ``_send`` once (one request of at most 10
-links); 4. ``_send`` takes ONE budget slot for the marker (a request of 10 links is one
-request, whatever happens to each link), then sends one POST through ``PartnerLinksClient``
-— never retried. A refused or failing budget sends nothing: ``ProviderRateLimited`` (full
-window ``links_budget_exhausted``, or the shared pause ``links_paused``) /
-``ProviderUnavailable`` (any unexpected budget error is turned into
-``links_budget_unavailable``: fail closed). Every batch takes its own slot, so a pause
-recorded meanwhile stops the next batch; HTTP 429: the client's ``LinksRateLimited`` carries
-the parsed ``Retry-After``; the service records the pause for the marker through the budget
-(``pause``, PostgreSQL, database time, never shortened) and raises ``LinksRateLimited`` with
-``retry_after`` = seconds until the shared pause ends. If the pause cannot be recorded, it
-raises ``links_pause_unavailable`` (``ProviderUnavailable``, the 429 kept as ``__cause__``):
-fail closed, never a link. Nothing is retried; the 429 is never cached. If the process dies
-between the 429 and the record, the pause is not shared: other processes learn of the limit
-from their own 429 (the 20 % reserve makes that unlikely); 401 / 403, 5xx, a timeout or a
-network failure: this service then sends nothing for a while (``links_cooldown``: 15 minutes
-/ 1 minute). Calls meanwhile end at once with ``links_cooldown`` (``ProviderUnavailable``),
-before the budget. In the memory of this process and of this project only; cached links are
-still answered, and a restart (needed anyway for a corrected token) ends it; 5. the client's
-per-link results become cache input: a created link is checked again by the cache
-(``acceptable_partner_url``) and only then stored; failed links, refused URLs and errors are
-never stored; 6. one ``LinkOutcome`` per input URL, in the input order (a repeated URL gets
-the same outcome; partial success stays visible). Logs: fixed reason codes and counts only —
-never a URL, ``sub_id``, marker or token.
+"""Partner links: cache + request budget + Links API client together.
+
+Wired for the Mini App and the website: ``create_app`` builds
+``PartnerLinks`` for ``TELEGRAM_MINIAPP`` and ``WEBSITE`` (``sources=``); the callers are
+``POST /api/v1/flights/partner-link`` and, for website guests, ``/flights/search-link``,
+both through ``links_router``. The bot does not use it; there is no global instance.
+
+**Separate projects.** The bot, the Mini App and the website are separate traffic
+sources and separate Travelpayouts projects (``partner_links.TrafficSource``). There is ONE
+implementation — this service, its client and its budget — and one INSTANCE of it per
+project that is switched on, each with that project's own ``trs`` and marker, its own
+cache (and its keys hold ``trs``, marker and ``sub_id`` too) and the shared PostgreSQL
+budget, counted per marker. ``PartnerLinks`` (below) is the one entry point for the
+application: ``PartnerLinks.from_settings`` builds the services through
+``PartnerLinksService.from_settings(..., source=...)``; ``get_links(source, urls)`` and
+``search_link(source, request, today=...)`` take the source as a ``TrafficSource`` member
+named by server code (never text from a client) and send that source's fixed ``sub_id``.
+A source whose project is off gets nothing: no other project is used instead, and no
+other marker is a fallback. With several projects on, their ``trs`` must differ (checked by
+the settings and again here). Their marker may be the same: it is the id of the Travelpayouts
+account. The Links API counts its limit per marker, so such projects share one budget of 80
+POSTs per 60 s and one pause after a 429; caches and ``sub_id`` stay separate, and a source
+whose request is refused gives the plain link. No real call is made
+while the switches are off (the default). The website and the Mini App have their own
+host lists; the bot's are empty, so a service built for it sends nothing.
+
+**Factory.** ``PartnerLinksService.from_settings(settings, database)`` is the one place that
+builds the service for the application, and the only caller of
+``PartnerLinksClient.from_settings``. It returns ``None`` — and builds nothing, no HTTP
+client and no budget — only when ``PARTNER_LINKS_ENABLED`` is off (the default). When it is
+on, a missing database or a missing or invalid ``TRAVELPAYOUTS_API_TOKEN``,
+``TRAVELPAYOUTS_MARKER``, ``TRAVELPAYOUTS_TRS`` or ``DATABASE_URL`` raises
+``ConfigurationError`` naming the variables (never values) — never a silent switch-off.
+``Settings`` already refuses such a configuration when it is loaded; the factory checks
+again for settings built any other way. Otherwise the budget is always
+``links_budget.PostgresLinksBudget`` over that database (80 POSTs per 60 s per marker and
+the shared pause after a 429; migrations ``0004`` and ``0005``); there is no local or
+in-memory fallback. The constructor still takes the budget as a required argument, so tests
+can inject a fake; ``tests/test_flights_links_architecture.py`` checks that application code
+builds the client only through this factory.
+
+``get_links(source_urls, sub_id=...)`` runs, in this order:
+
+1. checks every source URL (approved source host) and ``sub_id`` (``is_valid_sub_id``:
+   one of the fixed labels ``partner_links.SUB_IDS``, never user data) before anything
+   else — ``PartnerLinkError``, no cache entry, no budget slot, nothing is sent. At most
+   ``MAX_LINKS_PER_CALL`` (10) distinct source URLs per call, else
+   ``PartnerLinkError("too_many_links")`` before the cache and the budget. So one call
+   costs at most one POST and one budget slot of 80, and is bounded in time (one
+   ``acquire`` and one POST); the only planned caller needs one link per search;
+2. asks ``PartnerLinkCache.get_or_create_many``: cached links are answered at once and
+   take no budget; a link already being created by an identical concurrent request
+   (same ``trs``, ``marker``, URL, ``sub_id``) is waited for, not created twice;
+3. for the links still missing, the cache checks itself again and calls ``_send`` once
+   (one request of at most 10 links);
+4. ``_send`` takes ONE budget slot for the marker (a request of 10 links is one request,
+   whatever happens to each link), then sends one POST through ``PartnerLinksClient`` —
+   never retried. A refused or failing budget sends nothing: ``ProviderRateLimited``
+   (full window ``links_budget_exhausted``, or the shared pause ``links_paused``) /
+   ``ProviderUnavailable`` (any unexpected budget error is turned into
+   ``links_budget_unavailable``: fail closed). Every batch takes its own slot, so a pause
+   recorded meanwhile stops the next batch;
+   * HTTP 429: the client's ``LinksRateLimited`` carries the parsed
+     ``Retry-After``; the service records the pause for the marker through the budget
+     (``pause``, PostgreSQL, database time, never shortened) and raises
+     ``LinksRateLimited`` with ``retry_after`` = seconds until the shared pause ends. If
+     the pause cannot be recorded, it raises ``links_pause_unavailable``
+     (``ProviderUnavailable``, the 429 kept as ``__cause__``): fail closed, never a link.
+     Nothing is retried; the 429 is never cached. If the process dies between the 429
+     and the record, the pause is not shared: other processes learn of the limit from
+     their own 429 (the 20 % reserve makes that unlikely);
+   * 401 / 403, 5xx, a timeout or a network failure: this service then sends
+     nothing for a while (``links_cooldown``: 15 minutes / 1 minute). Calls meanwhile end at once
+     with ``links_cooldown`` (``ProviderUnavailable``), before the budget. In the memory of
+     this process and of this project only; cached links are still answered, and a restart
+     (needed anyway for a corrected token) ends it;
+5. the client's per-link results become cache input: a created link is checked again by
+   the cache (``acceptable_partner_url``) and only then stored; failed links, refused
+   URLs and errors are never stored;
+6. one ``LinkOutcome`` per input URL, in the input order (a repeated URL gets the same
+   outcome; partial success stays visible).
+
+Logs: fixed reason codes and counts only — never a URL, ``sub_id``, marker or token.
 """
 
 from __future__ import annotations
@@ -306,12 +328,10 @@ class PartnerLinks:
                 raise TypeError("services must be PartnerLinksService instances")
             checked[checked_source(source)] = service
         clients = [service._client for service in checked.values()]
-        for name, values in (
-            ("trs", [client.trs for client in clients]),
-            ("marker", [client.marker for client in clients]),
-        ):
-            if len(set(values)) != len(values):
-                raise ConfigurationError(f"two Partner Links projects share one {name}")
+        # Two sources never share a trs (one project per source). A shared marker is fine: the
+        # budget in PostgreSQL is counted per marker, so together they stay within its limit.
+        if len({client.trs for client in clients}) != len(clients):
+            raise ConfigurationError("two Partner Links projects share one trs")
         if len({id(service) for service in checked.values()}) != len(checked):
             raise ConfigurationError("two Partner Links projects share one service")
         self._services = checked

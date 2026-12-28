@@ -207,14 +207,28 @@ def test_equal_values_are_allowed_while_both_channels_are_off(
     assert links_api.markers == []
 
 
-@pytest.mark.parametrize("kind", ["TRS", "MARKER"])
-def test_equal_values_stop_the_start_when_both_channels_are_on(
-    start: Callable[..., TestClient], kind: str
-) -> None:
-    same = {f"TRAVELPAYOUTS_MINIAPP_{kind}": WEB[f"TRAVELPAYOUTS_WEB_{kind}"]}
-    with pytest.raises(ConfigurationError, match=f"TRAVELPAYOUTS_MINIAPP_{kind}") as caught:
+def test_one_trs_for_both_channels_stops_the_start(start: Callable[..., TestClient]) -> None:
+    same = {"TRAVELPAYOUTS_MINIAPP_TRS": WEB["TRAVELPAYOUTS_WEB_TRS"]}
+    with pytest.raises(ConfigurationError, match="TRAVELPAYOUTS_MINIAPP_TRS") as caught:
         start(WEB_ON, WEB, MINIAPP_ON, MINIAPP, same)
-    assert WEB[f"TRAVELPAYOUTS_WEB_{kind}"] not in str(caught.value)
+    assert WEB["TRAVELPAYOUTS_WEB_TRS"] not in str(caught.value)
+
+
+def test_the_one_marker_of_the_account_serves_both_channels(
+    start: Callable[..., TestClient], links_api: LinksApi
+) -> None:
+    """The api starts, and every channel still gets the link of its own project."""
+    marker = WEB["TRAVELPAYOUTS_WEB_MARKER"]
+    same = {"TRAVELPAYOUTS_MINIAPP_MARKER": marker}
+    with start(WEB_ON, WEB, MINIAPP_ON, MINIAPP, same) as client:
+        assert client.get("/health").status_code == 200
+        assert_partner(search(client, "web"), "web")
+        found = search(client, "miniapp")
+        assert found["partner"] is True
+        query = parse_qs(urlsplit(found["target"]).query)
+        assert query["trs"] == [MINIAPP["TRAVELPAYOUTS_MINIAPP_TRS"]]
+        assert (query["marker"], query["sub_id"]) == ([marker], ["telegram_miniapp"])
+    assert links_api.markers == [int(marker)] * 2
 
 
 @pytest.mark.parametrize("other_on", [False, True], ids=["other off", "other on"])

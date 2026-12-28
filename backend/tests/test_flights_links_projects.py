@@ -61,7 +61,7 @@ PARTNERS = frozenset({PARTNER_HOST})
 TODAY = date(2026, 12, 19)
 ROUTE = SearchRequest("ZRH", "PAR", date(2027, 1, 16))
 ROUTE_URL = f"https://{SOURCE_HOST}/search/ZRH1601PAR1"
-# Latin letters, digits and "_", up to 4096.
+# SubID characters: Latin letters, digits and "_", up to 4096.
 S6_SUB_ID = re.compile(r"[A-Za-z0-9_]{1,4096}")
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 
@@ -318,8 +318,8 @@ def test_the_registry_refuses_shared_projects_and_foreign_objects() -> None:
             PartnerLinksClient(SecretStr(TOKEN), trs=TRS[BOT], marker=MARKER[MINIAPP]), budget
         )
         try:
-            with pytest.raises(ConfigurationError, match="share one marker"):
-                PartnerLinks({BOT: bot, MINIAPP: same_marker})
+            both = PartnerLinks({BOT: bot, MINIAPP: same_marker})  # one account: fine
+            assert both.is_on(BOT) and both.is_on(MINIAPP)
             with pytest.raises(ConfigurationError, match="share one trs"):
                 PartnerLinks({BOT: bot, MINIAPP: same_trs})
             with pytest.raises(ConfigurationError, match="share one"):
@@ -520,7 +520,6 @@ def test_the_factory_builds_one_service_per_project_that_is_on(
 @pytest.mark.parametrize(
     ("change", "fragment"),
     [
-        ({"travelpayouts_miniapp_marker": MARKER[BOT]}, "must differ"),
         ({"travelpayouts_miniapp_trs": str(TRS[BOT])}, "must differ"),  # as loaded: text
         ({"travelpayouts_bot_marker": None}, "TRAVELPAYOUTS_BOT_MARKER"),
         ({"travelpayouts_miniapp_trs": None}, "TRAVELPAYOUTS_MINIAPP_TRS"),
@@ -595,6 +594,8 @@ def test_no_secret_in_errors_reprs_or_headers(database: Database) -> None:
 
 
 def test_the_website_project_sends_only_the_approved_search_page(database: Database) -> None:
+    """The website's and the Mini App's own lists (project decision); the bot's stay
+    empty."""
     values = {
         "partner_links_bot_enabled": None,
         "partner_links_web_enabled": True,
