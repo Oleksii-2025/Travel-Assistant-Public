@@ -127,7 +127,8 @@ const searchButton = () => screen.getByRole("button", { name: "Search flights" }
 const openButton = () => screen.queryByRole("button", { name: OPEN });
 
 async function fillForm(user: User) {
-  await waitFor(() => expect(screen.getByRole("button", { name: /^From:/ })).toBeEnabled());
+  // The first render of the file: more than the default second on a busy machine.
+  await waitFor(() => expect(screen.getByRole("button", { name: /^From:/ })).toBeEnabled(), { timeout: 4_000 });
   await user.click(screen.getByRole("button", { name: /^From:/ }));
   await user.click(screen.getByRole("button", { name: /Zurich Airport/ }));
   await user.click(screen.getByRole("button", { name: /^To:/ }));

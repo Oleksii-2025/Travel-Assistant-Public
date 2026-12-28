@@ -31,8 +31,7 @@ dependencies = [
     # conversation_timeout in the search dialog.
     "python-telegram-bot[job-queue]==22.8",
     # python-telegram-bot 22.8 requires httpx>=0.27,<0.29; 0.28 also satisfies
-    # fastapi.testclient. Re-check on every PTB/FastAPI/Starlette upgrade
-    # (question 18b).
+    # fastapi.testclient. Re-check on every PTB/FastAPI/Starlette upgrade.
     "httpx>=0.28,<0.29",
     # IANA time zone database for zoneinfo ("Europe/Zurich", CET/CEST: dates in the bot's
     # search dialog). Windows has no system database, and python:*-slim

@@ -9,7 +9,12 @@ const network = vi.fn();
 const xhr = vi.fn();
 let opened: typeof window.open;
 
+// Noon in Zurich. Only `Date` is replaced, timers stay real: without this, a run that passes
+// midnight fills in a date that is yesterday when the search starts.
+const NOON = "2026-12-10T11:00:00Z";
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(NOON) });
   vi.resetModules();
   vi.stubGlobal("fetch", network);
   vi.stubGlobal("XMLHttpRequest", xhr);
@@ -26,6 +31,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 async function open(query = ""): Promise<UserEvent> {
@@ -152,6 +158,22 @@ it.each([3, 5, 10])("shows as many connections as chosen: %i", async (count) => 
   const times = [...document.querySelectorAll(".connection-list > .connection")].map((card) => card.textContent?.slice(0, 13));
   expect(times).toHaveLength(count);
   expect(new Set(times).size).toBe(count);
+}, 30_000);
+
+it("refuses a train search whose date became yesterday at midnight", async () => {
+  // The clock and the app's own midnight timer move together. 23:59 in Zurich:
+  vi.useRealTimers();
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: new Date("2026-12-10T22:59:00Z"), shouldAdvanceTime: true });
+  const user = await open();
+  await fillTrain(user, "Genève", "Paris CDG");
+  const past = "This date is in the past. Please choose another date.";
+  expect(screen.queryByText(past)).not.toBeInTheDocument();
+
+  act(() => vi.advanceTimersByTime(60_000)); // the next day
+  expect((await screen.findAllByText(past)).length).toBeGreaterThan(0);
+  await user.click(screen.getByRole("button", { name: "Search connections" }));
+  act(() => vi.advanceTimersByTime(1_000));
+  expect(screen.queryAllByText(/DEMO/)).toHaveLength(0);
 }, 30_000);
 
 it("shows a train search between any two stations, and its states", async () => {

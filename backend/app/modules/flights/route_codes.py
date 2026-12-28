@@ -11,7 +11,7 @@ of the same city. The one entry, by project decision:
 * ``BSL`` ← ``EAP``: EuroAirport Basel-Mulhouse-Freiburg. Both codes belong to the one
   Wikidata element Q156971 of the places catalog, so a record may carry either.
 
-Not approved, so a mismatch: ``MLH`` for ``BSL`` (same airport, no decision yet), ``ROM`` or
+Not approved, so a mismatch: ``MLH`` for ``BSL`` (same airport, but not listed), ``ROM`` or
 ``CIA`` for ``FCO`` (a city code / another airport), a city and its airports (``PAR`` and
 ``CDG``), and any code not written exactly (case, spaces, missing).
 """

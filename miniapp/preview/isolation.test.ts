@@ -17,6 +17,10 @@ const TELEGRAM = "https://telegram.org/js/telegram-web-app.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
+/** Each of these tests starts a real Vite dev server: more than the default five seconds on a
+ * busy machine. */
+const DEV_SERVER_TIMEOUT = 30_000;
+
 /** What the dev server makes of index.html, and its answer to an API request: 503, or null
  * if it passes the request on (to the proxy). No port of the dev server is opened. */
 async function served(mode = "development"): Promise<{ html: string; api: number | null }> {
@@ -47,7 +51,7 @@ describe("the dev server", () => {
     expect(html).toContain("/src/main.tsx");
     expect(html).toContain(TELEGRAM);
     expect(html).not.toContain("/preview/");
-  });
+  }, DEV_SERVER_TIMEOUT);
 
   it("opens the preview with the flag, without Telegram's script or other hosts", async () => {
     vi.stubEnv("VITE_LOCAL_PREVIEW", "true");
@@ -57,7 +61,7 @@ describe("the dev server", () => {
     expect(html).not.toContain("/src/main.tsx");
     expect(html).not.toContain("https://");
     expect(html).toContain("connect-src 'self'\"");
-  });
+  }, DEV_SERVER_TIMEOUT);
 
   it("opens the real app when it runs as production, even with the flag", async () => {
     vi.stubEnv("VITE_LOCAL_PREVIEW", "true");
@@ -66,7 +70,7 @@ describe("the dev server", () => {
     expect(api).toBeNull();
     expect(html).toContain("/src/main.tsx");
     expect(html).not.toContain("/preview/");
-  });
+  }, DEV_SERVER_TIMEOUT);
 });
 
 describe("a build", () => {

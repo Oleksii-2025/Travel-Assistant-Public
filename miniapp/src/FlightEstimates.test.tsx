@@ -127,7 +127,8 @@ const searchButton = () => screen.getByRole("button", { name: "Search flights" }
 
 async function chooseSwiss(user: User, label: "From" | "To", airport: RegExp) {
   const name = new RegExp(`^${label}:`);
-  await waitFor(() => expect(screen.getByRole("button", { name })).toBeEnabled());
+  // The first render of the file: more than the default second on a busy machine.
+  await waitFor(() => expect(screen.getByRole("button", { name })).toBeEnabled(), { timeout: 4_000 });
   await user.click(screen.getByRole("button", { name }));
   await user.click(screen.getByRole("button", { name: airport }));
 }
