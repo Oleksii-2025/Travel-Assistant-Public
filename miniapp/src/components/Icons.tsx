@@ -1,4 +1,11 @@
-/** Small inline SVG icons (no icon font, no external requests). */
+/**
+ * Small inline SVG icons (no icon font, no external requests).
+ *
+ * The React code is MIT-licensed. Most shapes match Google Material Icons and are used under the
+ * Apache License 2.0 (LICENSES/Apache-2.0.txt). Changed from the Google originals: PlaneIcon,
+ * PersonIcon, SearchIcon, SettingsIcon, CalendarIcon and ClockIcon. TrainIcon was drawn for this
+ * project (MIT); the source of BrandMark is unknown. Details: THIRD_PARTY_NOTICES.md.
+ */
 
 interface IconProps {
   className?: string;
@@ -143,7 +150,7 @@ export function TrainIcon({ className }: IconProps) {
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path
         fill="currentColor"
-        d="M5 5h14v14H5z"
+        d="M8 3h8a3 3 0 0 1 2.9 2.3L20 10v6.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V10l1.1-4.7A3 3 0 0 1 8 3M7.2 5.5 6.2 10H10V5.5zM14 5.5V10h3.8l-1-4.5zM11.3 5.5V16h1.4V5.5zM6 12.5v1.8h3.5v-1.8zM14.5 12.5v1.8H18v-1.8zM3 19.5h18v2H3z"
       />
     </svg>
   );

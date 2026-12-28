@@ -124,6 +124,14 @@ pre-commit install --hook-type pre-push
 
 ## License
 
-Third-party material keeps its own terms: the Wikidata places data is CC0 1.0, and the OJP test
-fixtures are MIT-licensed by [their authors](backend/tests/fixtures/ojp/LICENSE-ojp-js.txt).
-Travel Assistant is not affiliated with SBB, Aviasales or Telegram.
+The project's own code, documentation and placeholder illustrations are available under the
+[MIT License](LICENSE).
+
+Third-party material keeps its own terms: most interface icons match Google Material Icons and are
+used under the [Apache License 2.0](LICENSES/Apache-2.0.txt), the Wikidata places data is CC0 1.0, and
+the OJP test fixtures are MIT-licensed by
+[their authors](backend/tests/fixtures/ojp/LICENSE-ojp-js.txt). `TrainIcon` was drawn for this project;
+the source of the plain cross `BrandMark` is unknown. See [Third-party notices](THIRD_PARTY_NOTICES.md)
+for details.
+Libraries, provider services and trademarks are not covered by this license. Travel Assistant is not
+affiliated with SBB, Aviasales or Telegram.
