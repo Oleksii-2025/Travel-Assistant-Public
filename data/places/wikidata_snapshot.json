@@ -1,6 +1,6 @@
 {
   "candidates_retrieved_at": "2026-11-30T16:40:47+00:00",
-  "candidates_sha256": "3608032ba214484a85fbc92ffbdb7ee3dc9ff4dab15773b1d895fd8c074a9190",
+  "candidates_sha256": "2bdbae3b3f20ac4552ddb7f48392e5e4787a20c94e43f046c668c956a4850d63",
   "countries": {
     "Q1005": {
       "iso2": "GM",
@@ -24391,5 +24391,6 @@
     "upgraded_at": "2026-11-30T21:23:36+00:00",
     "user_agent": "TravelAssistantPlacesExtractor/0.4 (https://github.com/example-owner; contact@example.org; places reference-data build from Wikidata, manual runs) httpx/0.28.1"
   },
-  "user_agent": "TravelAssistantPlacesExtractor/0.4 (https://github.com/example-owner; contact@example.org; places reference-data build from Wikidata, manual runs) httpx/0.28.1"
+  "user_agent": "TravelAssistantPlacesExtractor/0.4 (https://github.com/example-owner; contact@example.org; places reference-data build from Wikidata, manual runs) httpx/0.28.1",
+  "user_agent_note": "example-owner and contact@example.org are placeholders that replace the real contacts in this public copy"
 }

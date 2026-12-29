@@ -21,7 +21,7 @@ that continues on Aviasales. The app does not sell tickets, take payments or mak
   ("Open in SBB"). It shows no fares or seat availability, and this is not an affiliate link.
 - Flights: takes the route, dates, cabin class and passengers, and opens the matching search on
   Aviasales. One-way economy searches also request information cached from earlier searches;
-  amounts are not shown.
+  amounts are hidden by default and shown only if the backend's `FLIGHT_AMOUNTS_POLICY` allows it.
 - Requests the Aviasales link from `POST /api/v1/flights/search-link`. The backend decides
   whether it is a partner link; the app shows the partner notice only for `partner: true`.
   Partner links are off by default.

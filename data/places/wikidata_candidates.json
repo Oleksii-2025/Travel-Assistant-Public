@@ -2443,5 +2443,6 @@
     "licensing_policy": "https://www.wikidata.org/wiki/Wikidata:Licensing",
     "name": "Wikidata"
   },
-  "user_agent": "TravelAssistantPlacesExtractor/0.4 (https://github.com/example-owner; contact@example.org; places reference-data build from Wikidata, manual runs) httpx/0.28.1"
+  "user_agent": "TravelAssistantPlacesExtractor/0.4 (https://github.com/example-owner; contact@example.org; places reference-data build from Wikidata, manual runs) httpx/0.28.1",
+  "user_agent_note": "example-owner and contact@example.org are placeholders that replace the real contacts in this public copy"
 }

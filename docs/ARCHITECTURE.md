@@ -79,8 +79,9 @@ returned with `partner: false`, and the interface shows no partner notice.
 
 ## Data and time
 
-- **Stored data:** the Telegram user ID, language and settings. Searches are not stored. The
-  budget tables hold request times, plus the marker for the Links API, but no user data.
+- **Stored data:** the Telegram user ID, language, settings, and the times of registration and last
+  activity. Searches are not stored. The budget tables hold request times, plus the marker for the
+  Links API, but no user data.
 - **Time zone:** the user's dates and times are in Europe/Zurich. A time that does not exist in spring
   is refused; an ambiguous time in autumn means the earlier one and is marked as such.
 - **Places catalog:** built from Wikidata by `scripts/places/extract.py`, versioned as JSON and
