@@ -1,10 +1,9 @@
 /**
  * Small inline SVG icons (no icon font, no external requests).
  *
- * The React code is MIT-licensed. Most shapes match Google Material Icons and are used under the
- * Apache License 2.0 (LICENSES/Apache-2.0.txt). Changed from the Google originals: PlaneIcon,
- * PersonIcon, SearchIcon, SettingsIcon, CalendarIcon and ClockIcon. TrainIcon was drawn for this
- * project (MIT); the source of BrandMark is unknown. Details: THIRD_PARTY_NOTICES.md.
+ * TrainIcon, ClockIcon and BrandMark were created with an AI tool; the origin of the other shapes is
+ * not established. Most shapes, ClockIcon included, look the same as or similar to Google Material
+ * Icons, which does not prove where they come from. Origin and license notes: THIRD_PARTY_NOTICES.md.
  */
 
 interface IconProps {

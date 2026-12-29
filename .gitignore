@@ -7,6 +7,7 @@
 *.key
 *.p12
 *.pfx
+pgpass.conf
 secrets/
 credentials*.json
 .claude/settings.local.json
@@ -29,6 +30,7 @@ htmlcov/
 node_modules/
 dist/
 build/
+*.tsbuildinfo
 .vite/
 npm-debug.log*
 yarn-error.log*

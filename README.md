@@ -13,6 +13,9 @@ external sites.
 This repository contains the source code. Its hero images are placeholder illustrations, so the
 interface looks slightly different from the live site.
 
+The commit history was edited and prepared for publication. It is not an exact copy of the history of
+the original working repository.
+
 ## Features
 
 | Feature | What it does |
@@ -21,7 +24,7 @@ interface looks slightly different from the live site.
 | Link to SBB | Opens the timetable on the SBB website; not an affiliate link |
 | Flight search | Opens the matching search on Aviasales |
 | Cached flight information | Optional, for one-way economy searches; amounts are hidden by default |
-| Aviasales partner links | Optional and off by default; if no usable partner link comes back, the regular link opens. Not yet confirmed to work in the Mini App |
+| Aviasales partner links | Optional; depend on the configuration and on where the search was made (website or Mini App). Not yet confirmed to work in the Mini App |
 | Telegram bot | Opens the Mini App; language, privacy information and data deletion |
 
 ## How it works
@@ -34,7 +37,10 @@ interface looks slightly different from the live site.
    Aviasales.
 4. The user checks prices and availability, books and pays on the external site.
 
-The partner notice appears only when the link really is a partner link.
+Not every Aviasales link is a partner link. Partner links are configured separately for the website
+and the Mini App, so a running instance may use them in both, in one or in neither. If no usable
+partner link can be created, the regular link opens. The partner notice appears only when the link
+really is a partner link.
 
 ## Limitations
 
@@ -107,8 +113,8 @@ own access to these services and must follow their terms.
 ## Configuration and secrets
 
 [`.env.example`](.env.example) lists the settings without secret values. Never commit `.env`,
-tokens, passwords or signing keys. The searches, website guest access and partner links are all
-off by default and are enabled by configuration.
+tokens, passwords or signing keys. The searches, website guest access and partner links are off
+unless the configuration of an instance enables them.
 
 Git hooks check for secrets, forbidden files and backend code style before each commit, and run
 the backend tests before each push. They need gitleaks 8.30 or later in `PATH`. With the backend
@@ -125,13 +131,17 @@ pre-commit install --hook-type pre-push
 ## License
 
 The project's own code, documentation and placeholder illustrations are available under the
-[MIT License](LICENSE).
+[MIT License](LICENSE), to the extent that the project holds rights in them. Parts of this repository
+were created with AI tools, and whether such material is protected by copyright can depend on the
+country.
 
-Third-party material keeps its own terms: most interface icons match Google Material Icons and are
-used under the [Apache License 2.0](LICENSES/Apache-2.0.txt), the Wikidata places data is CC0 1.0, and
-the OJP test fixtures are MIT-licensed by
-[their authors](backend/tests/fixtures/ojp/LICENSE-ojp-js.txt). `TrainIcon` was drawn for this project;
-the source of the plain cross `BrandMark` is unknown. See [Third-party notices](THIRD_PARTY_NOTICES.md)
-for details.
+Third-party material keeps its own terms: the Wikidata places data is CC0 1.0, and the OJP test
+fixtures are MIT-licensed by [their authors](backend/tests/fixtures/ojp/LICENSE-ojp-js.txt).
+
+The origin of most interface icons is not established. Many look the same as or similar to Google
+Material Icons, but that does not prove where they come from. The included
+[Apache License 2.0](LICENSES/Apache-2.0.txt) is the license of Google's set, not evidence of a license
+for the icons in this repository. See [Third-party notices](THIRD_PARTY_NOTICES.md) for details.
+
 Libraries, provider services and trademarks are not covered by this license. Travel Assistant is not
 affiliated with SBB, Aviasales or Telegram.

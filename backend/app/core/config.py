@@ -259,7 +259,8 @@ class Settings(BaseSettings):
     # page of www.aviasales.com. Off by default; also needs FLIGHTS_ENABLED,
     # OUTBOUND_SIGNING_KEY and MINIAPP_URL (else 503). While PARTNER_LINKS_WEB_ENABLED
     # (below) is off it is the plain search page: no Links API, no marker, no commission.
-    # With it on only a verified partner link is given, never the plain one.
+    # With it on a verified partner link is given when one can be had, otherwise the plain
+    # search page; a partner link is never guaranteed.
     aviasales_search_links_enabled: bool = False
     # Former single Partner Links switch, replaced by
     # one switch per project (below). Kept only to refuse it: a true value stops the start
