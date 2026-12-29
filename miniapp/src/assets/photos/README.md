@@ -1,7 +1,10 @@
 # Hero illustrations
 
-Placeholder artwork drawn for this repository: flat vector scenes with an aircraft over a lake and
-a train on a viaduct. They show no real place, airline or railway company.
+Placeholder illustrations: flat vector scenes with an aircraft over a lake and a train on a viaduct.
+They were generated in December 2026 by a script that was written with an AI tool. This does not prove
+originality, authorship or exclusive rights; see the License section of the
+[main README](../../../../README.md#license). They are not meant to show a real place, airline or
+railway company.
 
 | Files | Crop | Use |
 |---|---|---|
