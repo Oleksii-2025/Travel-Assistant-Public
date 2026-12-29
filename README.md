@@ -110,6 +110,12 @@ Test data for flights is invented. The OJP test fixtures come from an MIT-licens
 [their README](backend/tests/fixtures/ojp/README.md). To run the searches yourself, you need your
 own access to these services and must follow their terms.
 
+For links to the SBB timetable, see the [SBB timetable-link conditions](https://company.sbb.ch/en/offers/services/swiss-mobility-solutions/sbb-swiss-mobility-widget.html)
+and the [SBB general legal information](https://www.sbb.ch/en/meta/legallines/legal-information.html).
+Under their applicable provisions, public and commercial use is restricted without prior written
+consent. Nothing in this repository means that SBB has approved such use. Check both documents before
+you run an instance.
+
 ## Configuration and secrets
 
 [`.env.example`](.env.example) lists the settings without secret values. Never commit `.env`,
@@ -138,10 +144,9 @@ country.
 Third-party material keeps its own terms: the Wikidata places data is CC0 1.0, and the OJP test
 fixtures are MIT-licensed by [their authors](backend/tests/fixtures/ojp/LICENSE-ojp-js.txt).
 
-The origin of most interface icons is not established. Many look the same as or similar to Google
-Material Icons, but that does not prove where they come from. The included
-[Apache License 2.0](LICENSES/Apache-2.0.txt) is the license of Google's set, not evidence of a license
-for the icons in this repository. See [Third-party notices](THIRD_PARTY_NOTICES.md) for details.
+The interface icons are from [Material Icons](https://github.com/google/material-design-icons) by
+Google, under the [Apache License 2.0](LICENSES/Apache-2.0.txt). Earlier commits contain other icons
+of unestablished origin. See [Third-party notices](THIRD_PARTY_NOTICES.md) for sources and details.
 
 Libraries, provider services and trademarks are not covered by this license. Travel Assistant is not
 affiliated with SBB, Aviasales or Telegram.

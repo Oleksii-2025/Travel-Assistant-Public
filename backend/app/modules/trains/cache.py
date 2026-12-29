@@ -18,8 +18,8 @@ Project decisions:
   stored: a failure (provider error, refused or unavailable budget, cancellation) reaches
   the callers of that one request and the next call asks again.
 * Short internal storage only: nothing is archived, persisted or published from here. The
-  opentransportdata.swiss terms do not state a caching right explicitly; that check is
-  open.
+  opentransportdata.swiss terms (read on 2026-12-29) allow the data to be processed and
+  published, ask for regular updates (5.2) and do not mention caching.
 
 **Identical concurrent requests** (single flight). The application runs coroutines on one
 asyncio event loop per process (uvicorn worker, or ``asyncio.run`` in the bot); blocking
